@@ -1,0 +1,79 @@
+// عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
+const VERSION = "anees-v17";
+const SHELL = ["/", "/app.js?v=17", "/styles.css?v=17", "/splash.css?v=17", "/splash.js?v=17", "/content.js", "/schedule.js", "/track.js", "/track-content.js", "/motion.css?v=17", "/track.css?v=17", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/brand/mark.svg", "/sfx/tick.mp3", "/sfx/stamp.mp3", "/sfx/page.mp3", "/sfx/slide.mp3"];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {}));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin === location.origin && url.pathname.startsWith("/api/")) return; // البيانات دائماً من الشبكة
+  // الخطوط: من الذاكرة أولاً
+  if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+    e.respondWith(
+      caches.open(VERSION).then(async (c) => {
+        const hit = await c.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok || res.type === "opaque") c.put(req, res.clone());
+        return res;
+      }),
+    );
+    return;
+  }
+  if (url.origin !== location.origin) return;
+  // ملفات التطبيق: من الشبكة أولاً ليصل كل تحديث، ومن الذاكرة عند انقطاع الاتصال
+  e.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res.ok) caches.open(VERSION).then((c) => c.put(req, res.clone()));
+        return res;
+      })
+      .catch(async () => (await caches.match(req)) || (req.mode === "navigate" ? caches.match("/") : Response.error())),
+  );
+});
+
+self.addEventListener("push", (e) => {
+  let data = {};
+  try {
+    data = e.data ? e.data.json() : {};
+  } catch {
+    data = { body: e.data?.text() };
+  }
+  e.waitUntil(
+    self.registration.showNotification(data.title || "الأنِيس", {
+      body: data.body || "حان وقت ورد القراءة",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      dir: "rtl",
+      lang: "ar",
+      tag: data.tag || "anees",
+      renotify: true,
+      data: { url: data.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const target = new URL(e.notification.data?.url || "/", self.location.origin).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (new URL(c.url).origin === self.location.origin) {
+          c.navigate(target).catch(() => {});
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});

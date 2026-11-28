@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="شعار الأنيس">
+  <defs>
+    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dd9e"/><stop offset="1" stop-color="#d9ad52"/></linearGradient>
+    <linearGradient id="pr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0cf85"/><stop offset="1" stop-color="#c99a3d"/></linearGradient>
+  </defs>
+  <circle cx="60" cy="30" r="10" fill="url(#pg)"/>
+  <path d="M60 52 C48 43 28 41 10 46 V96 C28 91 48 93 60 102 Z" fill="url(#pg)"/>
+  <path d="M60 52 C72 43 92 41 110 46 V96 C92 91 72 93 60 102 Z" fill="url(#pr)"/>
+  <path d="M60 52 V102" stroke="#0c2a29" stroke-width="3"/>
+</svg>
