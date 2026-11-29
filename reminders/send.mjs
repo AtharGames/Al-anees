@@ -1,18 +1,27 @@
 // تذكيرات الأنِيس: يعمل كل ربع ساعة في GitHub Actions
 // ١) تذكير الورد في الساعة التي اختارها المشترك  ٢) تذكيرات العادات والتذكيرات اليومية
-// الأسرار في إعدادات المستودع: FIREBASE_SERVICE_ACCOUNT و VAPID_PRIVATE_KEY (والعام VAPID_PUBLIC_KEY)
+// السر الوحيد في إعدادات المستودع: FIREBASE_SERVICE_ACCOUNT
 import admin from "firebase-admin";
 import webpush from "web-push";
+import crypto from "node:crypto";
 import { TQ } from "../public/track-content.js";
 
 const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || "{}");
-if (!sa.project_id || !process.env.VAPID_PRIVATE_KEY || !process.env.VAPID_PUBLIC_KEY) {
-  console.log("الأسرار غير مضبوطة بعد؛ لا تذكيرات");
+if (!sa.project_id || !sa.private_key) {
+  console.log("سر FIREBASE_SERVICE_ACCOUNT غير مضبوط بعد؛ لا تذكيرات");
   process.exit(0);
 }
 admin.initializeApp({ credential: admin.credential.cert(sa) });
 const db = admin.firestore();
-webpush.setVapidDetails("mailto:xxooxx_2012@hotmail.com", process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+// مفاتيح VAPID مشتقة من سر حساب الخدمة نفسه (سر واحد فقط)، والعام يُنشر في config/push ليقرأه الموقع
+const priv = crypto.createHash("sha256").update(sa.private_key + "|anees-vapid-v1").digest();
+const ecdh = crypto.createECDH("prime256v1");
+ecdh.setPrivateKey(priv);
+const b64u = (b) => Buffer.from(b).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const VAPID_PUBLIC = b64u(ecdh.getPublicKey());
+webpush.setVapidDetails("mailto:xxooxx_2012@hotmail.com", VAPID_PUBLIC, b64u(priv));
+const cfg = await db.doc("config/push").get();
+if (cfg.data()?.publicKey !== VAPID_PUBLIC) await db.doc("config/push").set({ publicKey: VAPID_PUBLIC });
 
 function localHM(tz, d = new Date()) {
   let parts;

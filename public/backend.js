@@ -18,8 +18,9 @@ const firebaseConfig = {
   messagingSenderId: "152608440604",
   appId: "1:152608440604:web:d0abec7a31e371b110bad9",
 };
-// مفتاح VAPID العام (الخاص في أسرار GitHub لإرسال التذكيرات)
-export const VAPID_PUBLIC = "BBroHn7T9yRHrvJV0QnCRCZZy2U0JVYwegZQoS9HG7j6U8A9bhn1HGNTQl5ouMQdLQv6XYt1HHxUEC4GdgUgr-M";
+// مفتاح VAPID العام: تنشره مهمة التذكيرات في config/push (والخاص لا يغادر GitHub)
+let vapidP = null;
+const vapidKey = () => (vapidP ||= getDoc(doc(fs, "config", "push")).then((s) => s.data()?.publicKey || null).catch(() => null));
 
 const fapp = initializeApp(firebaseConfig);
 const auth = getAuth(fapp);
@@ -486,7 +487,7 @@ async function route(path, M, inp) {
     await fbSignOut(auth);
     return { ok: true };
   }
-  if (a === "push" && b === "key") return { publicKey: VAPID_PUBLIC || null };
+  if (a === "push" && b === "key") return { publicKey: await vapidKey() };
   if (a === "ai") fail(503, "قراءة الفهرس بالذكاء غير متاحة حالياً — الصق الفهرس نصاً وسيُقسَّم تلقائياً");
 
   // التصفح متاح للضيف (المكتبة وصفحات الكتب)
@@ -544,7 +545,7 @@ async function route(path, M, inp) {
   /* ---------- الإشعارات ---------- */
   if (a === "push") {
     const rec = await data(D.push(me));
-    if (b === "status") return { enabled: !!rec?.enabled, readOn: rec ? rec.readOn !== false : false, hour: rec?.hour ?? 20, devices: rec?.subs?.length || 0, available: !!VAPID_PUBLIC };
+    if (b === "status") return { enabled: !!rec?.enabled, readOn: rec ? rec.readOn !== false : false, hour: rec?.hour ?? 20, devices: rec?.subs?.length || 0, available: !!(await vapidKey()) };
     if (b === "subscribe") {
       const sub = inp.subscription;
       if (!sub?.endpoint || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) fail(400, "اشتراك الإشعارات غير صالح");
