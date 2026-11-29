@@ -2301,8 +2301,8 @@ function openProfile() {
      ${
        state.isSiteAdmin
          ? `<div class="psec"><h4>🛡️ مدير الموقع</h4><a class="btn btn-soft btn-block" href="#/admin">فتح لوحة المدير</a></div>`
-         : `<details class="psec"><summary class="muted tiny" style="cursor:pointer">لديك رمز مدير الموقع؟</summary>
-            <form id="clf" class="row" style="flex-wrap:nowrap;margin-top:10px"><input class="input" name="code" placeholder="رمز المدير" autocomplete="off" dir="ltr"><button class="btn btn-primary">تفعيل</button></form></details>`
+         : `<details class="psec"><summary class="muted tiny" style="cursor:pointer">إدارة الموقع</summary>
+            <form id="clf" class="stack" style="gap:8px;margin-top:10px"><span class="muted tiny">تُمنح لأول من يفعّلها فقط، ثم يمنحها المدير لغيره من لوحته.</span><button class="btn btn-primary">تفعيل إدارة الموقع</button></form></details>`
      }
      <button class="btn btn-ghost btn-block" style="margin-top:16px" id="lo">${I.logout} تسجيل الخروج</button>`,
     (m, close) => {
@@ -2311,7 +2311,7 @@ function openProfile() {
         clf.onsubmit = async (e) => {
           e.preventDefault();
           try {
-            await api("admin/claim", { method: "POST", body: { code: e.target.code.value } });
+            await api("admin/claim", { method: "POST", body: {} });
             state.isSiteAdmin = true;
             LS.set("siteAdmin", true);
             close();
