@@ -1,0 +1,100 @@
+rules_version = '2';
+// قواعد حماية الأنِيس: كل مستخدم يكتب بياناته فقط، والغرف لأعضائها، والمكتبة مقروءة للجميع
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/uids/$(request.auth.uid)).data.username; }
+    function isSiteAdmin() {
+      return signed() && exists(/databases/$(database)/documents/config/siteAdmins)
+        && me() in get(/databases/$(database)/documents/config/siteAdmins).data.list;
+    }
+    function roomOf(code) { return get(/databases/$(database)/documents/rooms/$(code)).data; }
+    function isMember(code) { return exists(/databases/$(database)/documents/rooms/$(code)/members/$(me())); }
+    function isRoomAdmin(code) { return roomOf(code).owner == me() || me() in roomOf(code).admins || isSiteAdmin(); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ربط حساب Firebase باسم المستخدم
+    match /uids/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || isSiteAdmin());
+      allow create: if signed() && request.auth.uid == uid
+        && !exists(/databases/$(database)/documents/users/$(request.resource.data.username));
+      allow delete: if isSiteAdmin();
+    }
+
+    match /users/{username} {
+      allow read: if signed() && (resource.data.uid == request.auth.uid || isSiteAdmin());
+      allow create: if signed() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.username == username
+        && getAfter(/databases/$(database)/documents/uids/$(request.auth.uid)).data.username == username;
+      allow update: if signed() && resource.data.uid == request.auth.uid
+        && changed().hasOnly(['displayName', 'rooms', 'mustChange'])
+        && (!changed().hasAny(['mustChange']) || request.resource.data.mustChange == false);
+      allow delete: if isSiteAdmin();
+    }
+
+    match /config/siteAdmins {
+      allow read: if signed();
+      // أول مدير يطالب بها حين لا يوجد مدير
+      allow create: if signed() && request.resource.data.list == [me()];
+      allow update: if isSiteAdmin();
+    }
+
+    match /rooms/{code} {
+      allow read: if signed() && (resource == null || resource.data.private != true || resource.data.owner == me() || isMember(code) || isSiteAdmin());
+      allow create: if signed() && request.resource.data.owner == me() && request.resource.data.admins.size() == 0
+        && request.resource.data.code == code;
+      allow update: if signed() && (
+        resource.data.owner == me() || isSiteAdmin()
+        || (me() in resource.data.admins
+            && changed().hasOnly(['name', 'description', 'book', 'plan', 'schedule', 'cover', 'updatedAt', 'locked', 'banned', 'duties', 'admins', 'private'])
+            && request.resource.data.private == resource.data.private
+            && (!changed().hasAny(['admins']) || request.resource.data.admins.toSet() == resource.data.admins.toSet().difference([me()].toSet())))
+      );
+      allow delete: if signed() && (resource.data.owner == me() || isSiteAdmin());
+
+      match /members/{u} {
+        allow read: if signed() && (u == me() || isMember(code) || isSiteAdmin());
+        allow create: if signed() && u == me() && request.resource.data.username == u
+          && request.resource.data.done.size() == 0
+          && (roomOf(code).owner == me()
+              || (roomOf(code).private != true && roomOf(code).locked != true && !(me() in roomOf(code).banned)));
+        allow update: if signed() && u == me() && request.resource.data.username == u;
+        allow delete: if signed() && (u == me() || isRoomAdmin(code));
+      }
+      match /notes/{u} {
+        allow read: if signed() && (isMember(code) || isSiteAdmin());
+        allow create: if signed() && u == me() && isMember(code);
+        allow update: if signed() && ((u == me() && isMember(code)) || isRoomAdmin(code));
+        allow delete: if signed() && (u == me() || isRoomAdmin(code));
+      }
+      match /likes/{u} {
+        allow read: if signed() && (isMember(code) || isSiteAdmin());
+        allow write: if signed() && u == me() && isMember(code);
+        allow delete: if signed() && (u == me() || isRoomAdmin(code));
+      }
+    }
+
+    match /library/{id} {
+      allow read: if true;
+      allow create: if signed() && request.resource.data.addedBy == me() && request.resource.data.id == id;
+      allow update: if signed() && (resource.data.addedBy == me() || isSiteAdmin());
+      allow delete: if isSiteAdmin();
+      match /readers/{u} {
+        allow read: if true;
+        allow create, update: if signed() && u == me();
+        allow delete: if signed() && (u == me() || isSiteAdmin());
+      }
+      match /notes/{u} {
+        allow read: if true;
+        allow write: if signed() && (u == me() || isSiteAdmin());
+      }
+    }
+
+    match /shelf/{u} { allow read, write: if signed() && u == me(); }
+    match /track/{u} { allow read, write: if signed() && u == me(); }
+    match /push/{u} {
+      allow read, write: if signed() && u == me();
+      allow delete: if isSiteAdmin();
+    }
+  }
+}

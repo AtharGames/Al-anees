@@ -1,6 +1,6 @@
 // عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
 const VERSION = "anees-v17";
-const SHELL = ["/", "/app.js?v=17", "/styles.css?v=17", "/splash.css?v=17", "/splash.js?v=17", "/content.js", "/schedule.js", "/track.js", "/track-content.js", "/motion.css?v=17", "/track.css?v=17", "/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/brand/mark.svg", "/sfx/tick.mp3", "/sfx/stamp.mp3", "/sfx/page.mp3", "/sfx/slide.mp3"];
+const SHELL = ["./", "app.js?v=17", "styles.css?v=17", "splash.css?v=17", "splash.js?v=17", "content.js", "schedule.js", "track.js", "track-content.js", "backend.js", "motion.css?v=17", "track.css?v=17", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {}));
@@ -37,7 +37,7 @@ self.addEventListener("fetch", (e) => {
         if (res.ok) caches.open(VERSION).then((c) => c.put(req, res.clone()));
         return res;
       })
-      .catch(async () => (await caches.match(req)) || (req.mode === "navigate" ? caches.match("/") : Response.error())),
+      .catch(async () => (await caches.match(req)) || (req.mode === "navigate" ? caches.match("./") : Response.error())),
   );
 });
 
@@ -51,8 +51,8 @@ self.addEventListener("push", (e) => {
   e.waitUntil(
     self.registration.showNotification(data.title || "الأنِيس", {
       body: data.body || "حان وقت ورد القراءة",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: "icons/icon-192.png",
+      badge: "icons/icon-192.png",
       dir: "rtl",
       lang: "ar",
       tag: data.tag || "anees",
@@ -64,7 +64,7 @@ self.addEventListener("push", (e) => {
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const target = new URL(e.notification.data?.url || "/", self.location.origin).href;
+  const target = new URL((e.notification.data?.url || "./").replace(/^\//, ""), self.registration.scope).href;
   e.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const c of list) {

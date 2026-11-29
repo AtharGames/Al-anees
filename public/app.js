@@ -2,11 +2,13 @@
 import { VERSES, QUOTES, CHEERS, pickDaily } from "./content.js";
 import * as S from "./schedule.js";
 import { createTracker } from "./track.js";
+import { call as backend } from "./backend.js";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const app = $("#app");
+const APP_URL = location.origin + location.pathname.replace(/[^/]*$/, ""); // جذر الموقع (يعمل في مجلد فرعي على GitHub Pages)
 const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
@@ -126,7 +128,7 @@ const sfx = (() => {
     if (preloaded || !on() || !ac()) return;
     preloaded = true;
     for (const n of SAMPLES)
-      fetch(`/sfx/${n}.mp3`).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => (bufs[n] = b)).catch(() => {});
+      fetch(`sfx/${n}.mp3`).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a)).then((b) => (bufs[n] = b)).catch(() => {});
   }
   // تغيير طفيف في السرعة كل مرة حتى لا يتكرر الصوت نفسه حرفياً
   function sample(n, vol = 1, fallback) {
@@ -195,24 +197,12 @@ if (params.get("join")) {
 
 /* ================= الاتصال بالخادم ================= */
 async function api(path, { method = "GET", body } = {}) {
-  const res = await fetch("/api/" + path, {
-    method,
-    headers: {
-      ...(body ? { "content-type": "application/json" } : {}),
-      ...(state.token ? { authorization: "Bearer " + state.token } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  let data = {};
   try {
-    data = await res.json();
-  } catch {}
-  if (res.status === 401 && state.token && !path.startsWith("auth/")) {
-    signOut(true);
-    throw new Error(data.error || "انتهت الجلسة");
+    return await backend(path, method, body);
+  } catch (e) {
+    if (e.status === 401 && state.token && !path.startsWith("auth/")) signOut(true);
+    throw e;
   }
-  if (!res.ok) throw new Error(data.error || "تعذّر الاتصال، تحقق من الإنترنت");
-  return data;
 }
 
 function saveAuth(token, user) {
@@ -306,7 +296,7 @@ async function copyText(text, msg = "تم النسخ") {
   toast(msg);
 }
 async function shareRoom(room) {
-  const url = `${location.origin}/?join=${room.code}`;
+  const url = `${APP_URL}?join=${room.code}`;
   const text = `انضم إلى غرفة القراءة «${room.name}» في الأنِيس لقراءة كتاب «${room.book?.title || ""}»\nرمز الغرفة: ${room.code}`;
   if (navigator.share) {
     try {
@@ -351,7 +341,7 @@ function avatar(name, cls = "") {
 let COVERS = {};
 async function loadCovers() {
   try {
-    COVERS = await (await fetch("/covers-map.json?v=4")).json();
+    COVERS = await (await fetch("covers-map.json?v=4")).json();
   } catch {}
 }
 const shIdOf = (o = {}) => +(o.shamelaId || o.shamela?.id || o.book?.shamela?.id || /^sh(\d+)$/.exec(o.libCover || o.id || o.book?.libId || o.libId || "")?.[1]) || 0;
@@ -359,13 +349,13 @@ const shIdOf = (o = {}) => +(o.shamelaId || o.shamela?.id || o.book?.shamela?.id
 const printedCover = (id) => {
   const v = id ? COVERS[id] : undefined;
   if (v === undefined) return null;
-  return v === -1 ? `/covers/tp/${id}.webp` : `/covers/${v || id}.webp`;
+  return v === -1 ? `covers/tp/${id}.webp` : `covers/${v || id}.webp`;
 };
 
 function coverHTML(room, cls = "") {
   const title = room.book?.title || room.title || room.name || "";
   const sid = shIdOf(room);
-  const src = room.coverV ? (room.libCover ? `/api/library/${esc(room.libCover)}/cover?v=${room.coverV}` : `/api/rooms/${esc(room.code)}/cover?v=${room.coverV}`) : printedCover(sid);
+  const src = room.coverV || printedCover(sid);
   return `<div class="cover ${cls}">${
     src
       ? `<img src="${src}" alt="غلاف ${esc(title)}" loading="lazy" />`
@@ -404,11 +394,11 @@ function inspireHTML(salt = 0) {
 function topbar() {
   const u = state.user;
   return `<header class="topbar"><div class="wrap">
-    <a class="brand" href="#/"><img class="brand-mark" src="/brand/mark.svg" alt="" /><span class="logo-mark">الأنِيس</span><small>رفيقك في القراءة</small></a>
+    <a class="brand" href="#/"><img class="brand-mark" src="brand/mark.svg" alt="" /><span class="logo-mark">الأنِيس</span><small>رفيقك في القراءة</small></a>
     ${u ? `<div class="row" style="gap:8px;flex-wrap:nowrap">${state.isSiteAdmin ? `<a class="btn btn-on-dark btn-sm" href="#/admin" title="لوحة مدير الموقع">🛡️ <span class="hide-sm">لوحة المدير</span></a>` : ""}<button class="user-chip" data-act="profile" aria-label="الحساب"><span>${esc(u.displayName.split(" ")[0])}</span>${avatar(u.displayName)}</button></div>` : state.guest ? `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="guest-badge">ضيف</span><button class="btn btn-gold btn-sm" data-act="signin">دخول / تسجيل</button></div>` : ""}
   </div></header>`;
 }
-const footer = () => `<footer class="footer"><img src="/brand/mark.svg" alt="" style="width:44px;height:44px;margin:0 auto 4px;display:block;background:#0c2a29;border-radius:12px;padding:4px" /><div class="logo-mark dark">الأنِيس</div><div style="margin-top:6px">«وخيرُ جليسٍ في الزمانِ كتابُ»</div></footer>`;
+const footer = () => `<footer class="footer"><img src="brand/mark.svg" alt="" style="width:44px;height:44px;margin:0 auto 4px;display:block;background:#0c2a29;border-radius:12px;padding:4px" /><div class="logo-mark dark">الأنِيس</div><div style="margin-top:6px">«وخيرُ جليسٍ في الزمانِ كتابُ»</div></footer>`;
 
 /* ================= التوجيه ================= */
 document.addEventListener("click", (e) => {
@@ -512,6 +502,7 @@ const globalActions = {
 window.addEventListener("hashchange", router);
 const tracker = createTracker({
   $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app, WEEKDAYS,
+  bcall: backend,
   push: {
     supported: () => pushSupported(),
     iosNeedsInstall: () => !pushSupported() && isIOS() && !isStandalone(),
@@ -563,7 +554,7 @@ function renderAuth(mode = "login", reason = "") {
   app.innerHTML = `<div class="auth view">
     <section class="auth-hero">
       <div>
-        <img src="/brand/mark.svg" alt="شعار الأنيس" class="auth-mark" />
+        <img src="brand/mark.svg" alt="شعار الأنيس" class="auth-mark" />
         <div class="logo-mark big">الأنِيس</div>
         <div class="tagline">رفيقك في القراءة الجماعية — اقرأ مع صحبتك، وتابع إنجازك يوماً بيوم</div>
       </div>
@@ -693,7 +684,7 @@ async function renderHome() {
         rooms === null
           ? spinner
           : !rooms.length
-            ? `<div class="card empty" style="margin-top:22px"><div class="art"><img src="/brand/mark.svg" alt="" style="width:64px;height:64px" /></div>
+            ? `<div class="card empty" style="margin-top:22px"><div class="art"><img src="brand/mark.svg" alt="" style="width:64px;height:64px" /></div>
                <h3>ابدأ رحلتك مع الكتب</h3><p class="muted">اختر كتاباً من المكتبة أو من الشاملة، واقرأه وحدك أو مع صحبتك</p>
                <div class="row" style="justify-content:center"><a class="btn btn-primary" href="#/new/personal">${I.book} قراءة فردية</a><a class="btn btn-ghost" href="#/library">تصفّح المكتبة</a></div></div>`
             : `${personal.length ? `<div class="section-title"><h2>قراءاتي الفردية</h2><span class="muted tiny">${personal.length}</span></div><div class="rooms">${personal.map(roomCard).join("")}</div>` : ""}
@@ -1382,7 +1373,7 @@ async function renderWizard(code, personal = false) {
         name: r.name,
         description: r.description || "",
         book: { ...r.book },
-        coverUrl: r.coverV ? `/api/rooms/${r.code}/cover?v=${r.coverV}` : null,
+        coverUrl: r.coverV || null,
         plan: { ...newDraft().plan, ...(r.plan || {}) },
       };
       if (!W.d.plan.endPage) W.d.plan.endPage = r.schedule[r.schedule.length - 1].to;
@@ -1509,7 +1500,7 @@ function applyBook(b) {
   d.plan.useChapters = true;
   d.plan.chapterLevel = "all";
   if (b.coverV && b.libId && !d.coverData) {
-    d.coverUrl = `/api/library/${b.libId}/cover?v=${b.coverV}`;
+    d.coverUrl = b.coverV;
     d.removeCover = false;
   }
   if (!d.name) d.name = W.personal ? `قراءة ${b.title}` : b.title;
@@ -2419,7 +2410,7 @@ window.addEventListener("appinstalled", () => {
   toast("ثُبّت الأنِيس على جهازك 🎉");
 });
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 
 function installBoxHTML() {
@@ -2436,7 +2427,7 @@ function installBanner() {
   if (hidden && Date.now() - hidden < 14 * 864e5) return `<span id="installSlot"></span>`;
   if (!state.installEvt && !isIOS()) return `<span id="installSlot"></span>`;
   return `<div class="card install-card" id="installSlot">
-    <div class="install-ic"><img src="/icons/icon-192.png" alt=""></div>
+    <div class="install-ic"><img src="icons/icon-192.png" alt=""></div>
     <div style="flex:1;min-width:0"><b>ثبّت الأنِيس على جوالك</b><div class="muted tiny">${state.installEvt ? "افتحه بضغطة من الشاشة الرئيسية، ووصلك تذكير الورد يومياً" : "على الآيفون: زر المشاركة ⎋ ثم «إضافة إلى الشاشة الرئيسية»"}</div></div>
     ${state.installEvt ? `<button class="btn btn-gold btn-sm" data-act="install">تثبيت</button>` : ""}
     <button class="btn btn-ghost btn-sm btn-icon" data-act="hideinstall" aria-label="إخفاء">✕</button></div>`;
@@ -2559,7 +2550,7 @@ function downloadICS(hour) {
   const ics = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Al-Anees//AR", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
     `UID:anees-daily-${Date.now()}@al-anees`, `DTSTAMP:${ymd}T000000`, `DTSTART:${ymd}T${hh}0000`, `DTEND:${ymd}T${hh}1500`,
-    "RRULE:FREQ=DAILY", "SUMMARY:📖 ورد الأنِيس", `DESCRIPTION:وقت ورد القراءة — ${location.origin}`, `URL:${location.origin}`,
+    "RRULE:FREQ=DAILY", "SUMMARY:📖 ورد الأنِيس", `DESCRIPTION:وقت ورد القراءة — ${APP_URL}`, `URL:${APP_URL}`,
     "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:ورد القراءة", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");
   const a = document.createElement("a");
@@ -2973,7 +2964,7 @@ function buildReport() {
   L.push("");
   L.push(`«${v.a} … ${v.b}»`);
   L.push("");
-  L.push(`🔗 الغرفة: ${location.origin}/?join=${room.code}`);
+  L.push(`🔗 الغرفة: ${APP_URL}?join=${room.code}`);
   return L.join("\n");
 }
 
@@ -3235,7 +3226,7 @@ const normAr = (s) =>
 
 async function loadCatalog() {
   if (CATALOG) return CATALOG;
-  const raw = await (await fetch("/catalog.json")).json();
+  const raw = await (await fetch("catalog.json")).json();
   const authors = {};
   for (const [id, [name, death]] of Object.entries(raw.authors)) authors[id] = { id: +id, name, death, n: normAr(name), count: 0 };
   const cats = {};
@@ -3272,7 +3263,7 @@ function genCoverInner(title, author, seed) {
 }
 
 function catCover(b, au, inLib) {
-  const src = inLib?.coverV ? `/api/library/sh${b.id}/cover?v=${inLib.coverV}` : printedCover(b.id);
+  const src = inLib?.coverV || printedCover(b.id);
   return `<div class="cover">${src ? `<img src="${src}" alt="غلاف ${esc(cleanTitle(b.name))}" loading="lazy">` : genCoverInner(b.name, au, b.id)}</div>`;
 }
 function catBookCard(b, lib) {

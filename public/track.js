@@ -33,21 +33,18 @@ export function createTracker(K) {
     saveT = setTimeout(push, 1200);
     syncDot("wait");
   }
-  async function req(method, body, keepalive = false) {
-    const res = await fetch("/api/track", {
-      method, keepalive,
-      headers: { authorization: "Bearer " + state.token, ...(body ? { "content-type": "application/json" } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    let j = {};
-    try { j = await res.json(); } catch {}
-    return { status: res.status, j };
+  async function req(method, body) {
+    try {
+      return { status: 200, j: await K.bcall("track", method, body) };
+    } catch (e) {
+      return { status: e.status || 500, j: { data: e.data, error: e.message } };
+    }
   }
   async function push(keepalive = false) {
     clearTimeout(saveT);
     saveT = null;
     try {
-      const { status, j } = await req("PUT", { data: T }, keepalive);
+      const { status, j } = await req("PUT", { data: T });
       if (status === 409 && j.data) {
         T = j.data;
         LS.set(key(), T);
