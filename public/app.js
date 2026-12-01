@@ -2,7 +2,7 @@
 import { VERSES, QUOTES, CHEERS, pickDaily } from "./content.js";
 import * as S from "./schedule.js";
 import { createTracker } from "./track.js";
-import { call as backend } from "./backend.js";
+import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -576,11 +576,15 @@ function renderAuth(mode = "login", reason = "") {
           <button class="${mode === "login" ? "on" : ""}" data-act="mode" data-m="login">تسجيل الدخول</button>
           <button class="${mode === "register" ? "on" : ""}" data-act="mode" data-m="register">حساب جديد</button>
         </div>
+        <button class="btn btn-google btn-block" data-act="google" type="button">${GOOGLE_G} ${mode === "login" ? "الدخول بحساب قوقل" : "التسجيل بحساب قوقل"}</button>
+        <div class="or-line"><span>أو ${mode === "login" ? "بالبريد أو اسم المستخدم" : "بكلمة مرور"}</span></div>
         <form id="authf" class="stack" autocomplete="on">
-          ${mode === "register" ? `<label class="field"><span>اسمك الكامل</span><input class="input" name="displayName" required maxlength="60" placeholder="يظهر للمشاركين في الغرفة" autocomplete="name"></label>` : ""}
-          <label class="field"><span>اسم المستخدم</span><input class="input" name="username" required minlength="3" maxlength="30" value="${esc(mode === "login" ? LS.get("lastUser", "") : "")}" placeholder="مثال: mohammed" autocomplete="username" autocapitalize="off"></label>
+          ${mode === "register" ? `<label class="field"><span>اسمك الكامل</span><input class="input" name="displayName" required maxlength="60" placeholder="يظهر للمشاركين في الغرفة" autocomplete="name"></label>
+          <label class="field"><span>البريد الإلكتروني <small class="muted">(اختياري: تدخل به وتستعيد كلمة المرور)</small></span><input class="input" name="email" type="email" maxlength="120" placeholder="name@example.com" autocomplete="email" dir="ltr"></label>` : ""}
+          <label class="field"><span>${mode === "login" ? "البريد أو اسم المستخدم" : "اسم المستخدم"}</span><input class="input" name="username" required minlength="3" maxlength="${mode === "login" ? 120 : 30}" value="${esc(mode === "login" ? LS.get("lastLogin", LS.get("lastUser", "")) : "")}" placeholder="${mode === "login" ? "name@example.com أو mohammed" : "مثال: mohammed"}" autocomplete="username" autocapitalize="off" dir="auto"></label>
           <label class="field"><span>كلمة المرور</span><input class="input" name="password" type="password" required minlength="6" placeholder="6 خانات على الأقل" autocomplete="${mode === "login" ? "current-password" : "new-password"}"></label>
           <button class="btn btn-primary btn-block" type="submit" style="padding:14px">${mode === "login" ? "دخول" : "إنشاء الحساب"}</button>
+          ${mode === "login" ? `<button class="link-btn tiny" type="button" data-act="forgot">نسيت كلمة المرور؟</button>` : ""}
         </form>
         <div class="or-line"><span>أو</span></div>
         <button class="btn btn-ghost btn-block" data-act="guest" type="button">${I.library} ${state.guest ? "متابعة التصفح كضيف" : "تصفّح كضيف"}</button>
@@ -590,6 +594,18 @@ function renderAuth(mode = "login", reason = "") {
     </section>
   </div>`;
   actions.mode = (el) => renderAuth(el.dataset.m, reason);
+  actions.google = async (el) => {
+    setBusy(el, true);
+    try {
+      const r = await googleSignIn();
+      if (r.redirect) return;
+      authDone(r, true);
+    } catch (err) {
+      if (err.status !== 499) toast(err.message, true, 4000);
+      setBusy(el, false);
+    }
+  };
+  actions.forgot = () => forgotPassword($("#authf [name=username]").value.trim());
   $("#authf").onsubmit = async (e) => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.target));
@@ -597,18 +613,76 @@ function renderAuth(mode = "login", reason = "") {
     setBusy(btn, true);
     try {
       const r = await api(mode === "login" ? "auth/login" : "auth/register", { method: "POST", body: fd });
-      saveAuth(r.token, r.user);
-      if (r.mustChange) sessionStorage.setItem("anees.mustChange", "1");
-      toast(mode === "login" ? `مرحباً ${r.user.displayName.split(" ")[0]} 🌿` : "أهلاً بك في الأنِيس 🌿");
-      const after = sessionStorage.getItem("anees.after");
-      sessionStorage.removeItem("anees.after");
-      if (after && after !== location.hash) navigate(after);
-      else router();
+      if (mode === "login") LS.set("lastLogin", String(fd.username || "").trim());
+      authDone(r, mode === "login");
     } catch (err) {
-      toast(err.message, true);
+      toast(err.message, true, 4000);
       setBusy(btn, false);
     }
   };
+}
+// شعار قوقل بألوانه الرسمية
+const GOOGLE_G = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
+// بعد نجاح الدخول أو التسجيل: إكمال الملف إن لزم ثم المتابعة
+function authDone(r, isLogin) {
+  if (r.needProfile) return completeProfile(r);
+  saveAuth(r.token, r.user);
+  if (r.mustChange) sessionStorage.setItem("anees.mustChange", "1");
+  toast(isLogin ? `مرحباً ${r.user.displayName.split(" ")[0]} 🌿` : "أهلاً بك في الأنِيس 🌿");
+  const after = sessionStorage.getItem("anees.after");
+  sessionStorage.removeItem("anees.after");
+  if (after && after !== location.hash) navigate(after);
+  else router();
+}
+function completeProfile(r) {
+  openModal(
+    `<h2 style="display:flex;align-items:center;gap:8px">${I.key} خطوة أخيرة</h2>
+     <p class="muted tiny" style="margin:0 0 12px">دخلت بـ <b dir="ltr">${esc(r.email || "")}</b>. اختر اسم مستخدم يعرفك به أصحابك في الغرف، واسماً يظهر لهم.</p>
+     <form id="cpf" class="stack">
+       <label class="field"><span>اسمك الكامل</span><input class="input" name="displayName" required maxlength="60" value="${esc(r.displayName || "")}" autocomplete="name"></label>
+       <label class="field"><span>اسم المستخدم</span><input class="input" name="username" required minlength="3" maxlength="30" value="${esc(r.suggest || "")}" placeholder="مثال: mohammed" autocapitalize="off" dir="ltr"></label>
+       <div class="row" style="gap:8px"><button type="button" class="btn btn-ghost" id="cp-x">إلغاء</button><span style="flex:1"></span><button class="btn btn-primary">ابدأ</button></div>
+     </form>`,
+    (m, close) => {
+      $("#cp-x", m).onclick = () => { cancelProfile(); close(); };
+      $("#cpf", m).onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector(".btn-primary");
+        setBusy(btn, true);
+        try {
+          const x = await api("auth/profile", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+          close();
+          authDone(x, false);
+        } catch (err) {
+          toast(err.message, true, 4000);
+          setBusy(btn, false);
+        }
+      };
+    },
+  );
+}
+function forgotPassword(pre = "") {
+  openModal(
+    `<h2>استعادة كلمة المرور</h2>
+     <p class="muted tiny" style="margin:0 0 12px">نرسل رابط تعيين كلمة مرور جديدة إلى بريدك. هذا للحسابات المسجّلة ببريد إلكتروني؛ أما من سجّل باسم مستخدم فقط فيتواصل مع مدير الموقع.</p>
+     <form id="fgf" class="stack"><input class="input" type="email" name="email" required dir="ltr" placeholder="name@example.com" value="${esc(/@/.test(pre) ? pre : "")}" autocomplete="email">
+     <button class="btn btn-primary">أرسل الرابط</button></form>`,
+    (m, close) => {
+      $("#fgf", m).onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = e.target.querySelector("button");
+        setBusy(btn, true);
+        try {
+          await api("auth/reset", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+          close();
+          toast("إن كان البريد مسجّلاً فسيصلك الرابط خلال دقائق 📩", false, 4500);
+        } catch (err) {
+          toast(err.message, true);
+          setBusy(btn, false);
+        }
+      };
+    },
+  );
 }
 
 /* ================= الرئيسية ================= */
@@ -2293,11 +2367,11 @@ function openProfile() {
      </div>
      <div class="psec"><h4>📱 التطبيق على جوالك</h4><div id="instBox">${installBoxHTML()}</div></div>
      <div class="psec"><h4>🔔 التذكير اليومي</h4><div id="pushBox" class="stack" style="gap:10px"><div class="muted tiny"><span class="spin" style="display:inline-block;vertical-align:middle"></span></div></div></div>
-     <div class="psec"><h4>🔑 كلمة المرور</h4>
+     ${authKind() === "google" ? `<div class="psec"><h4>🔑 الدخول</h4><div class="muted tiny">حسابك مرتبط بقوقل، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>🔑 كلمة المرور</h4>
        <form id="pwf" class="stack" style="gap:8px">
          <input class="input" type="password" name="currentPassword" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>
          <input class="input" type="password" name="newPassword" placeholder="كلمة المرور الجديدة (6 خانات على الأقل)" minlength="6" autocomplete="new-password" required>
-         <button class="btn btn-soft">تغيير كلمة المرور</button></form></div>
+         <button class="btn btn-soft">تغيير كلمة المرور</button></form></div>`}
      ${
        state.isSiteAdmin
          ? `<div class="psec"><h4>🛡️ مدير الموقع</h4><a class="btn btn-soft btn-block" href="#/admin">فتح لوحة المدير</a></div>`
@@ -2333,7 +2407,7 @@ function openProfile() {
           toast(err.message, true);
         }
       };
-      $("#pwf", m).onsubmit = async (e) => {
+      if ($("#pwf", m)) $("#pwf", m).onsubmit = async (e) => {
         e.preventDefault();
         try {
           const r = await api("me/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
@@ -3655,3 +3729,5 @@ function openEditLib(d, reload) {
 
 
 Promise.race([loadCovers(), new Promise((r) => setTimeout(r, 1500))]).finally(router);
+// العودة من الدخول بقوقل عبر إعادة التوجيه
+if (!state.token) googleRedirectResult().then((r) => r && authDone(r, true));

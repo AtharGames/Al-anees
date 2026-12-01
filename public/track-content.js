@@ -44,17 +44,55 @@ export const TQ = [
   { id: "r5", t: "﴿لا تقنطوا من رحمة الله﴾", by: "سورة الزمر", ctx: ["stumble"], tags: ["عودة", "فتور"] },
 ];
 
-// عادات جاهزة للبدء السريع
-export const HABIT_TEMPLATES = [
-  { name: "ورد القرآن", icon: "📖", mini: "صفحة واحدة" },
-  { name: "أذكار الصباح والمساء", icon: "🌅", mini: "أذكار الصباح فقط" },
-  { name: "صلاة الوتر", icon: "🌙", mini: "ركعة واحدة" },
-  { name: "رياضة أو مشي", icon: "🚶", mini: "عشر دقائق مشي" },
-  { name: "نوم مبكر", icon: "😴", mini: "" },
-  { name: "تعلّم مهارة", icon: "🧠", mini: "خمس عشرة دقيقة" },
-  { name: "صلة رحم", icon: "📞", freq: "weekly", times: 2, mini: "رسالة قصيرة" },
-  { name: "مراجعة الأسبوع", icon: "🗓️", freq: "weekly", times: 1, mini: "" },
+// قائمة المهام الشائعة: يختار منها المستخدم ما يتابعه (key ثابت لمعرفة المضاف)
+export const HABIT_GROUPS = [
+  { name: "القرآن", items: [
+    { key: "wird", name: "الورد اليومي", icon: "📖", mini: "وجه واحد" },
+    { key: "hifz", name: "حفظ وجه", icon: "🧠", mini: "خمس آيات" },
+    { key: "muraja", name: "مراجعة المحفوظ", icon: "🔁", mini: "وجه واحد" },
+    { key: "tadabbur", name: "تدبّر آية", icon: "💡", mini: "" },
+    { key: "kahf", name: "سورة الكهف", icon: "🕌", freq: "weekly", times: 1, mini: "" },
+  ] },
+  { name: "العبادة والذكر", items: [
+    { key: "salah", name: "الصلاة في وقتها", icon: "🕋", mini: "" },
+    { key: "masjid", name: "الصلاة في المسجد", icon: "🕌", mini: "" },
+    { key: "rawatib", name: "السنن الرواتب", icon: "✨", mini: "سنة الفجر" },
+    { key: "adhkar-am", name: "أذكار الصباح", icon: "🌅", mini: "آية الكرسي والمعوذات" },
+    { key: "adhkar-pm", name: "أذكار المساء", icon: "🌇", mini: "آية الكرسي والمعوذات" },
+    { key: "witr", name: "صلاة الوتر", icon: "🌙", mini: "ركعة واحدة" },
+    { key: "qiyam", name: "قيام الليل", icon: "🌌", mini: "ركعتان" },
+    { key: "duha", name: "صلاة الضحى", icon: "☀️", mini: "ركعتان" },
+    { key: "istighfar", name: "الاستغفار", icon: "📿", mini: "مئة مرة" },
+    { key: "sawm", name: "صيام الاثنين والخميس", icon: "🌾", freq: "weekly", times: 2, mini: "" },
+    { key: "sadaqa", name: "صدقة", icon: "🤲", freq: "weekly", times: 1, mini: "ولو قليلة" },
+  ] },
+  { name: "الصحة", items: [
+    { key: "exercise", name: "التمرين", icon: "🏋️", mini: "عشر دقائق" },
+    { key: "walk", name: "المشي", icon: "🚶", mini: "عشر دقائق" },
+    { key: "water", name: "شرب الماء", icon: "💧", mini: "أربعة أكواب" },
+    { key: "sleep", name: "نوم مبكر", icon: "😴", mini: "" },
+    { key: "nosugar", name: "بلا سكريات", icon: "🍎", mini: "" },
+    { key: "screen", name: "تقليل الجوال", icon: "📵", mini: "ساعة بلا جوال" },
+  ] },
+  { name: "العلم والإنتاج", items: [
+    { key: "read", name: "القراءة", icon: "📚", mini: "خمس صفحات" },
+    { key: "matn", name: "حفظ متن", icon: "📜", mini: "سطر واحد" },
+    { key: "lesson", name: "درس علمي", icon: "🎧", mini: "ربع ساعة" },
+    { key: "skill", name: "تعلّم مهارة", icon: "🛠️", mini: "خمس عشرة دقيقة" },
+    { key: "lang", name: "تعلّم لغة", icon: "🗣️", mini: "عشر كلمات" },
+    { key: "study", name: "مذاكرة", icon: "✏️", mini: "نصف ساعة" },
+    { key: "plan", name: "تخطيط اليوم", icon: "📝", mini: "" },
+    { key: "review", name: "مراجعة الأسبوع", icon: "🗓️", freq: "weekly", times: 1, mini: "" },
+  ] },
+  { name: "الأسرة والناس", items: [
+    { key: "parents", name: "برّ الوالدين", icon: "❤️", mini: "اتصال أو جلسة قصيرة" },
+    { key: "rahim", name: "صلة رحم", icon: "📞", freq: "weekly", times: 2, mini: "رسالة قصيرة" },
+    { key: "family", name: "وقت مع الأسرة", icon: "🏡", mini: "" },
+    { key: "kind", name: "عمل خير", icon: "🌱", mini: "" },
+  ] },
 ];
+// للتوافق: القوالب القديمة = كل عناصر القائمة
+export const HABIT_TEMPLATES = HABIT_GROUPS.flatMap((g) => g.items);
 
 export const PHASES = [
   { name: "التأسيس", hint: "ثلاثون يوماً تكسر فيها مقاومة البداية. الأهم: لا تترك يومين متتاليين." },

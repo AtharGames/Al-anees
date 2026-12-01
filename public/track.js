@@ -1,6 +1,6 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TAGS, HABIT_TEMPLATES, PHASES, TERMS } from "./track-content.js";
+import { TQ, CONTEXTS, TAGS, HABIT_TEMPLATES, HABIT_GROUPS, PHASES, TERMS } from "./track-content.js";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -349,7 +349,7 @@ export function createTracker(K) {
     <section class="trk-card">
       <div class="trk-title"><h3>عادات اليوم</h3><a class="tiny" href="#/track/habits">إدارة العادات</a></div>
       ${rd?.due ? `<div class="hrow auto ${rd.done ? "done" : ""}"><span class="hchk auto-chk" aria-hidden="true">${I.check}</span><div class="hname"><b>📚 ورد القراءة</b><small>${rd.done ? "أنجزته في غرفتك" : `يُحتسب تلقائياً حين تنجز وردك${rd.n > 1 ? ` في ${rd.n} قراءات` : ""}`}</small></div><a class="btn btn-ghost btn-sm" href="#/">افتح</a></div>` : ""}
-      ${hs.length ? hs.map((h) => habitRow(h, t)).join("") : !rd?.due ? `<div class="trk-empty"><p>لا عادات بعد. ابدأ بعادة واحدة صغيرة، فالقليل الدائم خير من الكثير المنقطع.</p><a class="btn btn-primary btn-sm" href="#/track/habits">${I.plus} أضف عادة</a></div>` : ""}
+      ${hs.length ? hs.map((h) => habitRow(h, t)).join("") : !rd?.due ? `<div class="trk-empty"><p>لا عادات بعد. ابدأ بعادة واحدة صغيرة، فالقليل الدائم خير من الكثير المنقطع.</p><button class="btn btn-primary btn-sm" data-t="pickopen">${I.plus} اختر من القائمة</button></div>` : ""}
       ${weeklyAll().length ? `<div class="weekly-today">${weeklyAll().map((h) => { const n = weekCount(h, t); return `<button class="wk-chip ${val(h, t) ? "on" : ""}" data-t="hab" data-id="${h.id}" data-key="h:${h.id}"><span>${esc(h.icon || "•")} ${esc(h.name)}</span><small>${n}/${h.times || 1} هذا الأسبوع</small></button>`; }).join("")}</div>` : ""}
     </section>
 
@@ -413,9 +413,9 @@ export function createTracker(K) {
       ${act.length ? act.map((h) => habitCard(h)).join("") : `<div class="trk-empty"><p>اختر عادة من القوالب أو أنشئ عادتك.</p></div>`}
     </section>
     ${remindersCard()}
-    <section class="trk-card">
-      <div class="trk-title"><h3>قوالب سريعة</h3></div>
-      <div class="tpl-grid">${HABIT_TEMPLATES.map((x, i) => `<button class="tpl" data-t="tpl" data-i="${i}"><span>${x.icon}</span>${esc(x.name)}${x.freq === "weekly" ? `<small>${x.times} في الأسبوع</small>` : ""}</button>`).join("")}</div>
+    <section class="trk-card" id="pick-card">
+      <div class="trk-title"><h3>اختر ما تتابعه</h3><span class="muted tiny">حدّد ثم أضف</span></div>
+      ${pickerHTML()}
     </section>
     ${arch.length ? `<details class="trk-card"><summary><b>عادات مؤرشفة (${arch.length})</b></summary>${arch.map((h) => `<div class="row between arch"><span>${esc(h.icon || "")} ${esc(h.name)}</span><button class="btn btn-ghost btn-sm" data-t="unarch" data-id="${h.id}">استعادة</button></div>`).join("")}</details>` : ""}`;
   }
@@ -431,6 +431,47 @@ export function createTracker(K) {
       <div class="h14">${last.map((d) => `<i class="${val(h, d) === 1 ? "on" : val(h, d) ? "half" : sched && !sched.includes(wd(d)) ? "off" : ""}" title="${esc(d)}"></i>`).join("")}</div>
     </div>`;
   }
+  /* ---- قائمة المهام الشائعة: اختيار متعدد ---- */
+  const normN = (n) => String(n || "").replace(/[\u064B-\u0652\u0640]/g, "").trim();
+  const hasTpl = (x) => T.habits.some((h) => !h.archivedAt && (h.tpl === x.key || normN(h.name) === normN(x.name)));
+  function pickerHTML() {
+    return `<div class="pick-list">${HABIT_GROUPS.map((g) => `<div class="pick-grp"><h4>${esc(g.name)}</h4><div class="pick-chips">${g.items.map((x) => {
+      const on = hasTpl(x);
+      return `<label class="pick ${on ? "added" : ""}"><input type="checkbox" name="tpl" value="${x.key}" ${on ? "disabled" : ""}><span><i>${x.icon}</i>${esc(x.name)}${x.freq === "weekly" ? `<small>${x.times}× أسبوعياً</small>` : ""}${on ? `<b class="pk-ok">✓</b>` : ""}</span></label>`;
+    }).join("")}</div></div>`).join("")}</div>
+      <div class="pick-bar"><button class="btn btn-primary" data-t="pickadd" disabled>${I.plus} أضف المحدد</button><button class="btn btn-ghost btn-sm" data-t="newhab">عادة خاصة</button></div>`;
+  }
+  function pickCount(root) {
+    const n = $$(".pick input:checked", root).length, b = $("[data-t=pickadd]", root);
+    if (!b) return;
+    b.disabled = !n;
+    b.innerHTML = `${I.plus} ${n ? `أضف المحدد (${n})` : "أضف المحدد"}`;
+  }
+  function addPicked(root) {
+    const keys = $$(".pick input:checked", root).map((i) => i.value);
+    if (!keys.length) return 0;
+    keys.forEach((k) => {
+      const x = HABIT_TEMPLATES.find((y) => y.key === k);
+      if (!x || hasTpl(x)) return;
+      T.habits.push({ id: uid(), created: today(), log: {}, tpl: x.key, name: x.name, icon: x.icon, freq: x.freq || "daily", wdays: [0, 1, 2, 3, 4, 5, 6], times: x.times || 1, mini: x.mini || "", goalId: null, remind: "" });
+    });
+    save();
+    sfx.card();
+    toast(keys.length > 1 ? `أُضيفت ${keys.length} عادات، ابدأ بها اليوم 🌱` : "أُضيفت العادة، ابدأ بها اليوم 🌱");
+    return keys.length;
+  }
+  function pickerModal() {
+    openModal(`<h2>اختر ما تتابعه</h2><p class="muted tiny" style="margin:-4px 0 10px">حدّد ما يناسبك، ويمكنك تعديل أي عادة بعد إضافتها (أيامها وحدّها الأدنى وتذكيرها).</p><div id="pk-m">${pickerHTML()}</div>`, (m, close) => {
+      m.addEventListener("change", (e) => e.target.matches(".pick input") && pickCount(m));
+      m.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-t]");
+        if (!b) return;
+        if (b.dataset.t === "pickadd") { if (addPicked(m)) { close(); paint(true); } }
+        else if (b.dataset.t === "newhab") { close(); habitForm(); }
+      });
+    });
+  }
+
   function habitForm(h = null, tpl = null) {
     const x = h || { name: tpl?.name || "", icon: tpl?.icon || "", freq: tpl?.freq || "daily", times: tpl?.times || 3, wdays: [0, 1, 2, 3, 4, 5, 6], mini: tpl?.mini || "", goalId: null };
     openModal(`<h2>${h ? "تعديل العادة" : "عادة جديدة"}</h2>
@@ -752,6 +793,8 @@ export function createTracker(K) {
       case "deltask": x.tasks = x.tasks.filter((y) => y.id !== id); save(); return paint();
       case "rate": x.rating = Number(b.dataset.n); save(); tick(true); paint(); return $$(".stars button").slice(0, x.rating).forEach((s, i) => { s.style.animationDelay = i * 40 + "ms"; s.classList.add("pop"); });
       case "newhab": return habitForm();
+      case "pickopen": return pickerModal();
+      case "pickadd": { const root = $("#pick-card"); if (root && addPicked(root)) paint(true); return; }
       case "tpl": return habitForm(null, HABIT_TEMPLATES[b.dataset.i]);
       case "edithab": return habitForm(T.habits.find((h) => h.id === id));
       case "unarch": { const h = T.habits.find((y) => y.id === id); delete h.archivedAt; save(); return paint(); }
@@ -782,6 +825,7 @@ export function createTracker(K) {
   }
   function onChange(e) {
     const el = e.target, t = today();
+    if (el.matches(".pick input")) return pickCount($("#pick-card"));
     if (el.id === "top-in") { const x = dayW(t); x.top = el.value.trim(); if (!x.top) x.topDone = false; save(); return paint(); }
     if (el.id === "day-note") { dayW(t).note = el.value.trim(); return save(); }
     if (el.id === "review-in") { dayW(t).review = el.value.trim(); save(); return toast("حُفظت مراجعتك"); }

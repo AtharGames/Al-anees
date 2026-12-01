@@ -745,5 +745,9 @@ html.reading, html.reading body { overflow: hidden; }
 .guest-grid .card b { display: flex; align-items: center; gap: 8px; font-size: 15.5px; color: var(--strong); }
 .guest-grid .card b svg { color: var(--gold); width: 20px; height: 20px; }
 .guest-grid .card p { margin: 6px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.7; }
+.btn-google { background: #fff; color: #1f1f1f; border: 1.5px solid #dadce0; font-weight: 700; padding: 12px; gap: 10px; }
+.btn-google:hover { background: #f7f8fa; border-color: #c6cad1; }
+.btn-google svg { flex: none; }
+.link-btn { background: none; border: 0; padding: 2px 0; color: var(--strong-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; align-self: center; font-family: inherit; }
 .or-line { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }

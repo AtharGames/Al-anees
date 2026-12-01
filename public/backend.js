@@ -3,7 +3,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut as fbSignOut,
-  updatePassword, reauthenticateWithCredential, EmailAuthProvider,
+  updatePassword, reauthenticateWithCredential, EmailAuthProvider, GoogleAuthProvider, signInWithPopup,
+  signInWithRedirect, getRedirectResult, sendPasswordResetEmail,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc,
@@ -24,6 +25,7 @@ const vapidKey = () => (vapidP ||= getDoc(doc(fs, "config", "push")).then((s) =>
 
 const fapp = initializeApp(firebaseConfig);
 const auth = getAuth(fapp);
+auth.languageCode = "ar";
 let fs;
 try {
   fs = initializeFirestore(fapp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
@@ -44,6 +46,7 @@ class HttpError extends Error {
 const fail = (status, message) => {
   throw new HttpError(status, message);
 };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const normUser = (u) => String(u ?? "").trim().toLowerCase().replace(/\s+/g, "_");
 const USER_RE = /^[\p{L}\p{N}_.\-]{3,30}$/u;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -101,6 +104,61 @@ const data = async (ref) => {
   const s = await getDoc(ref);
   return s.exists() ? s.data() : null;
 };
+
+/* ============ الدخول بقوقل ============ */
+// نوع الحساب: google أو email (بريد حقيقي) أو user (اسم مستخدم فقط)
+export function authKind() {
+  const u = auth.currentUser;
+  if (!u) return null;
+  const ids = u.providerData.map((p) => p.providerId);
+  if (ids.includes("password")) return /@anees\.app$/.test(u.email || "") ? "user" : "email";
+  return ids.includes("google.com") ? "google" : "user";
+}
+async function afterGoogle(cred) {
+  ME = null;
+  const m = await current();
+  if (m) return { token: m.uid, user: publicUser(m.user) };
+  // أول دخول: نقترح اسم المستخدم من البريد
+  const fu = cred?.user || auth.currentUser;
+  const base = normUser((fu?.email || "").split("@")[0]).replace(/[^\p{L}\p{N}_.\-]/gu, "").slice(0, 24);
+  return { needProfile: true, displayName: fu?.displayName || "", email: fu?.email || "", suggest: base.length >= 3 ? base : "" };
+}
+// تُستدعى مباشرة من ضغطة الزر حتى لا يحجب المتصفح النافذة
+export async function googleSignIn() {
+  const pv = new GoogleAuthProvider();
+  pv.setCustomParameters({ prompt: "select_account" });
+  try {
+    return await afterGoogle(await signInWithPopup(auth, pv));
+  } catch (er) {
+    const c = er?.code || "";
+    if (c === "auth/popup-blocked" || c === "auth/operation-not-supported-in-this-environment") {
+      sessionStorage.setItem("anees.gredirect", "1");
+      await signInWithRedirect(auth, pv);
+      return { redirect: true };
+    }
+    if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") throw new HttpError(499, "أُلغي الدخول بقوقل");
+    if (c === "auth/unauthorized-domain") throw new HttpError(403, "الدخول بقوقل غير مفعّل لهذا النطاق بعد");
+    if (c === "auth/account-exists-with-different-credential") throw new HttpError(409, "هذا البريد مسجّل بكلمة مرور، ادخل بالبريد وكلمة المرور");
+    if (c === "auth/network-request-failed") throw new HttpError(503, "تعذّر الاتصال، تحقق من الإنترنت");
+    console.error(er);
+    throw new HttpError(500, "تعذّر الدخول بقوقل، حاول مرة أخرى");
+  }
+}
+// العودة من الدخول بإعادة التوجيه (حين تُحجب النافذة المنبثقة)
+export async function googleRedirectResult() {
+  if (!sessionStorage.getItem("anees.gredirect")) return null;
+  sessionStorage.removeItem("anees.gredirect");
+  try {
+    const cred = await getRedirectResult(auth);
+    return cred ? await afterGoogle(cred) : null;
+  } catch {
+    return null;
+  }
+}
+export async function cancelProfile() {
+  ME = null;
+  await fbSignOut(auth).catch(() => {});
+}
 
 /* ============ الجلسة ============ */
 let ME = null; // { username, user }
@@ -444,11 +502,13 @@ async function route(path, M, inp) {
     if (!USER_RE.test(username)) fail(400, "اسم المستخدم من 3 إلى 30 حرفاً أو رقماً بلا رموز");
     if (password.length < 6) fail(400, "كلمة المرور 6 خانات على الأقل");
     if (!displayName) fail(400, "اكتب اسمك الذي يظهر للمشاركين");
+    const email = String(inp.email ?? "").trim().toLowerCase();
+    if (email && !EMAIL_RE.test(email)) fail(400, "البريد الإلكتروني غير صحيح");
     let cred;
     try {
-      cred = await createUserWithEmailAndPassword(auth, await emailOf(username), password);
+      cred = await createUserWithEmailAndPassword(auth, email || (await emailOf(username)), password);
     } catch (er) {
-      if (er.code === "auth/email-already-in-use") fail(409, "اسم المستخدم مستخدم من قبل، اختر غيره");
+      if (er.code === "auth/email-already-in-use") fail(409, email ? "هذا البريد مسجّل من قبل، ادخل به من «تسجيل الدخول»" : "اسم المستخدم مستخدم من قبل، اختر غيره");
       if (er.code === "auth/weak-password") fail(400, "كلمة المرور ضعيفة، اختر 6 خانات على الأقل");
       throw er;
     }
@@ -466,21 +526,59 @@ async function route(path, M, inp) {
     return { token: cred.user.uid, user: publicUser(user) };
   }
   if (a === "auth" && b === "login") {
-    const username = normUser(inp.username);
+    const raw = String(inp.username ?? "").trim();
+    const byMail = EMAIL_RE.test(raw);
     try {
-      await signInWithEmailAndPassword(auth, await emailOf(username), String(inp.password ?? ""));
+      await signInWithEmailAndPassword(auth, byMail ? raw.toLowerCase() : await emailOf(normUser(raw)), String(inp.password ?? ""));
     } catch (er) {
-      if (/invalid|wrong-password|user-not-found/.test(er.code || "")) fail(401, "اسم المستخدم أو كلمة المرور غير صحيحة");
+      if (/invalid|wrong-password|user-not-found/.test(er.code || "")) fail(401, byMail ? "البريد أو كلمة المرور غير صحيحة" : "اسم المستخدم أو كلمة المرور غير صحيحة — إن سجّلت ببريدك فادخل به");
       if (er.code === "auth/too-many-requests") fail(429, "محاولات كثيرة، انتظر قليلاً ثم حاول");
       throw er;
     }
     ME = null;
     const m = await current();
     if (!m) {
+      // دخل ببريد لم يُكمل ملفه بعد: يكمل اسم المستخدم والاسم الظاهر
+      if (byMail) return { needProfile: true, displayName: "", email: auth.currentUser?.email || raw };
       await fbSignOut(auth);
       fail(401, "الحساب غير موجود");
     }
     return { token: m.uid, user: publicUser(m.user), mustChange: !!m.user.mustChange };
+  }
+  // إكمال الملف بعد الدخول بقوقل أو بالبريد لأول مرة
+  if (a === "auth" && b === "profile") {
+    await authReady;
+    const fu = auth.currentUser;
+    if (!fu) fail(401, "انتهت الجلسة، سجّل الدخول من جديد");
+    ME = null;
+    const had = await current();
+    if (had) return { token: had.uid, user: publicUser(had.user) };
+    const username = normUser(inp.username);
+    const displayName = str(inp.displayName, 60);
+    if (!USER_RE.test(username)) fail(400, "اسم المستخدم من 3 إلى 30 حرفاً أو رقماً بلا رموز");
+    if (!displayName) fail(400, "اكتب اسمك الذي يظهر للمشاركين");
+    const user = { username, displayName, uid: fu.uid, createdAt: Date.now(), rooms: [] };
+    try {
+      const bt = writeBatch(fs);
+      bt.set(D.user(username), user);
+      bt.set(D.uid(fu.uid), { username });
+      await bt.commit();
+    } catch {
+      fail(409, "اسم المستخدم مستخدم من قبل، اختر غيره");
+    }
+    ME = { uid: fu.uid, username, user };
+    return { token: fu.uid, user: publicUser(user) };
+  }
+  if (a === "auth" && b === "reset") {
+    const email = String(inp.email ?? "").trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) fail(400, "اكتب بريدك الإلكتروني الذي سجّلت به");
+    try {
+      await sendPasswordResetEmail(auth, email);
+    } catch (er) {
+      if (er.code === "auth/too-many-requests") fail(429, "محاولات كثيرة، انتظر قليلاً ثم حاول");
+      if (er.code !== "auth/user-not-found") throw er;
+    }
+    return { ok: true };
   }
   if (a === "auth" && b === "logout") {
     ME = null;
@@ -530,8 +628,9 @@ async function route(path, M, inp) {
   if (a === "me" && b === "password") {
     const next = String(inp.newPassword ?? "");
     if (next.length < 6) fail(400, "كلمة المرور الجديدة 6 خانات على الأقل");
+    if (authKind() === "google") fail(400, "حسابك مرتبط بقوقل فلا يحتاج كلمة مرور");
     try {
-      if (!user.mustChange) await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(await emailOf(me), String(inp.currentPassword ?? "")));
+      if (!user.mustChange) await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email || (await emailOf(me)), String(inp.currentPassword ?? "")));
       await updatePassword(auth.currentUser, next);
     } catch (er) {
       if (/invalid|wrong-password/.test(er.code || "")) fail(400, "كلمة المرور الحالية غير صحيحة");

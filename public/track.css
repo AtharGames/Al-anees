@@ -262,3 +262,22 @@
 .rem-h { border: 1.5px solid var(--line); background: var(--field); border-radius: 999px; padding: 5px 12px; font-size: 13.5px; }
 .rem-h b { color: var(--strong-2); margin-inline-start: 4px; }
 .rem-row.just { animation: justDone 0.6s var(--e-out); }
+
+/* قائمة المهام الشائعة */
+.pick-list { display: grid; gap: 14px; }
+.pick-grp h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 700; }
+.pick-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.pick { cursor: pointer; position: relative; }
+.pick input { position: absolute; opacity: 0; pointer-events: none; }
+.pick span { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--field); font-size: 14px; font-weight: 700; transition: transform var(--t-press, .12s), border-color .2s, background .2s; }
+.pick span i { font-style: normal; font-size: 17px; }
+.pick span small { color: var(--muted); font-weight: 500; font-size: 11px; }
+.pick:active span { transform: scale(0.95); }
+.pick input:checked + span { border-color: var(--strong-2); background: color-mix(in srgb, var(--strong-2) 12%, var(--field)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--strong-2) 25%, transparent); }
+.pick input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pick.added { cursor: default; }
+.pick.added span { opacity: .6; border-style: dashed; }
+.pk-ok { color: var(--strong-2); font-size: 13px; }
+.pick-bar { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; justify-content: space-between; padding-top: 12px; margin-top: 6px; background: linear-gradient(transparent, var(--card, var(--bg)) 30%); }
+.pick-bar .btn-primary:disabled { opacity: .5; }
+#pick-card .pick-bar { bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 2; }

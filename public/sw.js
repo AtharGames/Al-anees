@@ -1,6 +1,6 @@
 // عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
-const VERSION = "anees-v19";
-const SHELL = ["./", "app.js?v=19", "styles.css?v=19", "splash.css?v=19", "splash.js?v=19", "content.js", "schedule.js", "track.js", "track-content.js", "backend.js", "motion.css?v=19", "track.css?v=19", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
+const VERSION = "anees-v20";
+const SHELL = ["./", "app.js?v=20", "styles.css?v=20", "splash.css?v=20", "splash.js?v=20", "content.js", "schedule.js", "track.js", "track-content.js", "backend.js", "motion.css?v=20", "track.css?v=20", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {}));
