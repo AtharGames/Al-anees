@@ -45,7 +45,9 @@ service cloud.firestore {
     match /config/push { allow read: if true; }
 
     match /rooms/{code} {
-      allow read: if signed() && (resource == null || resource.data.private != true || resource.data.owner == me() || isMember(code) || isSiteAdmin());
+      allow get: if signed() && (resource == null || resource.data.private != true || resource.data.owner == me() || isMember(code) || isSiteAdmin());
+      // سرد كل الغرف للوحة مدير الموقع فقط
+      allow list: if isSiteAdmin();
       allow create: if signed() && request.resource.data.owner == me() && request.resource.data.admins.size() == 0
         && request.resource.data.code == code;
       allow update: if signed() && (
