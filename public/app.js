@@ -34,6 +34,8 @@ const hijri = (iso, full) => {
 const num = (n) => Number(n || 0).toLocaleString("en-US");
 const plural = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`);
 const daysWord = (n) => plural(n, "يوم واحد", "يومان", "أيام", "يوماً");
+const wirdsWord = (n) => plural(n, "ورداً واحداً", "وردين", "أوراد", "ورداً");
+const wirdsNom = (n) => plural(n, "ورد واحد", "وردان", "أوراد", "ورداً");
 const pagesWord = (n) => plural(n, "صفحة واحدة", "صفحتان", "صفحات", "صفحة");
 
 const I = {
@@ -398,7 +400,7 @@ function topbar() {
     ${u ? `<div class="row" style="gap:8px;flex-wrap:nowrap">${state.isSiteAdmin ? `<a class="btn btn-on-dark btn-sm" href="#/admin" title="لوحة مدير الموقع">🛡️ <span class="hide-sm">لوحة المدير</span></a>` : ""}<button class="user-chip" data-act="profile" aria-label="الحساب"><span>${esc(u.displayName.split(" ")[0])}</span>${avatar(u.displayName)}</button></div>` : state.guest ? `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="guest-badge">ضيف</span><button class="btn btn-gold btn-sm" data-act="signin">دخول / تسجيل</button></div>` : ""}
   </div></header>`;
 }
-const footer = () => `<footer class="footer"><img src="brand/mark.svg" alt="" style="width:44px;height:44px;margin:0 auto 4px;display:block;background:#0c2a29;border-radius:12px;padding:4px" /><div class="logo-mark dark">الأنِيس</div><div style="margin-top:6px">«وخيرُ جليسٍ في الزمانِ كتابُ»</div></footer>`;
+const footer = () => `<footer class="footer"><img src="brand/mark.svg" alt="" style="width:44px;height:44px;margin:0 auto 4px;display:block;background:#0c2a29;border-radius:12px;padding:4px" /><div class="logo-mark dark">الأنِيس</div><div style="margin-top:6px">«وخيرُ جليسٍ في الزمانِ كتابُ» — المتنبي</div></footer>`;
 
 /* ================= التوجيه ================= */
 document.addEventListener("click", (e) => {
@@ -430,6 +432,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 const STAGGER_SEL = ".home-hero, .card, .stat, .feature, .mini, .cat-tile, .authors-grid > *, .alert, .section-title";
 function staggerIn(root) {
   if (reducedMotion()) return;
+  if (state.still) return void (state.still = false); // إعادة رسم في مكانها: بلا حركة دخول
   const vh = innerHeight;
   let i = 0;
   for (const el of root.querySelectorAll(STAGGER_SEL)) {
@@ -548,10 +551,12 @@ function router() {
 }
 
 /* ================= الدخول والتسجيل ================= */
-function renderAuth(mode = "login", reason = "") {
+function renderAuth(mode = "", reason = "") {
   const v = pickDaily(VERSES);
   const pendingJoin = sessionStorage.getItem("anees.join");
-  app.innerHTML = `<div class="auth view">
+  // الضيف القادم برابط دعوة جديد غالباً: نبدأ بالتسجيل، إلا إن سبق له الدخول من هذا الجهاز
+  mode ||= pendingJoin && !LS.get("lastUser") ? "register" : "login";
+  app.innerHTML = `<div class="auth view ${pendingJoin ? "invited" : ""}">
     <section class="auth-hero">
       <div>
         <img src="brand/mark.svg" alt="شعار الأنيس" class="auth-mark" />
@@ -569,14 +574,15 @@ function renderAuth(mode = "login", reason = "") {
     <section class="auth-side">
       <div class="card auth-card stack">
         <div>
-          <h2 style="margin:0 0 4px">${mode === "login" ? "أهلاً بعودتك" : "أنشئ حسابك"}</h2>
-          <div class="muted tiny">${reason ? `<b style="color:var(--strong)">${esc(reason)}</b>` : pendingJoin ? `سجّل الدخول لتنضم إلى الغرفة <b dir="ltr">${esc(pendingJoin)}</b>` : "بياناتك محفوظة وتصل إليها من أي جهاز"}</div>
+          ${pendingJoin ? `<div class="invite-note">${I.users}<span>دُعيت إلى غرفة قراءة، رمزها <b dir="ltr">${esc(pendingJoin)}</b></span></div>` : ""}
+          <h2 style="margin:0 0 4px">${mode === "login" ? (pendingJoin ? "ادخل لتنضم" : "أهلاً بعودتك") : pendingJoin ? "أنشئ حسابك لتنضم" : "أنشئ حسابك"}</h2>
+          <div class="muted tiny">${reason ? `<b style="color:var(--strong)">${esc(reason)}</b>` : pendingJoin ? "نصف دقيقة وتدخل الغرفة مباشرة" : "بياناتك محفوظة وتصل إليها من أي جهاز"}</div>
         </div>
         <div class="seg" role="tablist">
           <button class="${mode === "login" ? "on" : ""}" data-act="mode" data-m="login">تسجيل الدخول</button>
           <button class="${mode === "register" ? "on" : ""}" data-act="mode" data-m="register">حساب جديد</button>
         </div>
-        <button class="btn btn-google btn-block" data-act="google" type="button">${GOOGLE_G} ${mode === "login" ? "الدخول بحساب قوقل" : "التسجيل بحساب قوقل"}</button>
+        <button class="btn btn-google btn-block" data-act="google" type="button">${GOOGLE_G} ${mode === "login" ? "الدخول بحساب Google" : "التسجيل بحساب Google"}</button>
         <div class="or-line"><span>أو ${mode === "login" ? "بالبريد أو اسم المستخدم" : "بكلمة مرور"}</span></div>
         <form id="authf" class="stack" autocomplete="on">
           ${mode === "register" ? `<label class="field"><span>اسمك الكامل</span><input class="input" name="displayName" required maxlength="60" placeholder="يظهر للمشاركين في الغرفة" autocomplete="name"></label>
@@ -621,7 +627,7 @@ function renderAuth(mode = "login", reason = "") {
     }
   };
 }
-// شعار قوقل بألوانه الرسمية
+// شعار Google بألوانه الرسمية
 const GOOGLE_G = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
 // بعد نجاح الدخول أو التسجيل: إكمال الملف إن لزم ثم المتابعة
 function authDone(r, isLogin) {
@@ -690,7 +696,7 @@ function roomCard(r) {
   const u = state.user;
   return `<a class="card room-card" href="#/room/${esc(r.code)}">${coverHTML(r)}
     <div class="info"><h3>${esc(r.name)}</h3><div class="book">${esc(r.book?.title)}${r.book?.author ? " — " + esc(r.book.author) : ""}</div>
-    <div class="row between tiny" style="margin-top:6px"><b>إنجازي ${r.myPercent}%</b>${r.private ? `<span class="badge" style="background:var(--gold-soft);color:#7a5610">فردية</span>` : r.owner === u.username ? `<span class="badge">المنشئ</span>` : r.isAdmin ? `<span class="badge">مشرف</span>` : ""}</div>
+    <div class="row between tiny" style="margin-top:6px"><b>إنجازي ${r.myPercent}%</b>${r.private ? `<span class="badge soft">فردية</span>` : r.owner === u.username ? `<span class="badge">المنشئ</span>` : r.isAdmin ? `<span class="badge">مشرف</span>` : ""}</div>
     <div class="bar"><i style="width:${r.myPercent}%"></i></div>
     <div class="meta">${r.private ? "" : `<span>${I.users.replace('width="18" height="18"', 'width="14" height="14"')} ${r.memberCount ?? "-"}</span>`}<span>${num(r.totalPages)} صفحة</span><span>${daysWord(r.days)}</span></div></div></a>`;
 }
@@ -731,43 +737,134 @@ function renderGuestHome() {
   </main>${footer()}${navBar("home")}`;
 }
 
+/* ---------- ورد اليوم في الرئيسية ---------- */
+const wirdDone = (r) => !!r.recent?.[r.wird?.entry?.date];
+function deskWird(r, rest) {
+  const rooms = state.rooms || [];
+  if (!rooms.length)
+    return `<p class="desk-note">اختر كتاباً، وحدّد أيامك، ونقسّم لك الصفحات ورداً لكل يوم.</p>
+      <div class="home-actions"><a class="btn btn-gold" href="#/new/personal">${I.book} قراءة فردية</a><a class="btn btn-on-dark" href="#/new">${I.users} غرفة جماعية</a><button class="btn btn-on-dark" data-act="join">${I.key} دخول برمز</button></div>`;
+  if (!r) {
+    const nx = rooms.filter((x) => x.wird?.next).sort((a, b) => a.wird.next.date.localeCompare(b.wird.next.date))[0];
+    return `<div class="desk-rest"><b>${nx ? "لا ورد عليك اليوم" : "أتممت أورادك كلها"}</b><span>${nx ? `القادم ${esc(fWeekday.format(D(nx.wird.next.date)))}: ${esc(nx.book?.title || nx.name)}، ص ${nx.wird.next.from} – ${nx.wird.next.to}` : "بارك الله لك فيما قرأت"}</span></div>`;
+  }
+  const e = r.wird.entry, done = wirdDone(r), left = rest.filter((x) => !wirdDone(x)).length;
+  return `<div class="desk-wird ${done ? "is-done" : ""}">
+      <a class="desk-book" href="#/room/${esc(r.code)}">${coverHTML(r, "xs")}<span><b>${esc(r.book?.title || r.name)}</b><small>${r.private ? "قراءة فردية" : esc(r.name)} • اليوم ${r.wird.index} من ${r.days}</small></span></a>
+      ${spreadHTML(e, done)}
+      ${e.label ? `<div class="desk-chap">${esc(e.label)}</div>` : ""}
+      ${
+        done
+          ? `<div class="desk-done"><b>${I.check} تمّ ورد اليوم</b><span><a href="#/room/${esc(r.code)}">${r.private ? "افتح الكتاب" : "دوّن فائدة"}</a><button data-act="wird" data-c="${esc(r.code)}">تراجع</button></span></div>${left ? `<div class="desk-left">بقي لك ${left === 1 ? "ورد واحد" : wirdsNom(left)} في الأسفل</div>` : ""}`
+          : `<div class="desk-act"><button class="btn btn-gold" data-act="wird" data-c="${esc(r.code)}">${I.check} أتممتُ وِرد اليوم</button>${readerOn() && r.book?.shamela ? `<button class="btn btn-on-dark" data-act="wread" data-c="${esc(r.code)}">${I.book} اقرأ</button>` : ""}</div>`
+      }</div>`;
+}
+function wirdRow(r) {
+  const e = r.wird.entry, done = wirdDone(r);
+  return `<div class="card wird-row ${done ? "is-done" : ""}">
+      <button class="tick ${done ? "on" : ""}" data-act="wird" data-c="${esc(r.code)}" aria-pressed="${done}" aria-label="أتممت ورد ${esc(r.book?.title || r.name)}">${I.check}</button>
+      <a href="#/room/${esc(r.code)}"><b>${esc(r.book?.title || r.name)}</b><small>${r.private ? "قراءة فردية" : esc(r.name)}</small></a>
+      <span class="wr-p"><b>${e.from} – ${e.to}</b><small>${pagesWord(e.to - e.from + 1)}</small></span></div>`;
+}
+// سطر هادئ يدعو للعودة، بلا لون إنذار ولا عدّ مُحرج
+function catchupLine(rooms, t) {
+  const L = rooms.filter((r) => r.wird?.day === t && r.wird.late > 0).sort((a, b) => b.wird.late - a.wird.late);
+  if (!L.length) return "";
+  const n = L.reduce((a, r) => a + r.wird.late, 0);
+  return `<a class="catchup" href="#/room/${esc(L[0].code)}"><span>${n === 1 ? "ينتظرك ورد سابق" : n === 2 ? "ينتظرك وردان سابقان" : `تنتظرك ${wirdsNom(n)} سابقة`}${L.length === 1 ? ` في «${esc(L[0].name)}»` : ""}. عُد إليها متى تيسّر.</span><b>افتحها ${I.next}</b></a>`;
+}
+function openAdd() {
+  const row = (tag, attrs, ic, t, s) => `<${tag} class="add-row" ${attrs}><span class="ic">${ic}</span><span><b>${t}</b><small>${s}</small></span>${I.next}</${tag}>`;
+  openModal(`<h2>ماذا تريد أن تبدأ؟</h2><div class="add-list">
+      ${row("a", 'href="#/new/personal"', I.book, "قراءة فردية", "كتاب لك وحدك بخطة أيام تناسبك")}
+      ${row("a", 'href="#/new"', I.users, "غرفة جماعية", "تقرأ مع صحبتك برمز خاص")}
+      ${row("button", 'data-go="join"', I.key, "دخول برمز", "أرسل لك المشرف رمز غرفته")}
+    </div><button class="btn btn-ghost btn-block" style="margin-top:12px" data-close>إغلاق</button>`,
+    (m) => (m.querySelector('[data-go="join"]').onclick = () => openJoin()));
+}
+
+let lastDone = null; // يبقى الورد الذي أُتمّ للتو في مكانه حتى يرى القارئ علامته
 async function renderHome() {
-  const draw = () => {
+  lastDone = null;
+  // تسجيل الورد من الرئيسية مباشرة: يظهر فوراً ثم يُحفظ، ويرجع إن تعذّر الحفظ
+  async function tickWird(code) {
+    const r = state.rooms?.find((x) => x.code === code), e = r?.wird?.entry;
+    if (!e || r.busy) return;
+    const was = !!r.recent[e.date], pct = r.myPercent;
+    r.busy = true;
+    r.recent[e.date] = was ? 0 : 1;
+    r.myPercent = Math.min(100, Math.max(0, Math.round(pct + ((was ? -1 : 1) * (e.to - e.from + 1) * 100) / r.totalPages)));
+    if (r.code === $(".desk-wird [data-act=wird]")?.dataset.c) lastDone = r.code;
+    draw(true);
+    if (!was) {
+      sfx.stamp();
+      confetti(r.myPercent === 100 ? 220 : 50);
+      toast(r.myPercent === 100 ? "🏆 ختمت الكتاب، بارك الله لك فيه" : CHEERS[Math.floor(Math.random() * CHEERS.length)], false, 3200);
+    }
+    try {
+      const x = await api(`rooms/${code}/progress`, { method: "POST", body: { date: e.date, done: !was } });
+      const ok = new Set(x.done);
+      r.recent[e.date] = ok.has(e.date) ? 1 : 0;
+      LS.set("rooms", state.rooms.map(({ busy, ...y }) => y));
+    } catch (err) {
+      r.recent[e.date] = was ? 1 : 0;
+      r.myPercent = pct;
+      draw(true);
+      toast(err.message, true);
+    }
+    r.busy = false;
+  }
+  const draw = (still) => {
     const u = state.user;
     const hour = new Date().getHours();
     const greet = hour < 12 ? "صباح الخير" : "مساء الخير";
     const t = S.todayISO();
     const rooms = state.rooms;
+    const wirds = (rooms || []).filter((r) => r.wird?.day === t && r.wird.entry);
+    const main = wirds.find((r) => r.code === lastDone) || wirds.find((r) => !wirdDone(r)) || wirds[0] || null;
+    const rest = wirds.filter((r) => r !== main);
     const personal = (rooms || []).filter((r) => r.private);
     const groups = (rooms || []).filter((r) => !r.private);
     const spinner = `<div class="card empty"><span class="spin" style="color:var(--gold);width:26px;height:26px;display:inline-block"></span></div>`;
     app.innerHTML = `${topbar()}<main class="wrap view with-nav">
-      <section class="home-hero">
-        <div class="date">${esc(fWeekday.format(new Date()))} • ${esc(hijri(t, true))} • ${esc(fFull.format(new Date()))}</div>
-        <h1>${greet} يا ${esc(u.displayName.split(" ")[0])}</h1>
-        <div style="color:rgba(255,255,255,.7)">«وقل ربِّ زدني علماً» — واصل وردك اليوم</div>
-        <div class="home-actions">
-          <a class="btn btn-gold" href="#/new/personal">${I.book} قراءة فردية</a>
-          <a class="btn btn-on-dark" href="#/new">${I.users} غرفة جماعية</a>
-          <button class="btn btn-on-dark" data-act="join">${I.key} دخول برمز</button>
+      <section class="home-hero desk">
+        <div class="desk-top">
+          <div><div class="date">${esc(fWeekday.format(new Date()))} ${esc(hijri(t, true))}<span class="greg"> • ${esc(fFull.format(new Date()))}</span></div>
+          <h1>${greet} يا ${esc(u.displayName.split(" ")[0])}</h1></div>
+          <button class="btn btn-on-dark btn-icon add-btn" data-act="add" aria-label="إضافة: قراءة فردية، غرفة جماعية، أو دخول برمز">${I.plus}</button>
         </div>
+        ${rooms === null ? `<div class="desk-wait"><span class="spin"></span></div>` : deskWird(main, rest)}
+        <div class="desk-ayah">﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾ <small>طه 114</small></div>
       </section>
+      ${rest.length ? `<div class="wird-rows">${rest.map(wirdRow).join("")}</div>` : ""}
+      ${catchupLine(rooms || [], t)}
       ${installBanner()}
       ${tracker.homeCard()}
       ${
         rooms === null
           ? spinner
           : !rooms.length
-            ? `<div class="card empty" style="margin-top:22px"><div class="art"><img src="brand/mark.svg" alt="" style="width:64px;height:64px" /></div>
-               <h3>ابدأ رحلتك مع الكتب</h3><p class="muted">اختر كتاباً من المكتبة أو من الشاملة، واقرأه وحدك أو مع صحبتك</p>
-               <div class="row" style="justify-content:center"><a class="btn btn-primary" href="#/new/personal">${I.book} قراءة فردية</a><a class="btn btn-ghost" href="#/library">تصفّح المكتبة</a></div></div>`
-            : `${personal.length ? `<div class="section-title"><h2>قراءاتي الفردية</h2><span class="muted tiny">${personal.length}</span></div><div class="rooms">${personal.map(roomCard).join("")}</div>` : ""}
-               ${groups.length ? `<div class="section-title"><h2>غرف القراءة</h2><span class="muted tiny">${groups.length}</span></div><div class="rooms">${groups.map(roomCard).join("")}</div>` : ""}`
+            ? `<a class="catchup" href="#/library"><span>لم تختر كتابك بعد؟ في المكتبة آلاف الكتب بفهارسها.</span><b>تصفّح المكتبة ${I.next}</b></a>`
+            : `${personal.length ? `<div class="section-title"><h2>قراءاتي الفردية${personal.length > 1 ? ` <small>${personal.length}</small>` : ""}</h2></div><div class="rooms">${personal.map(roomCard).join("")}</div>` : ""}
+               ${groups.length ? `<div class="section-title"><h2>غرف القراءة${groups.length > 1 ? ` <small>${groups.length}</small>` : ""}</h2></div><div class="rooms">${groups.map(roomCard).join("")}</div>` : ""}`
       }
       ${inspireHTML(0)}
     </main>${footer()}${navBar("home")}`;
+    if (still) { state.still = true; $("main")?.classList.remove("view"); }
   };
   actions.join = () => openJoin();
+  actions.add = () => openAdd();
+  actions.wird = (el) => tickWird(el.dataset.c);
+  actions.wread = async (el) => {
+    setBusy(el, true);
+    try {
+      await loadRoom(el.dataset.c);
+      openReader(S.todayISO());
+    } catch (e) {
+      toast(e.message, true);
+    }
+    setBusy(el, false);
+  };
   actions.install = () => installApp();
   actions.hideinstall = () => {
     LS.set("installHidden", Date.now());
@@ -790,8 +887,7 @@ async function renderHome() {
       state.isSiteAdmin = !!r.isSiteAdmin;
       LS.set("siteAdmin", state.isSiteAdmin);
     }
-    if (!$("#modal-root").innerHTML) draw();
-    else draw();
+    draw(true);
   } catch (e) {
     if (state.token) toast(e.message, true);
   }
@@ -799,10 +895,10 @@ async function renderHome() {
 
 function openJoin(prefill = "") {
   openModal(
-    `<h2>الدخول برمز الغرفة</h2><p class="muted tiny">اكتب الرمز المكوّن من 6 خانات الذي أرسله لك مشرف الغرفة</p>
-     <input class="input ltr" id="jc" maxlength="6" placeholder="ABC123" value="${esc(prefill)}" autocomplete="off" autocapitalize="characters" style="font-size:24px;margin-top:8px">
+    `<h2>${prefill ? "دُعيت إلى هذه الغرفة" : "الدخول برمز الغرفة"}</h2>${prefill ? "" : `<p class="muted tiny">اكتب الرمز المكوّن من 6 خانات الذي أرسله لك مشرف الغرفة</p>`}
+     <input class="input ltr" id="jc" ${prefill ? 'type="hidden"' : ""} maxlength="6" placeholder="ABC123" value="${esc(prefill)}" autocomplete="off" autocapitalize="characters" style="font-size:24px;margin-top:8px">
      <div id="peek" style="margin-top:14px"></div>
-     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="jb" disabled>انضمام</button></div>`,
+     <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close>${prefill ? "لاحقاً" : "إلغاء"}</button><button class="btn ${prefill ? "btn-gold" : "btn-primary"}" id="jb" disabled>${prefill ? "انضم واقرأ معهم" : "انضمام"}</button></div>`,
     (m, close) => {
       const inp = $("#jc", m),
         jb = $("#jb", m),
@@ -824,15 +920,15 @@ function openJoin(prefill = "") {
           const { room } = await api(`rooms/${code}/peek`);
           if (code !== lastCode) return;
           peek.innerHTML = `<div class="row" style="gap:14px;align-items:center;padding:12px;border-radius:16px;background:var(--soft-4)">${coverHTML(room)}
-            <div><b>${esc(room.name)}</b><div class="muted tiny">${esc(room.book.title)}</div><div class="tiny muted">${room.memberCount} مشارك • ${daysWord(room.days)} • ${num(room.totalPages)} صفحة</div></div></div>`;
+            <div><b>${esc(room.name)}</b><div class="muted tiny">${esc(room.book.title)}</div><div class="tiny muted">${room.memberCount ? `${room.memberCount} مشارك • ` : ""}${daysWord(room.days)} • ${num(room.totalPages)} صفحة</div></div></div>`;
         } catch (e) {
           peek.innerHTML = `<div class="alert" style="margin:0">${esc(e.message)}</div>`;
           jb.disabled = true;
         }
       };
       inp.addEventListener("input", check);
-      inp.focus();
       if (prefill) check();
+      else inp.focus();
       jb.onclick = async () => {
         setBusy(jb, true);
         try {
@@ -894,7 +990,7 @@ async function renderRoom(code) {
 
 function drawRoom(first) {
   const { room, me } = state;
-  const st = S.memberStats(room.schedule, myMember().done);
+  const st = S.memberStats(room.schedule, myMember().done, undefined, S.sinceOf(myMember()));
   const tabs = room.private
     ? [
         ["today", "ورد اليوم", I.today],
@@ -933,7 +1029,7 @@ function drawRoom(first) {
         ? `<div class="alert info" style="margin:0 0 16px;align-items:center"><span style="font-size:22px">🛡️</span><div style="flex:1">تشاهد هذه الغرفة بصلاحية <b>مدير الموقع</b> — لست عضواً فيها.</div><button class="btn btn-primary btn-sm" data-act="joinself">انضم للغرفة</button></div>`
         : ""
     }${tabBody()}</div>
-  </main>`;
+  </main>${navBar("home")}`;
   actions = {
     tab: (el) => {
       state.tab = el.dataset.t;
@@ -944,6 +1040,7 @@ function drawRoom(first) {
     tick: (el) => toggleDay(el.dataset.d),
     read: (el) => openReader(el.dataset.d),
     tickall: () => markAllLate(),
+    tickprior: () => markAllLate(true),
     filter: (el) => {
       state.schedFilter = el.dataset.f;
       drawRoom(false);
@@ -1002,38 +1099,49 @@ function tabBody() {
   return { today: tabToday, schedule: tabSchedule, notes: tabNotes, members: tabMembers, room: tabRoom }[state.tab]();
 }
 
+// ورد اليوم كصفحتي كتاب مفتوح: صفحة البداية يميناً والنهاية يساراً، وشريط العلامة ينزل عند الإتمام
+function spreadHTML(e, done) {
+  const n = e.to - e.from + 1;
+  return `<div class="spread ${done ? "is-done" : ""}" role="img" aria-label="من صفحة ${e.from} إلى صفحة ${e.to}، ${pagesWord(n)}">
+      <div class="leaf"><small>${n === 1 ? "صفحة" : "من صفحة"}</small><b>${e.from}</b></div>
+      <div class="leaf">${n === 1 ? `<small>ورد اليوم</small><b class="one">✦</b>` : `<small>إلى صفحة</small><b>${e.to}</b>`}</div>
+      <i class="ribbon" aria-hidden="true"></i><span class="spread-n">${pagesWord(n)}</span>
+    </div>`;
+}
+
+const beforeWord = () => (state.room?.private ? "قبل بدء قراءتك" : "قبل انضمامك");
 function tabToday() {
   const { room } = state;
   const sched = room.schedule;
   const t = S.todayISO();
   const mine = myMember();
   const done = new Set(mine.done);
-  const st = S.memberStats(sched, mine.done, t);
+  const since = S.sinceOf(mine);
+  const st = S.memberStats(sched, mine.done, t, since);
   const entry = sched.find((d) => d.date === t);
   const first = sched[0],
     last = sched[sched.length - 1];
-  const late = sched.filter((d) => d.date < t && !done.has(d.date));
+  const { late, prior } = S.overdue(sched, mine.done, since, t);
   let main = "";
 
   if (st.percent === 100) {
     main = `<div class="card today-card"><div class="today-top" style="justify-content:center;text-align:center;flex-direction:column">
-      <div style="font-size:54px">🏆</div><h2 style="margin:0">ختمتَ الكتاب، بارك الله فيك!</h2>
-      <p class="muted" style="margin:4px 0 0">أتممت ${num(st.total)} صفحة من «${esc(room.book.title)}» — «على قدرِ أهلِ العزمِ تأتي العزائمُ»</p></div></div>`;
+      <div style="font-size:54px">🏆</div><h2 style="margin:0">ختمتَ الكتاب، بارك الله فيك</h2>
+      <p class="muted" style="margin:4px 0 0">أتممت ${num(st.total)} صفحة من «${esc(room.book.title)}»</p></div></div>`;
   } else if (entry) {
     const isDone = done.has(entry.date);
     main = `<div class="card today-card">
       <div class="today-top">
         <div>
           <div class="today-label">ورد اليوم • ${esc(fWeekday.format(D(t)))} ${esc(hijri(t))}</div>
-          <div class="pages"><span>من</span><b>${entry.from}</b><span>إلى</span><b>${entry.to}</b></div>
-          <div class="muted">${pagesWord(entry.to - entry.from + 1)}</div>
+          ${spreadHTML(entry, isDone)}
           ${entry.label ? `<div class="chap-wrap"><span class="chap">${I.book} ${esc(entry.label)}</span></div>` : ""}
           ${room.book.shamela ? `<div class="chap-wrap row" style="gap:8px;margin-top:10px">${readerBtn(entry.date, "btn btn-gold btn-sm")}<a class="btn btn-soft btn-sm" href="${esc(shamelaLink(room.book.shamela, entry.from))}" target="_blank" rel="noopener">📚 ${readerOn() ? "الشاملة" : "افتح ورد اليوم في الشاملة"} ↗</a></div>` : ""}
         </div>
         <button class="check-big ${isDone ? "done" : ""}" data-act="tick" data-d="${entry.date}" aria-pressed="${isDone}">
           ${I.checkBig}<span>${isDone ? "تمّ بحمد الله" : "أتممتُ الورد"}</span></button>
       </div>
-      <div class="today-foot"><span>اليوم ${sched.indexOf(entry) + 1} من ${sched.length}</span><span>الختم المتوقع: ${esc(fDayMonth.format(D(last.date)))}</span>${st.streak > 1 ? `<span style="color:#b45309;font-weight:800">${I.fire} ${st.streak} أوراد متتالية</span>` : ""}</div>
+      <div class="today-foot"><span>اليوم ${sched.indexOf(entry) + 1} من ${sched.length}</span><span>الختم المتوقع: ${esc(fDayMonth.format(D(last.date)))}</span>${st.streak > 1 ? `<span style="color:var(--gold-ink);font-weight:800">${I.fire} ${st.streak} أوراد متتالية</span>` : ""}</div>
     </div>`;
   } else if (t < first.date) {
     const n = S.daysBetween(t, first.date);
@@ -1051,38 +1159,41 @@ function tabToday() {
     main = `<div class="card today-card"><div class="today-top"><div>
       <div class="today-label">${esc(fWeekday.format(D(t)))} ${esc(hijri(t))}</div><h2 style="margin:6px 0">اليوم يوم راحة 🌿</h2>
       <div class="muted">${nx ? `الورد القادم ${esc(fWeekday.format(D(nx.date)))}: من صفحة ${nx.from} إلى ${nx.to}` : ""}</div>
-      ${late.length ? `<div class="tiny" style="margin-top:6px;color:#8a6516;font-weight:700">فرصة لتعويض ما فاتك!</div>` : ""}</div><div style="font-size:56px">☕</div></div></div>`;
+      ${late.length ? `<div class="tiny" style="margin-top:6px;color:var(--gold-ink);font-weight:700">فرصة هادئة لما سبق من أوراد</div>` : ""}</div><div style="font-size:56px">☕</div></div></div>`;
   }
 
   const lateHTML = late.length
-    ? `<div class="alert" style="flex-direction:column;align-items:stretch">
-        <div class="row between"><b>عليك ${late.length === 1 ? "ورد متأخر" : late.length === 2 ? "وردان متأخران" : late.length + " أوراد متأخرة"}</b>
-        ${late.length > 1 ? `<button class="btn btn-sm btn-danger" style="background:var(--field)" data-act="tickall">قرأتها كلها</button>` : ""}</div>
+    ? `<div class="alert calm" style="flex-direction:column;align-items:stretch">
+        <div class="row between"><div><b>${late.length === 1 ? "ينتظرك ورد سابق" : late.length === 2 ? "ينتظرك وردان سابقان" : `تنتظرك ${wirdsNom(late.length)} سابقة`}</b><div class="tiny">علّم ما قرأته منها، والباقي على مهلك. لا يراها غيرك وغير المشرف.</div></div>
+        ${late.length > 1 ? `<button class="btn btn-sm btn-ghost" style="background:var(--field)" data-act="tickall">قرأتها كلها</button>` : ""}</div>
         <div class="day-list" style="margin-top:6px">${late
           .slice(-4)
           .reverse()
           .map((d) => dayRow(d, done, t))
           .join("")}</div>
-        ${late.length > 4 ? `<button class="btn btn-sm btn-ghost" style="background:var(--field)" data-act="gotoTab" data-t="schedule">عرض كل المتأخر (${late.length})</button>` : ""}
+        ${late.length > 4 ? `<button class="btn btn-sm btn-ghost" style="background:var(--field)" data-act="gotoTab" data-t="schedule">عرضها كلها (${late.length})</button>` : ""}
       </div>`
     : st.doneDays > 0 && st.percent < 100
-      ? `<div class="alert ok">${I.check}<div><b>أنت على الموعد!</b> لا يوجد عليك أي ورد متأخر — «بقدر الكدّ تُكتسب المعالي»</div></div>`
+      ? `<div class="alert ok">${I.check}<div><b>أنت على الموعد</b><div class="tiny">لا شيء سابق ينتظرك.</div></div></div>`
       : "";
+  const priorHTML = prior.length
+    ? `<div class="prior-line"><span>${prior.length === 1 ? "ورد واحد" : wirdsNom(prior.length)} ${beforeWord()}، ${prior.length === 1 ? "لا يُحسب" : "لا تُحسب"} عليك.</span><button class="link-btn tiny" data-act="tickprior">${prior.length === 1 ? "قرأته من قبل" : "قرأتها من قبل"}</button></div>`
+    : "";
 
   const wroteToday = (state.notes || []).some((n) => n.username === state.user.username && n.date === t);
   const composer =
     entry && done.has(entry.date) && state.notes !== null && !wroteToday
-      ? `<div class="card" style="margin-top:16px"><div class="card-title"><span class="ic">${I.feather}</span><div><h3>ما أبرز فائدة من ورد اليوم؟</h3><div class="muted tiny">شاركها مع صحبتك في الغرفة</div></div></div>${noteComposer(entry.date, true)}</div>`
+      ? `<div class="card" style="margin-top:16px"><div class="card-title"><span class="ic">${I.feather}</span><div><h3>ما أبرز فائدة من ورد اليوم؟</h3><div class="muted tiny">${room.private ? "احفظها لنفسك، وترجع إليها في «فوائدي»" : "شاركها مع صحبتك في الغرفة"}</div></div></div>${noteComposer(entry.date, true)}</div>`
       : wroteToday && entry
         ? `<div class="alert ok">${I.check}<div>شاركتَ فائدة ورد اليوم — <a href="#" data-act="gotoTab" data-t="notes">اقرأ فوائد صحبتك</a></div></div>`
         : "";
-  return `${main}${composer}${lateHTML}
+  return `${main}${composer}${lateHTML}${priorHTML}
     ${room.private ? "" : dutiesCard()}
     <div class="stats">
       <div class="stat good"><b>${st.percent}%</b><span>نسبة الإنجاز</span></div>
       <div class="stat"><b>${num(st.donePages)}<small class="muted" style="font-size:13px"> / ${num(st.total)}</small></b><span>صفحة مقروءة</span></div>
       <div class="stat"><b>${st.doneDays}<small class="muted" style="font-size:13px"> / ${st.days}</small></b><span>ورد مكتمل</span></div>
-      <div class="stat ${st.behind ? "warn" : ""}"><b>${st.behind}</b><span>متأخر</span></div>
+      <div class="stat"><b>${st.streak}</b><span>أوراد متتالية</span></div>
     </div>
     ${myBadgesCard()}
     ${room.private ? "" : groupMini()}
@@ -1110,12 +1221,12 @@ function groupMini() {
 
 function dayRow(d, done, t) {
   const isDone = done.has(d.date);
-  const cls = [d.date === t ? "today" : "", isDone ? "done" : d.date < t ? "late" : ""].join(" ");
+  const cls = [d.date === t ? "today" : "", isDone ? "done" : d.date < t ? (d.date < S.sinceOf(myMember()) ? "prior" : "late") : ""].join(" ");
   const dt = D(d.date);
   return `<div class="day ${cls}">
     <div class="dnum"><b>${dt.getDate()}</b><span>${esc(fWeekday.format(dt))}</span></div>
     <div class="dinfo"><div class="p">ص ${d.from} – ${d.to} <span class="muted tiny" style="font-weight:500">(${d.to - d.from + 1})</span></div>
-      <div class="hij">${esc(hijri(d.date))}${d.date === t ? " • اليوم" : ""}</div>
+      <div class="hij">${esc(hijri(d.date))}${d.date === t ? " • اليوم" : cls.includes("prior") ? " • " + beforeWord() : ""}</div>
       ${d.label ? `<div class="l">${esc(d.label)}</div>` : ""}${state.room?.book?.shamela ? `<div class="row" style="gap:6px">${readerBtn(d.date)}<a class="sh-link" href="${esc(shamelaLink(state.room.book.shamela, d.from))}" target="_blank" rel="noopener">الشاملة ↗</a></div>` : ""}</div>
     <button class="tick ${isDone ? "on" : ""}" data-act="tick" data-d="${d.date}" aria-label="تم ورد ${esc(d.date)}" aria-pressed="${isDone}">${I.check}</button>
   </div>`;
@@ -1126,16 +1237,18 @@ function tabSchedule() {
   const t = S.todayISO();
   const done = new Set(myMember().done);
   const f = state.schedFilter;
+  const since = S.sinceOf(myMember());
+  const lateList = S.overdue(room.schedule, myMember().done, since, t).late;
+  const lateCount = lateList.length;
   let list = room.schedule;
   if (f === "left") list = list.filter((d) => !done.has(d.date));
-  if (f === "late") list = list.filter((d) => d.date < t && !done.has(d.date));
+  if (f === "late") list = lateList;
   const groups = [];
   for (const d of list) {
     const key = d.date.slice(0, 7);
     if (!groups.length || groups[groups.length - 1].key !== key) groups.push({ key, items: [] });
     groups[groups.length - 1].items.push(d);
   }
-  const lateCount = room.schedule.filter((d) => d.date < t && !done.has(d.date)).length;
   return `<div class="row between">
       <div class="seg">
         <button class="${f === "all" ? "on" : ""}" data-act="filter" data-f="all">الكل (${room.schedule.length})</button>
@@ -1169,7 +1282,7 @@ function memberRows() {
   const t = S.todayISO();
   return state.members
     .map((m) => {
-      const st = S.memberStats(room.schedule, m.done, t);
+      const st = S.memberStats(room.schedule, m.done, t, S.sinceOf(m));
       return { ...m, st, badges: badgesFor(m, st) };
     })
     .sort((a, b) => b.st.percent - a.st.percent || b.st.doneDays - a.st.doneDays || a.st.behind - b.st.behind);
@@ -1189,41 +1302,64 @@ function tabMembers() {
   const rows = memberRows();
   const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.st.percent, 0) / rows.length) : 0;
   const finished = rows.filter((r) => r.st.percent === 100).length;
-  const onTrack = rows.filter((r) => r.st.behind === 0).length;
-  const medals = ["🥇", "🥈", "🥉"];
+  const doneToday = entry ? rows.filter((r) => r.done.includes(entry.date)).length : 0;
+  const groupPages = rows.reduce((a, r) => a + r.st.donePages, 0);
   return `<div class="card group-card">
       ${ring(avg, "المجموعة", true, 96)}
       <div style="flex:1;min-width:200px"><h3 style="margin:0">لوحة الهمم</h3>
-        <div class="muted tiny">«وإذا كانتِ النفوسُ كباراً تعبتْ في مرادِها الأجسامُ»</div>
+        <div class="muted tiny">قرأتم معاً ${num(groupPages)} صفحة</div>
         <div class="row" style="margin-top:10px;gap:8px">
-          <span class="badge ok">${onTrack} على الموعد</span>
-          ${entry ? `<span class="badge">${rows.filter((r) => r.done.includes(entry.date)).length} أتمّوا ورد اليوم</span>` : ""}
+          ${entry ? `<span class="badge ok">أتمّ ورد اليوم ${doneToday} من ${rows.length}</span>` : ""}
           ${finished ? `<span class="badge" style="background:var(--gold);color:var(--ink)">🏆 ${finished} ختموا</span>` : ""}
         </div></div>
       <div class="row">${me.isAdmin ? `<button class="btn btn-soft btn-sm" data-act="report">📋 تقرير الأسبوع</button>` : ""}<button class="btn btn-gold btn-sm" data-act="share">${I.share} دعوة</button></div>
     </div>
-    <div class="leader" style="margin-top:14px">${rows
-      .map((r, i) => {
-        const isMe = r.username === me.username;
-        const todayDone = entry && r.done.includes(entry.date);
-        return `<div class="card member ${isMe ? "me" : ""}">
-        <div class="rank ${i < 3 ? "r" + (i + 1) : ""}">${i < 3 && r.st.percent > 0 ? medals[i] : i + 1}</div>
+    ${me.isAdmin ? adminMembers(rows, entry) : peerMembers(rows, entry)}
+    <p class="muted tiny" style="text-align:center;margin-top:14px">اضغط <a href="#" data-act="badges">الأوسمة</a> لمعرفة شروط كل وسام</p>`;
+}
+
+const byName = (a, b) => a.displayName.localeCompare(b.displayName, "ar");
+// ما يراه القارئ: تقدمه هو، ورفقته بأسمائهم مرتبة هجائياً، ومن أتمّ اليوم أو ختم. لا نسب للآخرين ولا ترتيب
+function peerMembers(rows, entry) {
+  const { me } = state;
+  const mine = rows.find((r) => r.username === me.username);
+  const others = rows.filter((r) => r !== mine).sort(byName);
+  return `${mine ? `<div class="leader" style="margin-top:14px">${memberCard(mine, entry)}</div>` : ""}
+    ${others.length ? `<div class="card peers" style="margin-top:12px"><b>رفقتك في القراءة</b>${others
+      .map((r) => `<div class="peer">${avatar(r.displayName)}<span class="nm">${esc(r.displayName)} ${roleBadge(r.username)}</span>${r.st.percent === 100 ? `<span class="badge ok">🏆 ختم الكتاب</span>` : entry && r.done.includes(entry.date) ? `<span class="badge ok">✓ ورد اليوم</span>` : ""}</div>`)
+      .join("")}</div>` : ""}`;
+}
+// ما يراه المشرف وحده: من لم يُسجّل بعد أولاً، ثم البقية
+const readersN = (n) => (n === 1 ? "قارئ واحد" : n === 2 ? "قارئان" : n <= 10 ? `${n} قرّاء` : `${n} قارئاً`);
+function adminMembers(rows, entry) {
+  const mine = rows.filter((r) => r.username === state.me.username);
+  rows = rows.filter((r) => r.username !== state.me.username);
+  const need = rows.filter((r) => r.st.behind > 0).sort((a, b) => b.st.behind - a.st.behind || byName(a, b));
+  const ok = rows.filter((r) => !r.st.behind).sort(byName);
+  const sec = (t, sub, list) => (list.length ? `<div class="mem-sec"><b>${t}</b><span class="muted tiny">${sub}</span></div><div class="leader">${list.map((r) => memberCard(r, entry)).join("")}</div>` : "");
+  return `<div class="only-you">${I.key}<span>هذا التفصيل يظهر للمشرفين وحدهم. القارئ يرى تقدمه وأسماء رفقته فقط.</span></div>
+    ${mine.length ? `<div class="leader">${mine.map((r) => memberCard(r, entry)).join("")}</div>` : ""}
+    ${sec("تنفعهم كلمة طيبة", readersN(need.length), need)}
+    ${sec("على الموعد", readersN(ok.length), ok)}`;
+}
+function memberCard(r, entry) {
+  const { me } = state;
+  const isMe = r.username === me.username;
+  const todayDone = entry && r.done.includes(entry.date);
+  return `<div class="card member ${isMe ? "me" : ""}">
         ${avatar(r.displayName)}
         <div style="min-width:0">
-          <div class="nm">${esc(r.displayName)} ${isMe ? `<span class="badge" style="background:var(--gold-soft);color:#8a6516">أنت</span>` : ""}${roleBadge(r.username)}</div>
+          <div class="nm">${esc(r.displayName)} ${isMe ? `<span class="badge soft">أنت</span>` : ""}${roleBadge(r.username)}</div>
           <div class="bar green" style="margin-top:8px"><i style="width:${r.st.percent}%"></i></div>
           <div class="sub"><span>${num(r.st.donePages)} / ${num(r.st.total)} صفحة</span><span>${r.st.doneDays} ورد</span>
             ${todayDone ? `<span class="badge ok">✓ ورد اليوم</span>` : ""}
-            ${r.st.behind ? `<span class="badge late">متأخر ${r.st.behind}</span>` : ""}
-            ${r.st.streak > 2 ? `<span style="color:#b45309">${I.fire} ${r.st.streak}</span>` : ""}</div>
+            ${r.st.behind ? `<span class="badge soft">${r.st.behind === 1 ? "ورد سابق" : wirdsNom(r.st.behind)}</span>` : ""}
+            ${r.st.streak > 2 ? `<span style="color:var(--gold-ink)">${I.fire} ${r.st.streak}</span>` : ""}</div>
           ${r.badges.length ? `<div class="medals">${r.badges.map((b) => `<span title="${esc(b.name + " — " + b.desc)}">${b.icon}</span>`).join("")}</div>` : ""}
         </div>
         <div class="row" style="gap:6px;flex-direction:column;align-items:flex-end"><div class="pct">${r.st.percent}%</div>
           ${canManage(r.username) ? `<button class="btn btn-soft btn-sm" style="padding:4px 10px" data-act="member" data-u="${esc(r.username)}" aria-label="إدارة العضو">إدارة ⋯</button>` : ""}</div>
         </div>`;
-      })
-      .join("")}</div>
-    <p class="muted tiny" style="text-align:center;margin-top:14px">اضغط <a href="#" data-act="badges">الأوسمة</a> لمعرفة شروط كل وسام</p>`;
 }
 
 function bookLinksHTML(room) {
@@ -1341,18 +1477,19 @@ async function toggleDay(date) {
   void before;
 }
 
-async function markAllLate() {
+async function markAllLate(prior = false) {
   const t = S.todayISO();
   const mine = state.members.find((m) => m.username === state.user.username);
-  const late = state.room.schedule.filter((d) => d.date < t && !mine.done.includes(d.date)).map((d) => d.date);
+  const split = S.overdue(state.room.schedule, mine.done, S.sinceOf(mine), t);
+  const late = split[prior ? "prior" : "late"].map((d) => d.date);
   if (!late.length) return;
-  if (!(await confirmBox("تحديد المتأخر كمقروء", `سيتم تسجيل ${late.length} أوراد متأخرة على أنك قرأتها.`, "نعم، قرأتها"))) return;
+  if (!(await confirmBox(prior ? `أوراد ${beforeWord()}` : "قرأت ما فات؟", `نسجّل لك ${wirdsWord(late.length)} على أنك قرأتها.`, "نعم، قرأتها"))) return;
   try {
     const r = await api(`rooms/${state.room.code}/progress`, { method: "POST", body: { dates: late, done: true } });
     mine.done = r.done;
     drawRoom(false);
     confetti(160);
-    toast("أحسنت! عوّضت ما فاتك 👏");
+    toast(prior ? `سجّلنا ما قرأته ${beforeWord()}` : "أحسنت، عدت إلى الموعد");
   } catch (e) {
     toast(e.message, true);
   }
@@ -1614,6 +1751,8 @@ async function pickLibrary(id) {
   drawWizard();
 }
 
+// قراءة صور الفهرس بالذكاء متوقفة على الخادم؛ يُعاد إظهار أزرارها بتغيير هذه القيمة
+const AI_TOC = false;
 function step2() {
   const p = W.d.plan;
   const total = +p.endPage >= +p.startPage && +p.startPage > 0 ? p.endPage - p.startPage + 1 : 0;
@@ -1627,22 +1766,23 @@ function step2() {
       </div>
     </div>
     <div class="card stack" style="margin-top:16px">
-      <div class="row between"><div class="card-title" style="margin:0"><span class="ic">${I.spark}</span><div><h3>الفهرس <small class="muted" style="font-weight:500">(اختياري)</small></h3><div class="muted tiny">ارفع صورة الفهرس فيستخرج الذكاء الفصول، ويجعل نهايات الأوراد عند حدودها</div></div></div></div>
+      <div class="row between"><div class="card-title" style="margin:0"><span class="ic">${I.spark}</span><div><h3>الفهرس <small class="muted" style="font-weight:500">(اختياري)</small></h3><div class="muted tiny">${ch.length ? "نهايات الأوراد تقف عند حدود الفصول ما أمكن" : AI_TOC ? "ارفع صورة الفهرس فيستخرج الذكاء الفصول، ويجعل نهايات الأوراد عند حدودها" : "الصق الفهرس نصاً لتقف الأوراد عند نهايات الفصول، أو تجاوزه"}</div></div></div></div>
+      ${ch.length ? `<div class="toc-ready">${I.check}<span>الفهرس جاهز: <b>${num(ch.length)}</b> عنواناً</span></div>` : ""}
       <div class="row">
-        <label class="btn btn-primary" style="position:relative">${W.aiBusy ? `<span class="spin"></span> يقرأ الذكاء الفهرس…` : `${I.image} رفع صور الفهرس`}
-          <input type="file" accept="image/*" multiple id="tocIn" style="position:absolute;inset:0;opacity:0;cursor:pointer" ${W.aiBusy ? "disabled" : ""}></label>
-        <button class="btn btn-ghost" data-act="paste">لصق الفهرس نصاً</button>
-        ${ch.length ? `<button class="btn btn-ghost" data-act="addch">${I.plus} عنوان</button><button class="btn btn-ghost" data-act="clrch">${I.trash} مسح</button>` : ""}
+        ${AI_TOC && !ch.length ? `<label class="btn btn-primary" style="position:relative">${W.aiBusy ? `<span class="spin"></span> يقرأ الذكاء الفهرس…` : `${I.image} رفع صور الفهرس`}
+          <input type="file" accept="image/*" multiple id="tocIn" style="position:absolute;inset:0;opacity:0;cursor:pointer" ${W.aiBusy ? "disabled" : ""}></label>` : ""}
+        <button class="btn btn-ghost${ch.length ? " btn-sm" : ""}" data-act="paste">${ch.length ? "لصق فهرس آخر" : "لصق الفهرس نصاً"}</button>
+        ${ch.length ? `<button class="btn btn-ghost btn-sm" data-act="addch">${I.plus} عنوان</button><button class="btn btn-ghost btn-sm" data-act="clrch">${I.trash} مسح</button>` : ""}
       </div>
       ${
         W.showPaste
           ? `<div class="stack" style="gap:8px"><textarea class="textarea" id="tocText" placeholder="الصق الفهرس هنا، كل عنوان في سطر ومعه رقم صفحته، مثل:\nالمقدمة ..... 5\nالباب الأول: نسبه ومولده ..... 23"></textarea>
-             <div class="row"><button class="btn btn-soft btn-sm" data-act="parsetxt">تحليل تلقائي</button><button class="btn btn-soft btn-sm" data-act="aitxt">${I.spark} تحليل بالذكاء</button></div></div>`
+             <div class="row"><button class="btn btn-soft btn-sm" data-act="parsetxt">تحليل تلقائي</button>${AI_TOC ? `<button class="btn btn-soft btn-sm" data-act="aitxt">${I.spark} تحليل بالذكاء</button>` : ""}</div></div>`
           : ""
       }
       ${
         ch.length
-          ? `<div class="toc-table">${ch
+          ? `<details class="toc-fold" ${W.tocOpen || ch.length <= 8 ? "open" : ""}><summary>راجع العناوين وعدّلها</summary><div class="toc-table">${ch
               .slice(0, W.showAllToc ? ch.length : 30)
               .map(
                 (c, i) => `<div class="toc-row">
@@ -1652,7 +1792,7 @@ function step2() {
               <button class="btn btn-soft btn-icon" data-act="delch" data-i="${i}" aria-label="حذف">${I.trash}</button></div>`,
               )
               .join("")}</div>
-            ${ch.length > 30 && !W.showAllToc ? `<button class="btn btn-ghost btn-sm btn-block" data-act="alltoc">عرض كل العناوين (${ch.length})</button>` : ""}
+            ${ch.length > 30 && !W.showAllToc ? `<button class="btn btn-ghost btn-sm btn-block" data-act="alltoc">عرض كل العناوين (${ch.length})</button>` : ""}</details>
             <div class="row between" style="padding:10px 12px;border-radius:14px;background:var(--soft-4)">
               <label class="row" style="gap:10px"><span class="switch"><input type="checkbox" data-bind="plan.useChapters" ${p.useChapters ? "checked" : ""}><i></i></span><b class="tiny">مراعاة حدود الفصول في التقسيم</b></label>
               <div class="seg"><button class="${p.chapterStrength !== "strong" ? "on" : ""}" data-act="set" data-k="chapterStrength" data-v="flex">مرن</button><button class="${p.chapterStrength === "strong" ? "on" : ""}" data-act="set" data-k="chapterStrength" data-v="strong">قوي</button></div>
@@ -2071,6 +2211,7 @@ function bindWizard() {
     },
     shsec: () => fetchShamelaLabels(true),
     alltoc: () => {
+      W.tocOpen = true;
       W.showAllToc = true;
       drawWizard();
     },
@@ -2138,11 +2279,13 @@ function bindWizard() {
       runAiToc({ text });
     },
     addch: () => {
+      W.tocOpen = true;
       const last = W.d.plan.chapters[W.d.plan.chapters.length - 1];
       W.d.plan.chapters.push({ title: "", page: last ? last.page + 1 : +W.d.plan.startPage || 1, level: 1 });
       drawWizard();
     },
     delch: (el) => {
+      W.tocOpen = true;
       W.d.plan.chapters.splice(+el.dataset.i, 1);
       drawWizard();
     },
@@ -2367,7 +2510,7 @@ function openProfile() {
      </div>
      <div class="psec"><h4>📱 التطبيق على جوالك</h4><div id="instBox">${installBoxHTML()}</div></div>
      <div class="psec"><h4>🔔 التذكير اليومي</h4><div id="pushBox" class="stack" style="gap:10px"><div class="muted tiny"><span class="spin" style="display:inline-block;vertical-align:middle"></span></div></div></div>
-     ${authKind() === "google" ? `<div class="psec"><h4>🔑 الدخول</h4><div class="muted tiny">حسابك مرتبط بقوقل، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>🔑 كلمة المرور</h4>
+     ${authKind() === "google" ? `<div class="psec"><h4>🔑 الدخول</h4><div class="muted tiny">حسابك مرتبط بحساب Google، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>🔑 كلمة المرور</h4>
        <form id="pwf" class="stack" style="gap:8px">
          <input class="input" type="password" name="currentPassword" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>
          <input class="input" type="password" name="newPassword" placeholder="كلمة المرور الجديدة (6 خانات على الأقل)" minlength="6" autocomplete="new-password" required>
@@ -2656,17 +2799,19 @@ function badgesFor(m, st) {
 }
 
 function myBadgesCard() {
+  const bdg = (b) => `<div class="bdg ${got.has(b.id) ? "on" : ""}" title="${esc(b.desc)}"><span>${b.icon}</span><small>${esc(b.name)}</small></div>`;
   const m = myMember();
-  const st = S.memberStats(state.room.schedule, m.done);
+  const st = S.memberStats(state.room.schedule, m.done, undefined, S.sinceOf(m));
   const got = new Set(badgesFor(m, st).map((b) => b.id));
   return `<div class="card" style="margin-top:16px"><div class="row between"><div class="card-title" style="margin:0"><span class="ic">🎖️</span><div><h3>أوسمتي</h3><div class="muted tiny">${got.size} من ${BADGES.length}</div></div></div>
     <button class="btn btn-soft btn-sm" data-act="badges">الشروط</button></div>
-    <div class="badge-grid">${BADGES.map((b) => `<div class="bdg ${got.has(b.id) ? "on" : ""}" title="${esc(b.desc)}"><span>${b.icon}</span><small>${esc(b.name)}</small></div>`).join("")}</div></div>`;
+    ${got.size ? `<div class="badge-grid">${BADGES.filter((b) => got.has(b.id)).map(bdg).join("")}</div>` : `<p class="muted tiny" style="margin:10px 0 0">أول وسام بعد أول ورد تتمّه.</p>`}
+    ${got.size < BADGES.length ? `<details class="more-bdg"><summary>بقية الأوسمة (${BADGES.length - got.size})</summary><div class="badge-grid">${BADGES.filter((b) => !got.has(b.id)).map(bdg).join("")}</div></details>` : ""}</div>`;
 }
 
 function openBadges() {
   const m = myMember();
-  const got = new Set(badgesFor(m, S.memberStats(state.room.schedule, m.done)).map((b) => b.id));
+  const got = new Set(badgesFor(m, S.memberStats(state.room.schedule, m.done, undefined, S.sinceOf(m))).map((b) => b.id));
   openModal(
     `<h2>الأوسمة</h2><p class="muted tiny">تُمنح تلقائياً حسب إنجازك في هذه الغرفة</p>
      <div class="stack" style="gap:8px;margin-top:12px">${BADGES.map(
@@ -2990,7 +3135,6 @@ function buildReport() {
   const rows = memberRows();
   const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.st.percent, 0) / rows.length) : 0;
   const todayEntry = room.schedule.find((d) => d.date === t);
-  const medals = ["🥇", "🥈", "🥉"];
   const L = [];
   L.push(`📚 *تقرير الأسبوع — ${room.name}*`);
   L.push(`📖 ${room.book.title}${room.book.author ? " — " + room.book.author : ""}`);
@@ -3000,21 +3144,13 @@ function buildReport() {
   if (todayEntry) L.push(`✅ أتمّ ورد اليوم: ${rows.filter((r) => r.done.includes(t)).length} من ${rows.length}`);
   if (weekEntries.length) L.push(`📄 ورد هذا الأسبوع: من ص ${weekEntries[0].from} إلى ص ${weekEntries[weekEntries.length - 1].to}`);
   L.push("");
-  L.push("🏅 *لوحة الهمم:*");
-  rows.forEach((r, i) => {
-    const wk = dueWeek.length ? ` (الأسبوع ${dueWeek.filter((d) => r.done.includes(d.date)).length}/${dueWeek.length})` : "";
-    const lead = i < 3 && r.st.percent > 0 ? medals[i] : `${i + 1}.`;
-    L.push(`${lead} ${r.displayName} — ${r.st.percent}%${wk}${r.st.percent === 100 ? " 🏆" : ""}`);
-  });
-  const onTime = rows.filter((r) => r.st.behind === 0 && r.st.dueDays > 0);
-  if (onTime.length && onTime.length < rows.length) {
-    L.push("");
-    L.push(`🌟 *على الموعد:* ${onTime.map((r) => r.displayName).join("، ")}`);
-  }
-  const late = rows.filter((r) => r.st.behind > 0);
-  if (late.length) {
-    L.push(`⏳ *نشدّ على أيديكم لتعويض ما فات:* ${late.map((r) => `${r.displayName} (${r.st.behind})`).join("، ")}`);
-  }
+  // للمجموعة كلها: مجموع الصفحات والختمات فقط، بلا ترتيب ولا أسماء من لم يُسجّل
+  const weekPages = rows.reduce((a, r) => a + dueWeek.filter((d) => r.done.includes(d.date)).reduce((x, d) => x + d.to - d.from + 1, 0), 0);
+  const allPages = rows.reduce((a, r) => a + r.st.donePages, 0);
+  L.push(`🤝 قرأتم معاً هذا الأسبوع: *${num(weekPages)}* صفحة${allPages > weekPages ? `، ومنذ البداية ${num(allPages)}` : ""}`);
+  const finished = rows.filter((r) => r.st.percent === 100);
+  if (finished.length) L.push(`🏆 ختموا الكتاب: ${finished.map((r) => r.displayName).join("، ")}`);
+  L.push("🌿 ومن فاته شيء فالعودة سهلة: يفتح ورد اليوم ويبدأ منه.");
   const roles = room.duties?.roles || [];
   const assign = room.duties?.weeks?.[ws] || {};
   const filled = roles.filter((r) => assign[r]);
@@ -3036,7 +3172,7 @@ function buildReport() {
   }
   const v = pickDaily(VERSES, 5);
   L.push("");
-  L.push(`«${v.a} … ${v.b}»`);
+  L.push(`«${v.a} … ${v.b}» — ${v.by}`);
   L.push("");
   L.push(`🔗 الغرفة: ${APP_URL}?join=${room.code}`);
   return L.join("\n");
@@ -3045,13 +3181,16 @@ function buildReport() {
 async function openReport() {
   if (state.notes === null) await loadNotes(false);
   const text = buildReport();
+  const need = memberRows().filter((r) => r.st.behind > 0).sort((a, b) => b.st.behind - a.st.behind);
   openModal(
-    `<h2>📋 تقرير الأسبوع</h2><p class="muted tiny">جاهز للنسخ والإرسال في قروب الواتساب — يمكنك تعديله قبل الإرسال</p>
+    `<h2>📋 تقرير الأسبوع</h2>
+     ${need.length ? `<details class="for-you"><summary><b>لك وحدك: ${need.length === 1 ? "قارئ تنفعه" : need.length === 2 ? "قارئان تنفعهما" : `${need.length} ${need.length <= 10 ? "قرّاء" : "قارئاً"} تنفعهم`} كلمة طيبة</b></summary><p class="tiny">${need.map((r) => `${esc(r.displayName)} (${wirdsNom(r.st.behind)})`).join("، ")}</p><p class="muted tiny" style="margin:0">لا يدخل هذا في الرسالة. راسلهم على الخاص.</p></details>` : ""}
+     <p class="muted tiny" style="margin:10px 0 0">رسالة المجموعة، جاهزة للنسخ أو الإرسال. عدّلها كما تشاء:</p>
      <textarea class="textarea" id="rep" style="min-height:300px;font-size:14px;margin-top:8px">${esc(text)}</textarea>
      <div class="grid-2" style="margin-top:12px"><button class="btn btn-ghost" id="rCopy">${I.copy} نسخ</button><button class="btn btn-gold" id="rWa">إرسال عبر واتساب</button></div>
      <button class="btn btn-ghost btn-block" style="margin-top:8px" data-close>إغلاق</button>`,
     (m) => {
-      $("#rCopy", m).onclick = () => copyText($("#rep", m).value, "نُسخ التقرير — الصقه في القروب");
+      $("#rCopy", m).onclick = () => copyText($("#rep", m).value, "نُسخ التقرير، الصقه في مجموعتكم");
       $("#rWa", m).onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent($("#rep", m).value)}`, "_blank");
     },
   );
@@ -3224,7 +3363,8 @@ async function renderAdmin() {
 async function renderBooks() {
   let me = null,
     shelf = null;
-  state.shelfTab ??= "now";
+  // أول رف فيه كتب، ما لم يختر القارئ رفاً بنفسه
+  const firstShelf = () => (state.rooms?.some((r) => r.myPercent < 100) ? "now" : shelf?.want?.length ? "want" : shelf?.done?.length || state.rooms?.length ? "done" : "now");
   const draw = () => {
     const rooms = (me?.rooms || state.rooms || []).slice();
     const now = rooms.filter((r) => r.myPercent < 100);
@@ -3233,7 +3373,7 @@ async function renderBooks() {
     const doneLib = (shelf?.done || []).map((id) => libById[id]).filter(Boolean).filter((b) => !doneRooms.some((r) => r.libId === b.id));
     const want = (shelf?.want || []).map((id) => libById[id]).filter(Boolean);
     const pagesRead = rooms.reduce((a, r) => a + Math.round((r.myPercent / 100) * r.totalPages), 0);
-    const tab = state.shelfTab;
+    const tab = state.shelfTab || firstShelf();
     const libCard = (b, kind) => `<div class="card room-card">${coverHTML({ ...b, libCover: b.id })}
       <div class="info"><h3>${esc(b.title)}</h3><div class="book">${esc(b.author || "")}</div>
       <div class="meta"><span>${num(b.pages)} صفحة</span>${b.tocCount ? `<span>فهرس ${b.tocCount}</span>` : ""}</div>
@@ -3729,5 +3869,5 @@ function openEditLib(d, reload) {
 
 
 Promise.race([loadCovers(), new Promise((r) => setTimeout(r, 1500))]).finally(router);
-// العودة من الدخول بقوقل عبر إعادة التوجيه
+// العودة من الدخول بحساب Google عبر إعادة التوجيه
 if (!state.token) googleRedirectResult().then((r) => r && authDone(r, true));

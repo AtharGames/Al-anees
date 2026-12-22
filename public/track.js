@@ -8,7 +8,7 @@ export function createTracker(K) {
   const uid = () => Math.random().toString(36).slice(2, 9);
   const today = () => S.todayISO();
   const wd = (iso) => S.fromISO(iso).getDay();
-  const SHORT = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+  const SHORT = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
   const TABS = [
     ["today", "اليوم"],
     ["habits", "العادات"],
@@ -535,9 +535,9 @@ export function createTracker(K) {
       ios: `<div class="alert info" style="margin:0">على الآيفون: ثبّت الأنِيس على الشاشة الرئيسية، وافتحه من أيقونته، ثم فعّل الإشعارات من هنا.</div>`,
       unsupported: `<div class="muted tiny">هذا المتصفح لا يدعم الإشعارات.</div>`,
       denied: `<div class="alert" style="margin:0">الإشعارات محظورة لهذا الموقع. اسمح بها من إعدادات المتصفح ثم عد إلى هنا.</div>`,
-      server: `<div class="muted tiny">الإشعارات غير مفعّلة على الخادم بعد.</div>`,
+      server: `<div class="alert calm" style="margin:0">التذكيرات متوقفة حالياً في الموقع كله. ما تضبطه هنا يُحفظ، ويعمل حين تُفعَّل.</div>`,
       off: `<div class="rem-off"><span>فعّل الإشعارات على هذا الجهاز لتصلك التذكيرات</span><button class="btn btn-gold btn-sm" data-t="pushon">🔔 تفعيل</button></div>`,
-      on: `<div class="rem-on"><span>✓ الإشعارات مفعّلة على هذا الجهاز</span><button class="btn btn-ghost btn-sm" data-t="pushtest">إشعار تجريبي</button></div>`,
+      on: `<div class="rem-on"><span>✓ الإشعارات مفعّلة على هذا الجهاز<small class="muted" style="display:block">قد يصل التذكير متأخراً عن وقته، فلا تعتمد عليه وحده في المواعيد الدقيقة</small></span><button class="btn btn-ghost btn-sm" data-t="pushtest">إشعار تجريبي</button></div>`,
     }[pushState] || `<div class="muted tiny">جارٍ التحقق من الإشعارات…</div>`;
     return `<section class="trk-card" id="rem-card">
       <div class="trk-title"><h3>🔔 التذكيرات</h3><span class="muted tiny">بتوقيت جهازك</span></div>

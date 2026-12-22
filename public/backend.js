@@ -105,7 +105,7 @@ const data = async (ref) => {
   return s.exists() ? s.data() : null;
 };
 
-/* ============ الدخول بقوقل ============ */
+/* ============ الدخول بحساب Google ============ */
 // نوع الحساب: google أو email (بريد حقيقي) أو user (اسم مستخدم فقط)
 export function authKind() {
   const u = auth.currentUser;
@@ -136,12 +136,12 @@ export async function googleSignIn() {
       await signInWithRedirect(auth, pv);
       return { redirect: true };
     }
-    if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") throw new HttpError(499, "أُلغي الدخول بقوقل");
-    if (c === "auth/unauthorized-domain") throw new HttpError(403, "الدخول بقوقل غير مفعّل لهذا النطاق بعد");
+    if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") throw new HttpError(499, "أُلغي الدخول بحساب Google");
+    if (c === "auth/unauthorized-domain") throw new HttpError(403, "الدخول بحساب Google غير مفعّل لهذا النطاق بعد");
     if (c === "auth/account-exists-with-different-credential") throw new HttpError(409, "هذا البريد مسجّل بكلمة مرور، ادخل بالبريد وكلمة المرور");
     if (c === "auth/network-request-failed") throw new HttpError(503, "تعذّر الاتصال، تحقق من الإنترنت");
     console.error(er);
-    throw new HttpError(500, "تعذّر الدخول بقوقل، حاول مرة أخرى");
+    throw new HttpError(500, "تعذّر الدخول بحساب Google، حاول مرة أخرى");
   }
 }
 // العودة من الدخول بإعادة التوجيه (حين تُحجب النافذة المنبثقة)
@@ -287,6 +287,22 @@ function sanitizeDuties(d) {
   return { roles, weeks };
 }
 
+// ورد اليوم والمتأخر بتوقيت جهاز القارئ، لتعرضه الرئيسية دون فتح الغرفة
+function wirdOf(room, me, doneSet) {
+  const n = new Date(), p = (x) => String(x).padStart(2, "0");
+  const today = `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`;
+  let since = "";
+  if (me?.joinedAt) { const j = new Date(me.joinedAt); since = `${j.getFullYear()}-${p(j.getMonth() + 1)}-${p(j.getDate())}`; }
+  const slim = (d) => (d ? { date: d.date, from: d.from, to: d.to, label: d.label || "" } : null);
+  const i = room.schedule.findIndex((d) => d.date === today);
+  return {
+    day: today,
+    entry: slim(room.schedule[i]),
+    index: i + 1,
+    next: slim(room.schedule.find((d) => d.date > today)),
+    late: room.schedule.filter((d) => d.date < today && d.date >= since && !doneSet.has(d.date)).length,
+  };
+}
 function roomSummary(room, me, memberCount) {
   const total = totalPages(room);
   const doneSet = new Set(me?.done ?? []);
@@ -298,6 +314,7 @@ function roomSummary(room, me, memberCount) {
     days: room.schedule.length, startDate: room.schedule[0]?.date, endDate: room.schedule[room.schedule.length - 1]?.date,
     totalPages: total, myPercent: total ? Math.round((donePages / total) * 100) : 0, memberCount, private: !!room.private,
     libId: room.book?.libId ?? null,
+    wird: me ? wirdOf(room, me, doneSet) : null,
     recent: Object.fromEntries(room.schedule.filter((d) => Math.abs(Date.parse(d.date) - t) <= 2 * 864e5).map((d) => [d.date, doneSet.has(d.date) ? 1 : 0])),
   };
 }
@@ -545,7 +562,7 @@ async function route(path, M, inp) {
     }
     return { token: m.uid, user: publicUser(m.user), mustChange: !!m.user.mustChange };
   }
-  // إكمال الملف بعد الدخول بقوقل أو بالبريد لأول مرة
+  // إكمال الملف بعد الدخول بحساب Google أو بالبريد لأول مرة
   if (a === "auth" && b === "profile") {
     await authReady;
     const fu = auth.currentUser;
@@ -628,7 +645,7 @@ async function route(path, M, inp) {
   if (a === "me" && b === "password") {
     const next = String(inp.newPassword ?? "");
     if (next.length < 6) fail(400, "كلمة المرور الجديدة 6 خانات على الأقل");
-    if (authKind() === "google") fail(400, "حسابك مرتبط بقوقل فلا يحتاج كلمة مرور");
+    if (authKind() === "google") fail(400, "حسابك مرتبط بحساب Google فلا يحتاج كلمة مرور");
     try {
       if (!user.mustChange) await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email || (await emailOf(me)), String(inp.currentPassword ?? "")));
       await updatePassword(auth.currentUser, next);
@@ -746,8 +763,9 @@ async function route(path, M, inp) {
     const code = cleanCode(b);
     const room = unpackRoom(await loadRoom(code));
     if (room.private && room.owner !== me) fail(404, "لا توجد غرفة بهذا الرمز");
+    // عدد المشاركين لا تتيحه القواعد لغير الأعضاء، فلا نطلبه حتى لا يظهر خطأ 403
     let count = null;
-    try { count = await countOf(D.members(code)); } catch {}
+    if ((user?.rooms || []).includes(code)) try { count = await countOf(D.members(code)); } catch {}
     return { room: { ...roomSummary(room, null, count), locked: !!room.locked } };
   }
   if (a === "rooms" && b) {

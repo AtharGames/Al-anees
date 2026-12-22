@@ -62,7 +62,7 @@ function trackerDue(T, date, now, wd, sent) {
       out.push({
         key: "habits",
         payload: due.length === 1
-          ? { title: `${h.icon ? h.icon + " " : ""}حان وقت: ${h.name}`, body: h.mini ? `ولو بالحد الأدنى: ${h.mini}` : "«أحبُّ الأعمال إلى الله أدومُها وإن قلّ»", url: "/#/track", tag: "anees-habit-" + h.id }
+          ? { title: `${h.icon ? h.icon + " " : ""}حان وقت: ${h.name}`, body: h.mini ? `ولو بالحد الأدنى: ${h.mini}` : "«أحبُّ الأعمال إلى الله أدومُها وإن قلّ» متفق عليه", url: "/#/track", tag: "anees-habit-" + h.id }
           : { title: "حان وقت عاداتك", body: due.map((x) => x.name).join("، "), url: "/#/track", tag: "anees-habits" },
       });
     }
@@ -98,15 +98,14 @@ async function dueToday(username, date) {
     if (!rs.exists || !ms.exists) continue;
     const room = rs.data(), done = new Set(ms.data().done || []);
     const entry = room.schedule.find((d) => d.date === date);
-    const behind = room.schedule.filter((d) => d.date < date && !done.has(d.date)).length;
-    if (entry && !done.has(date)) out.push({ code, name: room.name, from: entry.from, to: entry.to, behind });
+    if (entry && !done.has(date)) out.push({ code, name: room.name, from: entry.from, to: entry.to });
   }
   return out;
 }
 function readingPayload(due) {
   if (due.length === 1) {
     const d = due[0];
-    return { title: `ورد اليوم — ${d.name}`, body: `من صفحة ${d.from} إلى ${d.to}${d.behind ? ` • وعليك ${d.behind} متأخر` : ""}\n«وخيرُ جليسٍ في الزمانِ كتابُ»`, url: `#/room/${d.code}`, tag: "anees-daily" };
+    return { title: `ورد اليوم — ${d.name}`, body: `من صفحة ${d.from} إلى ${d.to}\n«وخيرُ جليسٍ في الزمانِ كتابُ» — المتنبي`, url: `#/room/${d.code}`, tag: "anees-daily" };
   }
   return { title: "الأنِيس — أوراد اليوم", body: `لديك ورد اليوم في ${due.length} غرف: ${due.map((d) => d.name).join("، ")}`, url: "#/", tag: "anees-daily" };
 }

@@ -152,8 +152,17 @@ export function parseTocText(text) {
   return out;
 }
 
+/** أول يوم يُطالَب فيه العضو: يوم انضمامه. وإن كان الجدول كله قبل انضمامه فلا شيء متأخر عليه */
+export const sinceOf = (member) => (member?.joinedAt ? toISO(new Date(member.joinedAt)) : "");
+/** الأوراد المتأخرة فعلاً (بعد الانضمام)، والأوراد السابقة للانضمام التي لم تُعلَّم */
+export function overdue(schedule, done, since = "", today = todayISO()) {
+  const set = new Set(done || []);
+  const open = schedule.filter((d) => d.date < today && !set.has(d.date));
+  return { late: open.filter((d) => d.date >= since), prior: open.filter((d) => d.date < since) };
+}
+
 /** إحصاءات عضو */
-export function memberStats(schedule, done, today = todayISO()) {
+export function memberStats(schedule, done, today = todayISO(), since = "") {
   const doneSet = new Set(done || []);
   const total = schedule.reduce((a, d) => a + d.to - d.from + 1, 0);
   let donePages = 0,
@@ -166,8 +175,8 @@ export function memberStats(schedule, done, today = todayISO()) {
       donePages += d.to - d.from + 1;
       doneDays++;
     }
-    if (d.date <= today) dueDays++;
-    if (d.date < today && !isDone) behind++;
+    if (d.date <= today && d.date >= since) dueDays++;
+    if (d.date < today && d.date >= since && !isDone) behind++;
   }
   // سلسلة الإنجاز المتتالية حتى اليوم
   let streak = 0;
