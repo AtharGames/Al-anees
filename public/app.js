@@ -1,8 +1,10 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=22";
-import * as S from "./schedule.js?v=22";
-import { createTracker } from "./track.js?v=22";
-import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=22";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=23";
+import * as S from "./schedule.js?v=23";
+import { createTracker } from "./track.js?v=23";
+import { createIntro } from "./intro.js?v=23";
+import { createReading } from "./reading.js?v=23";
+import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=23";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -47,6 +49,7 @@ const I = {
   key: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>`,
   today: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>`,
   cal: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`,
+  clock: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/></svg>`,
   users: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.4 0 4 1.5 4.6 4"/></svg>`,
   gear: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>`,
   copy: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1"/></svg>`,
@@ -480,6 +483,7 @@ function shake(el) {
 const GUEST_REASONS = {
   new: "سجّل حسابك لتبدأ قراءتك وتحفظ تقدّمك",
   room: "سجّل حسابك لتدخل الغرفة",
+  rooms: "سجّل حسابك لتنشئ غرفة أو تدخل غرفة صحبتك",
   books: "سجّل حسابك لتظهر لك كتبك وقراءاتك",
   track: "سجّل حسابك لتتابع عاداتك وأهدافك وسلسلة أيامك",
   admin: "هذه الصفحة لمدير الموقع",
@@ -505,6 +509,7 @@ function askSignup(reason) {
   );
 }
 const globalActions = {
+  intro: () => playIntro("site"),
   signin: () => {
     sessionStorage.setItem("anees.after", location.hash);
     renderAuth("login");
@@ -543,6 +548,28 @@ const tracker = createTracker({
     LS.set("rooms", state.rooms);
   },
 });
+const intro = createIntro({ $, LS, sfx, reducedMotion: () => reducedMotion() });
+const reading = createReading({
+  $, esc, LS, S, I, sfx, toast, openModal, copyText, tracker, coverHTML, hijri, fFull, D, num, pagesWord, daysWord,
+  redraw: () => (state.room && location.hash.startsWith("#/room/") ? drawRoom(false) : router()),
+});
+// الشرح عند أول دخول، وعند أول فتح للمتابعة. القادم برابط دعوة يدخل غرفته أولاً، ويراه حين يعود إلى «اليوم»
+function maybeIntro(kind) {
+  if (intro.seen(kind) || intro.isOpen() || sessionStorage.getItem("anees.join")) return;
+  const go = () => {
+    if (intro.seen(kind) || $("#modal-root").innerHTML) return;
+    if (kind === "track" ? !location.hash.startsWith("#/track") : location.hash.length > 2) return;
+    playIntro(kind);
+  };
+  const wait = () => ($("#splash") ? setTimeout(wait, 250) : go());
+  setTimeout(wait, 350);
+}
+function playIntro(kind) {
+  const fresh = kind === "track" && !tracker.hasHabits();
+  intro.show(kind, kind === "track"
+    ? { cta: fresh ? "اختر عاداتي" : "إلى المتابعة", onDone: () => navigate(fresh ? "#/track/habits" : "#/track") }
+    : { cta: state.token ? "إلى وِرد اليوم" : "ابدأ الآن", onDone: () => state.token && navigate("#/") });
+}
 function navigate(h) {
   if (location.hash === h || (h === "#/" && !location.hash)) router();
   else location.hash = h;
@@ -556,6 +583,7 @@ function router() {
   const parts = path.split("/").filter(Boolean);
   if (!state.token) {
     // الضيف: يتصفح الرئيسية والمكتبة، وما عداهما يطلب التسجيل
+    if (!parts[0]) maybeIntro("site");
     if (state.guest && !parts[0]) return renderGuestHome();
     if (state.guest && parts[0] === "library") return parts[1] ? renderLibBook(parts[1]) : renderLibrary();
     if (state.guest) {
@@ -567,9 +595,11 @@ function router() {
   if (parts[0] === "room" && parts[1]) return parts[2] === "edit" ? renderWizard(parts[1]) : renderRoom(parts[1]);
   if (parts[0] === "new") return renderWizard(null, parts[1] === "personal");
   if (parts[0] === "books") return renderBooks();
-  if (parts[0] === "track") return tracker.render(parts[1]);
+  if (parts[0] === "rooms") return renderRooms();
+  if (parts[0] === "track") return maybeIntro("track"), tracker.render(parts[1]);
   if (parts[0] === "library") return parts[1] ? renderLibBook(parts[1]) : renderLibrary();
   if (parts[0] === "admin") return renderAdmin();
+  maybeIntro("site");
   return renderHome();
 }
 
@@ -726,14 +756,44 @@ function roomCard(r) {
 
 function navBar(active) {
   const items = [
-    ["home", "#/", "الرئيسية", I.today],
+    ["home", "#/", "اليوم", I.today],
+    ["rooms", "#/rooms", "غرفي", I.users],
     ["track", "#/track", "المتابعة", I.target],
-    ["books", "#/books", "كتبي", I.book],
-    ["library", "#/library", "المكتبة", I.library],
+    ["books", state.token ? "#/books" : "#/library", "الكتب", I.library],
   ];
+  if (active === "library") active = "books";
   return `<nav class="bottom-nav" aria-label="التنقل">${items
     .map(([k, h, l, ic]) => `<a href="${h}" class="${active === k ? "on" : ""}" ${active === k ? 'aria-current="page"' : ""}>${ic}<span>${l}</span></a>`)
     .join("")}</nav>`;
+}
+
+// قسم الكتب: رفوفي والمكتبة في مكان واحد
+const booksTabs = (on) => (state.token ? `<nav class="seg bk-tabs" aria-label="قسم الكتب"><a href="#/books" class="${on === "mine" ? "on" : ""}" ${on === "mine" ? 'aria-current="page"' : ""}>كتبي</a><a href="#/library" class="${on === "lib" ? "on" : ""}" ${on === "lib" ? 'aria-current="page"' : ""}>المكتبة</a></nav>` : "");
+/* ---------- غرفي: الغرف الجماعية والقراءات الفردية ---------- */
+async function renderRooms() {
+  const draw = () => {
+    const rooms = state.rooms, by = (f) => (rooms || []).filter(f);
+    const groups = by((r) => !r.private), solo = by((r) => r.private);
+    const sec = (t, l) => (l.length ? `<div class="section-title"><h2>${t}${l.length > 1 ? ` <small>${l.length}</small>` : ""}</h2></div><div class="rooms">${l.map(roomCard).join("")}</div>` : "");
+    const on = (l) => l.filter((r) => r.myPercent < 100), fin = by((r) => r.myPercent >= 100);
+    app.innerHTML = `${topbar()}<main class="wrap view with-nav">
+      <div class="pg-head"><h1>غرفي</h1><button class="btn btn-primary" data-act="add">${I.plus} جديد</button></div>
+      ${rooms === null
+        ? `<div class="card empty"><span class="spin" style="color:var(--gold);width:26px;height:26px;display:inline-block"></span></div>`
+        : !rooms.length
+          ? `<div class="card empty"><h3>لا غرف عندك بعد</h3><p class="muted">أنشئ غرفة لصحبتك، أو ادخل برمز أرسله لك المشرف، أو ابدأ قراءة لك وحدك.</p><div class="row" style="justify-content:center;gap:8px"><button class="btn btn-gold" data-act="add">${I.plus} ابدأ الآن</button><button class="btn btn-ghost" data-act="join">${I.key} دخول برمز</button></div></div>`
+          : `${sec("غرف القراءة", on(groups))}${sec("قراءاتي الفردية", on(solo))}${sec("ختمتها", fin)}`}
+    </main>${footer()}${navBar("rooms")}`;
+  };
+  actions = { add: () => openAdd(), join: () => openJoin() };
+  draw();
+  try {
+    state.rooms = (await api("me")).rooms.sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""));
+    LS.set("rooms", state.rooms);
+    if (location.hash.startsWith("#/rooms")) draw();
+  } catch (e) {
+    toast(e.message, true);
+  }
 }
 
 function renderGuestHome() {
@@ -746,6 +806,7 @@ function renderGuestHome() {
       <div class="home-actions">
         <a class="btn btn-gold" href="#/library">${I.library} تصفّح المكتبة</a>
         <button class="btn btn-on-dark" data-act="signin">${I.key} دخول / تسجيل</button>
+        <button class="btn btn-on-dark" data-act="intro">شاهد الفكرة في نصف دقيقة</button>
       </div>
     </section>
     <div class="section-title"><h2>ماذا تجد في الأنِيس؟</h2></div>
@@ -778,9 +839,18 @@ function deskWird(r, rest) {
       ${e.label ? `<div class="desk-chap">${esc(e.label)}</div>` : ""}
       ${
         done
-          ? `<div class="desk-done"><b>${I.check} تمّ ورد اليوم</b><span><a href="#/room/${esc(r.code)}">${r.private ? "افتح الكتاب" : "دوّن فائدة"}</a><button data-act="wird" data-c="${esc(r.code)}">تراجع</button></span></div>${left ? `<div class="desk-left">بقي لك ${left === 1 ? "ورد واحد" : wirdsNom(left)} في الأسفل</div>` : ""}`
-          : `<div class="desk-act"><button class="btn btn-gold" data-act="wird" data-c="${esc(r.code)}">${I.check} أتممتُ وِرد اليوم</button>${readerOn() && r.book?.shamela ? `<button class="btn btn-on-dark" data-act="wread" data-c="${esc(r.code)}">${I.book} اقرأ</button>` : ""}</div>`
+          ? `<div class="desk-done"><b>${I.check} تمّ ورد اليوم</b><span><a href="#/room/${esc(r.code)}">${r.myPercent >= 100 ? "بطاقة الختم" : r.private ? "افتح الكتاب" : "دوّن فائدة"}</a><button data-act="wird" data-c="${esc(r.code)}">تراجع</button></span></div>${left ? `<div class="desk-left">بقي لك ${left === 1 ? "ورد واحد" : wirdsNom(left)} في الأسفل</div>` : ""}`
+          : `<div class="desk-act"><button class="btn btn-gold" data-act="wird" data-c="${esc(r.code)}">${I.check} أتممتُ وِرد اليوم</button>${readerOn() && r.book?.shamela ? `<button class="btn btn-on-dark" data-act="wread" data-c="${esc(r.code)}">${I.book} اقرأ</button>` : ""}</div>${sessionLink(r.code, e)}`
       }</div>`;
+}
+// زر هادئ للجلسة تحت زر الإتمام، حتى لا يبطئ التسجيل السريع
+function sessionLink(code, e) {
+  const p = tracker.sessions.partOf(code, e.date), pace = tracker.sessions.pace(code), left = e.to - Math.max(p, e.from - 1);
+  return `<div class="ses-link">${p ? `<span>وصلت إلى ص ${p}، وبقي ${pagesWord(left)}</span>` : ""}<button data-act="session" data-c="${esc(code)}">${I.clock} ${p ? "أكمل بجلسة" : "ابدأ جلسة قراءة"}${pace ? `، نحو ${reading.mins(left * pace)}` : ""}</button></div>`;
+}
+async function saveSession(s) {
+  try { await api(`rooms/${s.code}/progress`, { method: "POST", body: { date: s.date, done: true } }); toast("سُجّل وِردك"); } catch (e) { toast(e.message, true); }
+  if (state.room?.code === s.code) { await loadRoom(s.code).catch(() => {}); if (location.hash.startsWith("#/room/")) drawRoom(false); }
 }
 function wirdRow(r) {
   const e = r.wird.entry, done = wirdDone(r);
@@ -989,6 +1059,7 @@ async function renderHome() {
       ${rest.length ? `<div class="wird-rows">${rest.map(wirdRow).join("")}</div>` : ""}
       ${(rooms || []).filter((r) => r.wird?.day === t && r.wird.lateList).map((r) => { const v = planView(r.code, r.wird.lateList); return v ? planCard(r.code, rooms.length > 1 ? r.book?.title || r.name : "", v) : ""; }).join("")}
       ${catchupLine(rooms || [], t)}
+      ${reading.chip()}
       ${weekendCard(rooms || [])}
       ${installBanner()}
       ${tracker.homeCard()}
@@ -997,8 +1068,7 @@ async function renderHome() {
           ? spinner
           : !rooms.length
             ? `<a class="catchup" href="#/library"><span>لم تختر كتابك بعد؟ في المكتبة آلاف الكتب بفهارسها.</span><b>تصفّح المكتبة ${I.next}</b></a>`
-            : `${personal.length ? `<div class="section-title"><h2>قراءاتي الفردية${personal.length > 1 ? ` <small>${personal.length}</small>` : ""}</h2></div><div class="rooms">${personal.map(roomCard).join("")}</div>` : ""}
-               ${groups.length ? `<div class="section-title"><h2>غرف القراءة${groups.length > 1 ? ` <small>${groups.length}</small>` : ""}</h2></div><div class="rooms">${groups.map(roomCard).join("")}</div>` : ""}`
+            : `<a class="to-rooms" href="#/rooms">${I.users}<span>${[groups.length ? plural(groups.length, "غرفة واحدة", "غرفتان", "غرف", "غرفة") : "", personal.length ? plural(personal.length, "قراءة فردية", "قراءتان فرديتان", "قراءات فردية", "قراءة فردية") : ""].filter(Boolean).join("، و").replace("، و", " و")}</span><b>غرفي ${I.next}</b></a>`
       }
       ${inspireHTML(0)}
     </main>${footer()}${navBar("home")}`;
@@ -1007,6 +1077,9 @@ async function renderHome() {
   actions.join = () => openJoin();
   actions.add = () => openAdd();
   actions.wird = (el) => tickWird(el.dataset.c);
+  const afterSession = async (s) => { const r = state.rooms?.find((x) => x.code === s.code); if (r?.wird?.entry?.date === s.date && !r.recent[s.date]) { draw(true); await tickWird(s.code); } else await saveSession(s); };
+  actions.session = (el) => { const r = state.rooms.find((x) => x.code === el.dataset.c), e = r.wird.entry; reading.start({ code: r.code, title: r.book?.title || r.name, date: e.date, from: Math.max(e.from, tracker.sessions.partOf(r.code, e.date) + 1 || 0), to: e.to, last: r.lastPage || e.to }, afterSession); };
+  actions.sesopen = () => reading.resume(afterSession);
   actions.catch = (el) => tickCatch(el.dataset.c);
   actions.plan = (el) => openPlan(el.dataset.c, state.rooms.find((r) => r.code === el.dataset.c)?.wird.lateList || [], () => draw(true), () => readAll(el.dataset.c));
   actions.hideweek = () => { LS.set("weekHidden", weekStart(S.todayISO())); draw(true); };
@@ -1191,8 +1264,12 @@ function drawRoom(first) {
         ? `<div class="alert info" style="margin:0 0 16px;align-items:center"><span style="font-size:22px">🛡️</span><div style="flex:1">تشاهد هذه الغرفة بصلاحية <b>مدير الموقع</b> — لست عضواً فيها.</div><button class="btn btn-primary btn-sm" data-act="joinself">انضم للغرفة</button></div>`
         : ""
     }${tabBody()}</div>
-  </main>${navBar("home")}`;
+  </main>${navBar("rooms")}`;
+  if (st.percent === 100 && state.tab === "today") fillNext();
   actions = {
+    session: () => { const e = room.schedule.find((d) => d.date === S.todayISO()); if (e) reading.start({ code: room.code, title: room.book.title, date: e.date, from: Math.max(e.from, tracker.sessions.partOf(room.code, e.date) + 1 || 0), to: e.to, last: room.schedule[room.schedule.length - 1].to }, sessionDone); },
+    sesopen: () => reading.resume(sessionDone),
+    fincard: () => openFinish(),
     tab: (el) => {
       state.tab = el.dataset.t;
       drawRoom(true);
@@ -1295,9 +1372,10 @@ function tabToday() {
   let main = "";
 
   if (st.percent === 100) {
-    main = `<div class="card today-card"><div class="today-top" style="justify-content:center;text-align:center;flex-direction:column">
-      <div style="font-size:54px">🏆</div><h2 style="margin:0">ختمتَ الكتاب، بارك الله فيك</h2>
-      <p class="muted" style="margin:4px 0 0">أتممت ${num(st.total)} صفحة من «${esc(room.book.title)}»</p></div></div>`;
+    main = `<div class="card today-card"><div class="today-top fin-top">
+      <h2>ختمتَ الكتاب، بارك الله فيك</h2>
+      <p class="muted">أتممت ${num(st.total)} صفحة من «${esc(room.book.title)}»</p>
+      <button class="btn btn-gold" data-act="fincard">${I.share} بطاقة الختم</button></div></div><div id="nextB"></div>`;
   } else if (entry) {
     const isDone = done.has(entry.date);
     main = `<div class="card today-card">
@@ -1310,6 +1388,7 @@ function tabToday() {
         </div>
         <button class="check-big ${isDone ? "done" : ""}" data-act="tick" data-d="${entry.date}" aria-pressed="${isDone}">
           ${I.checkBig}<span>${isDone ? "تمّ بحمد الله" : "أتممتُ الورد"}</span></button>
+        ${isDone ? "" : sessionLink(room.code, entry)}
       </div>
       <div class="today-foot"><span>اليوم ${sched.indexOf(entry) + 1} من ${sched.length}</span><span>الختم المتوقع: ${esc(fDayMonth.format(D(last.date)))}</span>${st.streak > 1 ? `<span style="color:var(--gold-ink);font-weight:800">${I.fire} ${st.streak} أوراد متتالية</span>` : ""}</div>
     </div>`;
@@ -1365,6 +1444,35 @@ function tabToday() {
     ${myBadgesCard()}
     ${room.private ? "" : groupMini()}
     ${inspireHTML(room.code.charCodeAt(0))}`;
+}
+
+async function sessionDone(s) {
+  if (state.room?.code === s.code && location.hash.startsWith("#/room/") && !myMember().done.includes(s.date)) return toggleDay(s.date);
+  return saveSession(s);
+}
+/* ---------- الختم: بطاقته وما بعده ---------- */
+function openFinish() {
+  const { room } = state, m = myMember(), sched = room.schedule, st = S.memberStats(sched, m.done);
+  const from = sched[0].date, to = m.finishedAt ? S.toISO(new Date(m.finishedAt)) : S.todayISO();
+  const mates = state.members.filter((x) => x.username !== m.username && x.finishedAt).map((x) => x.displayName);
+  reading.card({ title: cleanTitle(room.book.title), author: room.book.author || "", name: state.user.displayName, from: hijri(from), to: hijri(to < from ? from : to, true), days: daysWord(Math.max(1, S.daysBetween(from, to) + 1)), pages: st.total, wirds: sched.length }, mates);
+}
+// «نكمل معًا»: كتب للمؤلف نفسه أو من الفن نفسه. المشرف يفتح غرفة بإعدادات غرفته، وغيره يبدأ قراءة لنفسه
+async function fillNext() {
+  const box = () => $("#nextB"), { room, me } = state, id = room.book.shamela?.id;
+  let C;
+  try { C = await loadCatalog(); } catch { return; }
+  if (!box() || state.room !== room) return;
+  const b = id && C.byId[id], nt = normAr(cleanTitle(room.book.title)), au = b?.a || Object.values(C.authors).find((a) => room.book.author && a.n === normAr(room.book.author))?.id;
+  const ok = (x) => x.id !== id && !normAr(cleanTitle(x.name)).includes(nt) && (!x.p || x.p < 1200);
+  const top = (l) => l.filter(ok).sort((x, y) => popScore(y) - popScore(x) || Math.abs((x.p || 300) - (b?.p || 200)) - Math.abs((y.p || 300) - (b?.p || 200)));
+  const same = au ? top(C.books.filter((x) => x.a === au)) : [], kin = b ? top(C.books.filter((x) => x.c === b.c && x.a !== au)) : top(C.books.filter((x) => FEATURED_SET.has(x.id)));
+  const list = [...same.slice(0, 2), ...kin].filter((x, i, l) => l.findIndex((y) => cleanTitle(y.name) === cleanTitle(x.name)) === i).slice(0, 3);
+  if (!list.length) return;
+  const lead = !room.private && me.isAdmin;
+  box().innerHTML = `<div class="card nextb"><h3>${lead ? "نكمل معاً؟" : "ما كتابك التالي؟"}</h3><p class="muted tiny">${lead ? "اختر كتاباً، وتُفتح غرفة جديدة بأيام غرفتكم وإجازاتها، ثم ترسل رابطها لرفقتك." : b ? "كتب للمؤلف نفسه أو من الفن نفسه." : "كتب مختارة من المكتبة."}</p>
+      <div class="nb-list">${list.map((x) => `<div>${catCover(x, C.authors[x.a]?.name || "")}<span><b>${esc(cleanTitle(x.name))}</b><small>${esc(C.authors[x.a]?.name || "")}${x.p ? `، ${pagesWord(x.p)}` : ""}</small></span><a class="btn btn-soft btn-sm" href="${lead ? `#/new?sh=${x.id}&from=${esc(room.code)}` : `#/new/personal?sh=${x.id}`}">${lead ? "نكمل به" : "ابدأه"}</a></div>`).join("")}</div>
+      <a class="link-btn" href="#/library">اختر غيرها من المكتبة</a></div>`;
 }
 
 function groupMini() {
@@ -1819,6 +1927,25 @@ async function renderWizard(code, personal = false) {
       location.hash = "#/";
       return;
     }
+  } else if (state.query?.get("sh")) {
+    const id = +state.query.get("sh"), from = state.query.get("from");
+    if (from) {
+      try {
+        if (state.room?.code !== from) await loadRoom(from);
+        const p = state.room.plan || {};
+        W.after = { code: from, title: state.room.book.title, n: state.members.length };
+        W.d.name = state.room.name;
+        if (p.weekdays?.length) W.d.plan.weekdays = [...p.weekdays];
+        W.d.plan.mode = "ppd"; // بمتوسط وِرد الغرفة السابقة، فالكتاب الجديد قد يختلف حجمه
+        W.d.plan.ppd = Math.max(1, Math.round(pagesOf(state.room.schedule) / state.room.schedule.length));
+        W.d.plan.holidays = (p.holidays || []).filter((h) => (h.to || h.from) >= S.todayISO());
+      } catch {}
+    }
+    await loadCatalog().catch(() => {});
+    const b = CATALOG?.byId[id];
+    W.results = b ? [{ id, title: cleanTitle(b.name), author: CATALOG.authors[b.a]?.name || "" }] : [];
+    await pickShamela(id);
+    return;
   } else if (state.query?.get("lib")) {
     drawWizard();
     await pickLibrary(state.query.get("lib"));
@@ -2602,7 +2729,7 @@ async function submitWizard(btn) {
         return;
       }
       openModal(
-        `<div style="text-align:center"><div style="font-size:46px">📚</div><h2>أُنشئت الغرفة!</h2><p class="muted">شارك هذا الرمز مع صحبتك ليدخلوا الغرفة</p></div>
+        `<div style="text-align:center"><div style="font-size:46px">📚</div><h2>${W.after ? "نكمل معاً" : "أُنشئت الغرفة!"}</h2><p class="muted">${W.after ? "أرسل الرابط في مجموعتكم، ليدخل رفقتك الغرفة الجديدة" : "شارك هذا الرمز مع صحبتك ليدخلوا الغرفة"}</p></div>
          <div class="code-show">${esc(r.code)}</div>
          <div class="stack" style="gap:10px"><button class="btn btn-gold" id="shr">${I.share} مشاركة الدعوة</button><button class="btn btn-primary" id="go">ادخل الغرفة</button></div>`,
         (m, close) => {
@@ -2734,6 +2861,7 @@ function openProfile() {
        ${prefSwitch("splash", true, "شاشة الترحيب", "تظهر مرة واحدة عند فتح الموقع")}
        ${prefSwitch("sound", true, "المؤثرات الصوتية", "صوت قلب الصفحة وشاشة الترحيب")}
      </div>
+     <div class="psec"><h4>شرح الأنِيس</h4><div class="row" style="gap:8px"><button type="button" class="btn btn-soft btn-sm" data-intro="site">فكرة الموقع</button><button type="button" class="btn btn-soft btn-sm" data-intro="track">المتابعة والعادات</button></div></div>
      <div class="psec"><h4>📱 التطبيق على جوالك</h4><div id="instBox">${installBoxHTML()}</div></div>
      <div class="psec"><h4>🔔 التذكير اليومي</h4><div id="pushBox" class="stack" style="gap:10px"><div class="muted tiny"><span class="spin" style="display:inline-block;vertical-align:middle"></span></div></div></div>
      ${authKind() === "google" ? `<div class="psec"><h4>🔑 الدخول</h4><div class="muted tiny">حسابك مرتبط بحساب Google، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>🔑 كلمة المرور</h4>
@@ -2793,6 +2921,8 @@ function openProfile() {
       };
       m.addEventListener("click", (e) => {
         if (e.target.closest("#instBtn")) installApp();
+        const iv = e.target.closest("[data-intro]");
+        if (iv) return close(), playIntro(iv.dataset.intro);
         const tb = e.target.closest("[data-theme-id]");
         if (tb) {
           applyTheme(tb.dataset.themeId);
@@ -3679,7 +3809,8 @@ async function renderBooks() {
     else if (tab === "done") list = doneRooms.length || doneLib.length ? `<div class="rooms">${doneRooms.map(roomCard).join("")}${doneLib.map((b) => libCard(b, "done")).join("")}</div>` : empty("لم تختم كتاباً بعد", "حين تختم كتاباً يظهر هنا — ويمكنك أيضاً إضافة كتب قرأتها من قبل من المكتبة");
     else list = want.length ? `<div class="rooms">${want.map((b) => libCard(b, "want")).join("")}</div>` : empty("قائمة «أريد قراءته» فارغة", "أضف كتباً من المكتبة العامة لتقرأها لاحقاً", `<a class="btn btn-primary" href="#/library">تصفّح المكتبة</a>`);
     app.innerHTML = `${topbar()}<main class="wrap view with-nav">
-      <section class="home-hero"><div class="date">📚 كتبي</div><h1>رفّ كتبي</h1>
+      ${booksTabs("mine")}
+      <section class="home-hero"><h1>رفّ كتبي</h1>
         <div class="row" style="gap:18px;margin-top:8px;color:rgba(255,255,255,.8)"><span><b style="color:var(--gold-2);font-size:22px">${now.length}</b> أقرؤه الآن</span><span><b style="color:var(--gold-2);font-size:22px">${doneRooms.length + doneLib.length}</b> أنهيته</span><span><b style="color:var(--gold-2);font-size:22px">${num(pagesRead)}</b> صفحة مقروءة</span></div></section>
       <div class="seg" style="margin:22px 0 14px;width:100%">
         <button style="flex:1" class="${tab === "now" ? "on" : ""}" data-act="stab" data-t="now">أقرؤه الآن (${now.length})</button>
@@ -3879,7 +4010,8 @@ async function renderLibrary() {
   const draw = () => {
     const C = CATALOG;
     app.innerHTML = `${topbar()}<main class="wrap view with-nav">
-      <section class="home-hero"><div class="date">🏛️ المكتبة</div><h1>${view === "home" ? "مكتبة الأنِيس" : view === "author" ? "كتب المؤلف" : "تصفّح التصنيف"}</h1>
+      ${booksTabs("lib")}
+      <section class="home-hero"><h1>${view === "home" ? "مكتبة الأنِيس" : view === "author" ? "كتب المؤلف" : "تصفّح التصنيف"}</h1>
         <div style="color:rgba(255,255,255,.75)">${C ? `${booksWord(C.books.length)} من الشاملة · ${num(Object.keys(C.authors).length)} مؤلفاً · ${Object.keys(C.cats).length} تصنيفاً` : "كتب الشاملة بفهارسها، وكتب أضافها القرّاء"}${libList.length ? ` · ${libList.length} في مكتبة الأنِيس` : ""}</div>
         <div class="home-actions">${view !== "home" ? `<a class="btn btn-on-dark" href="#/library">${I.back} المكتبة</a>` : ""}<button class="btn btn-gold" data-act="addbook">${I.plus} إضافة كتاب يدوياً</button></div></section>
       <div class="lib-search">

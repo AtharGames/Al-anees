@@ -1,0 +1,177 @@
+// الشرح المتحرك: مشاهد قصيرة مرسومة تشرح فكرة الموقع عند أول دخول، وفكرة المتابعة عند أول فتح لها
+// تتقدم وحدها، وتقف بزر الإيقاف أو باللمس المطوّل، ويمكن تخطيها وإعادتها من الحساب
+const T = (x, y, s, size = 15, cls = "", extra = "") => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" class="${cls}" ${extra}>${s}</text>`;
+const at = (d, more = "") => `style="--d:${d}s;${more}"`;
+const CHECK = (x, y, r, d, fill = "#1f9d6b") => `<g class="pop" ${at(d)}><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/><path d="M${x - r * 0.42} ${y + r * 0.02} l${r * 0.3} ${r * 0.32} l${r * 0.56} ${-r * 0.62}" fill="none" stroke="#fff" stroke-width="${r * 0.2}" stroke-linecap="round" stroke-linejoin="round" class="draw" ${at(d + 0.12)}/></g>`;
+const spark = (x, y, d) => `<path class="spk" ${at(d)} d="M${x} ${y - 7} l1.8 5.2 l5.2 1.8 l-5.2 1.8 l-1.8 5.2 l-1.8 -5.2 l-5.2 -1.8 l5.2 -1.8 Z" fill="#f0cf85"/>`;
+const TAP = (x, y, d) => `<g class="tap" ${at(d)}><circle cx="${x}" cy="${y}" r="17" fill="rgba(255,255,255,.28)" stroke="#fff" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="7" fill="#fff"/></g>`;
+const book = (x, y, w, h, c, k = "") => `<g ${k}><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${c}"/><rect x="${x + w - 7}" y="${y}" width="7" height="${h}" rx="3" fill="rgba(0,0,0,.22)"/><rect x="${x + 7}" y="${y + 9}" width="${w - 21}" height="${h - 18}" rx="3" fill="none" stroke="#f0cf85" stroke-opacity=".75" stroke-width="1.4"/><path d="M${x + w / 2 - 4} ${y + h / 2 - 7} l3.6 5.4 l-3.6 5.4 l-3.6 -5.4 Z" transform="translate(1 2)" fill="#f0cf85"/></g>`;
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"];
+
+/* ---------- مشاهد فكرة الموقع ---------- */
+const s1 = () => {
+  const C = ["#7a2e2e", "#1d524d", "#8a6420", "#2d4a6e", "#55386b"];
+  return `<g>${C.map((c, i) => (i === 2 ? "" : `<g class="sink" ${at(1.5)}>${book(26 + i * 60, 64, 48, 72, c, `class="up" ${at(0.1 + i * 0.09)}`)}</g>`)).join("")}
+    <g class="lift" ${at(1.35)}>${book(146, 64, 48, 72, C[2], `class="up" ${at(0.28)}`)}</g>${TAP(170, 104, 0.95)}</g>
+    <g>${DAYS.map((d, i) => { const x = 286 - i * 58; return `<g class="fly" ${at(2.5 + i * 0.17, `--fx:${170 - x}px;--fy:-108px`)}><rect x="${x - 26}" y="196" width="52" height="64" rx="10" fill="#fffaf0"/><rect x="${x - 26}" y="196" width="52" height="20" rx="10" fill="#f0cf85"/><rect x="${x - 26}" y="206" width="52" height="10" fill="#f0cf85"/>${T(x, 211, d, 10.5, "dk b")}${T(x, 238, `${i * 8 + 1}–${i * 8 + 8}`, 14, "dk b")}${T(x, 252, "صفحات", 9, "mut")}</g>`; }).join("")}</g>`;
+};
+const s2 = () => `<g class="up" ${at(0.1)}><rect x="46" y="26" width="248" height="238" rx="24" fill="#fffaf0"/>${T(170, 54, "وِرد اليوم", 14, "gold b")}
+    <path d="M170 76 C146 66 104 64 74 71 V150 C104 143 146 145 170 156 Z" fill="#fff" stroke="#e7d9b6" stroke-width="1.5"/><path d="M170 76 C194 66 236 64 266 71 V150 C236 143 194 145 170 156 Z" fill="#fff" stroke="#e7d9b6" stroke-width="1.5"/>
+    ${T(219, 94, "من صفحة", 9.5, "mut")}${T(121, 94, "إلى صفحة", 9.5, "mut")}<g class="pop" ${at(0.55)}>${T(219, 126, "45", 30, "dk num")}</g><g class="pop" ${at(0.72)}>${T(121, 126, "52", 30, "dk num")}</g>
+    <path d="M163 66 H177 V104 L170 97 L163 104 Z" fill="#d9ad52"/><path class="rib" ${at(2.15)} d="M163 66 H177 V166 L170 159 L163 166 Z" fill="#1f9d6b"/>
+    <g class="press" ${at(1.85)}><rect x="74" y="188" width="192" height="48" rx="15" fill="#d9ad52"/>${T(170, 218, "أتممتُ وِرد اليوم", 15.5, "dk b")}</g>
+    <g class="pop" ${at(2.15)}><rect x="74" y="188" width="192" height="48" rx="15" fill="#1f9d6b"/>${T(160, 218, "تمّ بحمد الله", 15.5, "wh b")}<path class="draw" ${at(2.35)} d="M222 212 l6 6 l11 -12" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+    ${TAP(170, 214, 1.5)}${spark(60, 180, 2.4)}${spark(284, 176, 2.5)}${spark(292, 250, 2.62)}${spark(48, 246, 2.7)}`;
+const s3 = () => {
+  const P = [["م", "#1d524d"], ["ع", "#2d4a6e"], ["خ", "#8a6420"], ["ي", "#7a2e2e"], ["س", "#55386b"]];
+  return `${P.map(([l, c], i) => { const x = 294 - i * 62, d = 0.15 + i * 0.12, t = 1.1 + i * 0.42; return `<g class="pop" ${at(d)}><circle cx="${x}" cy="86" r="24" fill="${c}" stroke="#f0cf85" stroke-width="2"/>${T(x, 93, l, 19, "gold2 b")}</g>${CHECK(x + 17, 104, 10, t)}<rect class="drop" ${at(t + 0.1, `--fx:${170 - x}px`)} x="${x - 8}" y="114" width="16" height="20" rx="3" fill="#fffaf0"/>`; }).join("")}
+    <g class="up" ${at(0.7)}><rect x="30" y="204" width="280" height="20" rx="10" fill="rgba(255,255,255,.14)"/></g>
+    <clipPath id="inBar"><rect x="30" y="204" width="280" height="20" rx="10"/></clipPath><g clip-path="url(#inBar)">${[0, 1, 2, 3, 4].map((i) => `<rect class="growx" ${at(1.6 + i * 0.42)} x="${264 - i * 46}" y="204" width="46.5" height="20" fill="#e3b95c"/>`).join("")}</g>
+    ${[100, 170, 240].map((x) => `<circle cx="${x}" cy="214" r="3" fill="#0c2a29" opacity=".45"/>`).join("")}<g class="pop" ${at(3.7)}>${T(170, 254, "قرأتم معاً 320 صفحة", 16, "gold2 b")}</g>`;
+};
+const s4 = () => {
+  const X = (i) => 302 - i * 44, D = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+  const move = [[1, 3, 0], [1, 4, 0.16], [2, 5, 0.32], [2, 6, 0.48]];
+  return `${D.map((d, i) => `<g class="up" ${at(0.1 + i * 0.06)}><rect x="${X(i) - 19}" y="96" width="38" height="52" rx="11" fill="${i === 0 ? "#fffaf0" : "rgba(255,255,255,.1)"}" ${i === 1 || i === 2 ? 'stroke="#f0cf85" stroke-dasharray="4 4" stroke-width="1.6"' : ""}/>${T(X(i), 168, d, 10.5, "cream")}</g>`).join("")}
+    ${CHECK(X(0), 122, 11, 0.8)}
+    ${[1, 2].map((i) => `<g class="fadeout" ${at(1.7)}><rect class="pop" ${at(0.85 + i * 0.12)} x="${X(i) - 12}" y="108" width="24" height="28" rx="5" fill="#d9ad52"/></g>`).join("")}
+    ${move.map(([a, b, dl]) => `<g class="hop" ${at(1.75 + dl, `--fx:${X(a) - X(b)}px`)}><rect x="${X(b) - 11}" y="114" width="22" height="15" rx="4" fill="#d9ad52"/></g>`).join("")}
+    ${[3, 4, 5, 6].map((i, k) => CHECK(X(i), 122, 11, 3.1 + k * 0.16)).join("")}
+    ${[1, 2].map((i, k) => CHECK(X(i), 122, 11, 3.7 + k * 0.14, "#b98a2e")).join("")}
+    <path class="draw arc" ${at(1.7)} d="M${X(1)} 88 C${X(2)} 40 ${X(4)} 40 ${X(5)} 86" fill="none" stroke="#f0cf85" stroke-width="2" stroke-linecap="round"/>
+    <g class="pop" ${at(3.9)}><rect x="98" y="198" width="144" height="36" rx="18" fill="#1f9d6b"/>${T(170, 221, "لحقت بالموعد", 14.5, "wh b")}</g>`;
+};
+const s5 = () => `<g class="spin" ${at(0.2)}><rect class="draw" ${at(0.2)} x="102" y="62" width="136" height="136" rx="6" fill="none" stroke="#d9ad52" stroke-width="3"/><path class="draw" ${at(0.38)} d="M170 34 L266 130 L170 226 L74 130 Z" stroke-linejoin="round" fill="none" stroke="#d9ad52" stroke-width="3"/></g>
+    <circle class="halo" ${at(1.1)} cx="170" cy="130" r="46" fill="#f0cf85"/><g class="pop" ${at(0.9)}>${book(142, 88, 56, 84, "#8a6420")}</g>${CHECK(198, 172, 15, 1.5)}
+    ${[[56, 70], [284, 66], [48, 190], [292, 186], [170, 12]].map(([x, y], i) => spark(x, y, 1.6 + i * 0.12)).join("")}<g class="up" ${at(1.9)}>${T(170, 256, "ختمتَ كتابك", 19, "gold2 b")}</g>`;
+
+/* ---------- مشاهد المتابعة ---------- */
+const t1 = () => {
+  const P = ["الفجر", "الظهر", "العصر", "المغرب", "العشاء"];
+  return `<g class="up" ${at(0.1)}><rect x="20" y="40" width="300" height="112" rx="20" fill="#fffaf0"/>${T(170, 66, "الصلاة في وقتها", 14, "dk b")}${P.map((p, i) => { const x = 286 - i * 58; return `<rect x="${x - 25}" y="80" width="50" height="58" rx="12" fill="#fff" stroke="#e7e0cf"/><circle cx="${x}" cy="102" r="11" fill="none" stroke="#ddd5c1" stroke-width="2"/>${T(x, 129, p, 10.5, "dk b")}`; }).join("")}</g>
+    ${P.map((_, i) => CHECK(286 - i * 58, 102, 11.5, 0.9 + i * 0.4)).join("")}
+    <g class="up" ${at(0.3)}><rect x="20" y="168" width="300" height="86" rx="20" fill="#fffaf0"/>${T(170, 192, "شرب الماء", 14, "dk b")}${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<path d="M${292 - i * 35 - 10} 206 h20 l-3 30 h-14 Z" fill="none" stroke="#9db8c9" stroke-width="2" stroke-linejoin="round"/>`).join("")}</g>
+    ${[0, 1, 2, 3, 4].map((i) => `<path class="fill" ${at(2.7 + i * 0.2)} d="M${292 - i * 35 - 9} 212 h18 l-2.5 23 h-13 Z" fill="#5aa7d0"/>`).join("")}`;
+};
+const t2 = () => {
+  const X = (i) => 296 - i * 42, D = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+  return `<g class="pop" ${at(0.1)}><path class="flame" d="M170 34 C184 58 206 70 202 98 C199 122 184 134 168 134 C150 134 136 121 136 101 C136 84 148 78 150 62 C158 68 162 74 163 82 C170 70 174 54 170 34 Z" fill="#e9a23b"/><path d="M170 84 C178 96 186 102 183 114 C181 124 175 128 168 128 C160 128 154 122 154 113 C154 103 164 100 170 84 Z" fill="#f7dc9a"/></g>
+    ${[1, 2, 3, 4, 5, 6, 7].map((n, i) => `<g class="${i === 6 ? "pop" : "flash"}" ${at(0.7 + i * 0.36)}>${T(170, 170, n, 30, "gold2 num")}</g>`).join("")}
+    <path class="draw slow" ${at(0.6)} d="M${X(0)} 208 H${X(6)}" stroke="#d9ad52" stroke-width="4" stroke-linecap="round" fill="none"/>
+    ${D.map((d, i) => `<g class="up" ${at(0.1 + i * 0.05)}><rect x="${X(i) - 16}" y="192" width="32" height="32" rx="10" fill="#14403d" stroke="rgba(240,207,133,.35)"/>${T(X(i), 242, d, 10.5, "cream")}</g>`).join("")}
+    ${D.map((_, i) => (i === 3 ? `<g class="pop" ${at(0.7 + i * 0.36)}><rect x="${X(i) - 16}" y="192" width="32" height="32" rx="10" fill="url(#inHatch)"/></g>` : `<g class="pop" ${at(0.7 + i * 0.36)}><rect x="${X(i) - 16}" y="192" width="32" height="32" rx="10" fill="#d9ad52"/><path d="M${X(i) - 6} 208 l4.5 4.5 l8 -9" fill="none" stroke="#0c2a29" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`)).join("")}
+    <g class="up" ${at(2.2)}>${T(X(3), 270, "يوم سماح", 13, "gold2 b")}<path d="M${X(3)} 256 V248" stroke="#f0cf85" stroke-width="1.6"/></g>
+    <defs><pattern id="inHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#7d6a3b"/><rect width="3" height="7" fill="#d9ad52"/></pattern></defs>`;
+};
+const t3 = () => `<g class="up" ${at(0.1)}><rect x="30" y="30" width="280" height="92" rx="20" fill="#fffaf0"/>${book(238, 44, 44, 62, "#8a6420")}${T(146, 68, "وِرد الأربعين النووية", 14, "dk b")}<circle cx="146" cy="94" r="12" fill="none" stroke="#ddd5c1" stroke-width="2"/></g>${TAP(146, 94, 0.8)}${CHECK(146, 94, 13, 1.35)}
+    <path class="draw" ${at(1.7)} d="M170 126 V160" stroke="#f0cf85" stroke-width="3" stroke-linecap="round" fill="none"/><path class="pop" ${at(2)} d="M162 156 L170 166 L178 156" stroke="#f0cf85" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <g class="up" ${at(0.3)}><rect x="30" y="172" width="280" height="92" rx="20" fill="#fffaf0"/>${T(170, 198, "هدفي: ختم الكتاب", 14, "dk b")}<rect x="52" y="212" width="236" height="12" rx="6" fill="#eee6d3"/><rect x="194" y="212" width="94" height="12" rx="6" fill="#d9ad52"/></g>
+    <rect class="growx" ${at(2.15)} x="126" y="212" width="74" height="12" rx="6" fill="#1f9d6b"/><g class="up" ${at(2.7)}>${T(170, 248, "بمعدلك تبلغه نحو 28 رجب", 12.5, "mut b")}</g>`;
+const t4 = () => {
+  const P = [["بداية هادئة", ["وِرد", "أذكار", "قراءة"]], ["طالب علم", ["حفظ", "مراجعة", "درس"]], ["بدن ونفس", ["مشي", "ماء", "نوم"]]];
+  return `${[2, 1, 0].map((i) => { const x = 170 - (i - 1) * 100; return `<g class="fan" ${at(0.15 + i * 0.14, `--fx:${170 - x}px;--r:${(1 - i) * -7}deg`)}><rect x="${x - 45}" y="70" width="90" height="140" rx="16" fill="#fffaf0"/>${T(x, 98, P[i][0], 12.5, "dk b")}${P[i][1].map((n, k) => `<rect x="${x - 34}" y="${112 + k * 30}" width="68" height="23" rx="11.5" fill="#f5ecd6"/>${T(x, 128 + k * 30, n, 11, "dk")}`).join("")}</g>`; }).join("")}
+    <rect class="pop" ${at(1.7)} x="221" y="66" width="98" height="148" rx="20" fill="none" stroke="#1f9d6b" stroke-width="4"/>${TAP(270, 150, 1.2)}${CHECK(314, 70, 14, 1.85)}${spark(330, 110, 2)}${spark(214, 60, 2.1)}${spark(226, 228, 2.2)}`;
+};
+
+const STORIES = {
+  site: {
+    label: "فكرة الأنِيس", key: "introSeen",
+    scenes: [
+      [s1, "اختر كتابك، ونقسّمه لك أوراداً", "آلاف الكتب بفهارسها، وكل كتاب موزّع على أيامك.", 6.2],
+      [s2, "وِرد كل يوم أمامك", "تفتح فتجد صفحاتك، وتسجّلها بضغطة واحدة.", 5.2],
+      [s3, "ومع صحبتك أقرب إلى الختم", "غرفة برمز خاص، تجمع صفحاتكم نحو هدف واحد.", 6],
+      [s4, "فاتك يوم؟ العودة سهلة", "نوزّع ما فاتك على أيام خفيفة، بخطة خاصة بك.", 6],
+      [s5, "وِرد بعد وِرد، حتى تختم", "ابدأ اليوم ولو بصفحات قليلة.", 0],
+    ],
+  },
+  track: {
+    label: "فكرة المتابعة", key: "trackIntro",
+    scenes: [
+      [t1, "علّم ما أتممته، خانةً خانة", "الصلوات الخمس وأكواب الماء، لكل واحدة علامتها.", 6],
+      [t2, "سلسلة ترحمك إن تعثّرت", "يوما سماح كل شهر، ومن عاد بعد انقطاع قصير عادت سلسلته.", 6],
+      [t3, "أهداف تتحدث وحدها", "اربط الهدف بكتابك أو بعادتك، ويتقدم معك.", 5.4],
+      [t4, "ابدأ بعادة واحدة صغيرة", "اختر باقة جاهزة، أو أضف عادتك.", 0],
+    ],
+  },
+};
+
+export function createIntro({ $, LS, sfx, reducedMotion }) {
+  let open = null;
+  const seen = (kind) => !!LS.get(STORIES[kind].key);
+  /** يعرض الشرح، ويرجع حين يُغلق. cta نص زر النهاية */
+  function show(kind, { cta = "ابدأ", onDone = () => {} } = {}) {
+    if (open) return;
+    const { label, key, scenes } = STORIES[kind], calm = reducedMotion();
+    LS.set(key, true);
+    const el = document.createElement("div"), back = document.activeElement;
+    el.className = `intro${calm ? " calm" : ""}`;
+    el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", label);
+    el.innerHTML = `<div class="in-top"><div class="in-bars" aria-hidden="true">${scenes.map(() => "<i><b></b></i>").join("")}</div>
+        <div class="in-row"><span>${label}</span><div>${calm ? "" : `<button type="button" class="in-btn" data-in="pause" aria-label="إيقاف مؤقت" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path class="p1" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/><path class="p2" d="M8 5l11 7-11 7z"/></svg></button>`}<button type="button" class="in-btn" data-in="skip">تخطَّ</button></div></div></div>
+      <div class="in-stage"></div>
+      <div class="in-foot"><button type="button" class="btn btn-gold btn-block" data-in="next"></button><button type="button" class="in-btn" data-in="prev">السابق</button></div>`;
+    document.body.appendChild(el);
+    document.documentElement.classList.add("intro-on");
+    let i = -1, timer = 0, left = 0, t0 = 0, paused = false;
+    const bars = [...el.querySelectorAll(".in-bars i")], stage = $(".in-stage", el), next = $('[data-in="next"]', el), prev = $('[data-in="prev"]', el);
+    const run = (ms) => { clearTimeout(timer); left = ms; t0 = performance.now(); if (ms > 0 && !calm) timer = setTimeout(() => go(i + 1), ms); };
+    function go(n) {
+      if (n >= scenes.length) return end(true);
+      if (n < 0) return;
+      i = n;
+      const [draw, title, sub, dur] = scenes[i];
+      let w = 0;
+      stage.innerHTML = `<div class="in-scene"><svg viewBox="0 0 340 284" aria-hidden="true">${draw()}</svg><h2>${title.split(" ").map((x) => `<span ${at(0.12 + w++ * 0.09)}>${x}</span>`).join(" ")}</h2><p ${at(0.25 + w * 0.09)}>${sub}</p></div>`;
+      bars.forEach((b, k) => { b.className = k < i ? "full" : k === i ? "now" : ""; b.style.setProperty("--t", `${dur || 0.6}s`); });
+      const last = i === scenes.length - 1;
+      next.textContent = last ? cta : "التالي";
+      prev.hidden = !i;
+      if (i) sfx.flip();
+      setPause(false);
+      run(dur * 1000);
+    }
+    function setPause(p) {
+      if (calm || p === paused) return;
+      paused = p;
+      el.classList.toggle("paused", p);
+      const b = $('[data-in="pause"]', el);
+      b.setAttribute("aria-pressed", String(p)); b.setAttribute("aria-label", p ? "متابعة" : "إيقاف مؤقت");
+      if (p) { clearTimeout(timer); left -= performance.now() - t0; } else if (left > 0) run(left);
+    }
+    function end(done) {
+      clearTimeout(timer);
+      document.removeEventListener("keydown", onKey);
+      document.documentElement.classList.remove("intro-on");
+      el.classList.add("out");
+      setTimeout(() => el.remove(), calm ? 0 : 260);
+      open = null;
+      back?.focus?.({ preventScroll: true });
+      if (done) onDone();
+    }
+    const onKey = (e) => {
+      if (e.key === "Escape") end(false);
+      else if (e.key === "ArrowLeft") go(i + 1);
+      else if (e.key === "ArrowRight") go(i - 1);
+      else if (e.key === "Tab") { // يبقى التركيز داخل الشرح
+        const f = [...el.querySelectorAll("button:not([hidden])")], a = f.indexOf(document.activeElement);
+        e.preventDefault(); f[(a + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-in]")?.dataset.in;
+      if (b === "skip") end(false);
+      else if (b === "next") go(i + 1);
+      else if (b === "prev") go(i - 1);
+      else if (b === "pause") setPause(!paused);
+    });
+    let held = false;
+    stage.addEventListener("pointerdown", () => { held = !paused; if (held) setPause(true); });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) stage.addEventListener(ev, () => { if (held) { held = false; setPause(false); } });
+    open = { end };
+    go(0);
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+  }
+  return { show, seen, close: () => open?.end(false), isOpen: () => !!open };
+}
