@@ -18,7 +18,7 @@
 | `public/content.js` و`track-content.js` | الأقوال والأبيات بمصادرها |
 | `public/sw.js` | يحفظ نسخة للعمل دون اتصال ويحدّث التطبيق المثبّت |
 | `firestore.rules` | قواعد قراءة البيانات وكتابتها |
-| `reminders/` | مرسل التذكيرات |
+| `reminders/apps-script/` | مرسل التذكيرات على Google Apps Script |
 
 مجلدا `netlify/` و`lib/` وملف `netlify.toml` من الاستضافة السابقة، ولا يستعملها الموقع الآن.
 
@@ -26,7 +26,13 @@
 
 - **الموقع:** أي دمج في `main` ينشر `public/` على GitHub Pages تلقائياً.
 - **البيانات والدخول:** Firebase (Authentication وFirestore). القواعد تُنشر من لوحة Firebase بعد مراجعتها.
-- **التذكيرات:** يشغّلها GitHub Actions كل ربع ساعة، وتحتاج السر `FIREBASE_SERVICE_ACCOUNT` في إعدادات المستودع. لا تصل دون هذا السر، وقد تتأخر دقائق.
+- **التذكيرات:** مشروع «تذكيرات الأنيس» على Google Apps Script، في حساب مالك مشروع Firebase، ويعمل كل عشر دقائق. لا يحتاج ملف مفتاح ولا سراً في المستودع، ومفتاح الإشعارات الخاص محفوظ في خصائص المشروع هناك.
+
+## تحديث التذكيرات
+
+1. عدّل `reminders/apps-script/Code.template.gs`، ثم شغّل `node --experimental-default-type=module reminders/apps-script/build.mjs` ليُنشأ `Code.gs` بنصوص `public/track-content.js`.
+2. انسخ `Code.gs` إلى مشروع «تذكيرات الأنيس» في script.google.com واحفظ. لا يصل التعديل بمجرد الدمج في `main`.
+3. الدالة `install` تشغّل المؤقّت، و`uninstall` توقفه. لا تحذف الخاصية `VAPID_PRIVATE`، فبتغيّرها يلزم كل قارئ أن يعيد تفعيل الإشعارات.
 
 لا يُحفظ أي مفتاح سري في المستودع.
 
