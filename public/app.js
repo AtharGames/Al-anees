@@ -791,10 +791,89 @@ function wirdRow(r) {
 }
 // سطر هادئ يدعو للعودة، بلا لون إنذار ولا عدّ مُحرج
 function catchupLine(rooms, t) {
-  const L = rooms.filter((r) => r.wird?.day === t && r.wird.late > 0).sort((a, b) => b.wird.late - a.wird.late);
+  const L = rooms.filter((r) => r.wird?.day === t && r.wird.late > 0 && !planView(r.code, r.wird.lateList || [])).sort((a, b) => b.wird.late - a.wird.late);
   if (!L.length) return "";
   const n = L.reduce((a, r) => a + r.wird.late, 0);
-  return `<a class="catchup" href="#/room/${esc(L[0].code)}"><span>${n === 1 ? "ينتظرك ورد سابق" : n === 2 ? "ينتظرك وردان سابقان" : `تنتظرك ${wirdsNom(n)} سابقة`}${L.length === 1 ? ` في «${esc(L[0].name)}»` : ""}. عُد إليها متى تيسّر.</span><b>افتحها ${I.next}</b></a>`;
+  const said = tracker.plans.get(L[0].code) ? `انتهت أيام الخطة وبقي ${wirdsNom(L[0].wird.late)}` : lateWord(n);
+  const where = L.length === 1 ? ` في «${esc(L[0].name)}»` : "";
+  // ورد واحد لا يحتاج خطة
+  if (L[0].wird.late < 2) return `<a class="catchup" href="#/room/${esc(L[0].code)}"><span>${said}${where}. عُد إليه متى تيسّر.</span><b>افتحه ${I.next}</b></a>`;
+  return `<div class="catchup"><a href="#/room/${esc(L[0].code)}">${said}${where}. وزّعها على أيام خفيفة.</a><button data-act="plan" data-c="${esc(L[0].code)}">رتّبها لي ${I.next}</button></div>`;
+}
+const lateWord = (n) => (n === 1 ? "ينتظرك ورد سابق" : n === 2 ? "ينتظرك وردان سابقان" : `تنتظرك ${wirdsNom(n)} سابقة`);
+
+/* ---------- خطة اللحاق: ما فات موزّع على أيام، وتبقى للقارئ وحده ---------- */
+const pagesOf = (l) => l.reduce((n, d) => n + d.to - d.from + 1, 0);
+// صفحات متصلة تُجمع في مدى واحد: 56–60 بدل 56–57 ثم 58–60
+function ranges(l) {
+  const out = [];
+  for (const d of l) out.length && out[out.length - 1][1] + 1 >= d.from ? (out[out.length - 1][1] = Math.max(out[out.length - 1][1], d.to)) : out.push([d.from, d.to]);
+  return out.map(([a, b]) => (a === b ? `${a}` : `${a} – ${b}`)).join("، ");
+}
+// حال الخطة اليوم من الأوراد السابقة الباقية فعلاً
+function planView(code, late) {
+  const p = tracker.plans.get(code), t = S.todayISO();
+  if (!p) return null;
+  const mineToday = p.day?.d === t && p.day.items.length;
+  if (!late.length && !mineToday) return tracker.plans.set(code, null), null;
+  if (t > p.end) {
+    // أتمّ آخر نصيب منها، فما استجدّ بعدها ليس من الخطة
+    if (p.day?.d === p.end && !p.day.items.some((x) => late.some((d) => d.date === x.date))) tracker.plans.set(code, null);
+    return null;
+  }
+  if (t < p.start) return { wait: true, left: late.length };
+  const now = S.planDay(p, late, t), day = now.day;
+  if (now !== p) tracker.plans.set(code, now);
+  const open = day.items.filter((x) => late.some((d) => d.date === x.date));
+  return { items: day.items, open, done: !open.length, left: late.length - open.length, i: S.daysBetween(p.start, t) + 1, of: S.daysBetween(p.start, now.end) + 1 };
+}
+function planCard(code, name, v) {
+  if (v.wait) return `<div class="catchup"><span>خطة اللحاق تبدأ غداً${name ? ` في «${esc(name)}»` : ""}.</span><button data-act="plan" data-c="${esc(code)}">تعديل</button></div>`;
+  const after = v.left ? `ويبقى بعده ${wirdsNom(v.left)}` : "وهو آخر ما فات";
+  return `<div class="card wird-row catch ${v.done ? "is-done" : ""}">
+      <button class="tick ${v.done ? "on" : ""}" data-act="catch" data-c="${esc(code)}" aria-pressed="${v.done}" aria-label="أتممت لحاق اليوم">${I.check}</button>
+      <div class="ct"><b>${v.done ? (v.left ? "تمّ لحاق اليوم" : "لحقت بالموعد") : `لحاق اليوم: ص ${ranges(v.items)}`}</b><small>${v.done ? (v.left ? `بقي ${wirdsNom(v.left)} للأيام القادمة` : "لا شيء سابق ينتظرك") : `${pagesWord(pagesOf(v.items))}، ${after}`}</small>${name ? `<small>${esc(name)}</small>` : ""}</div>
+      <span class="ct-day"><small>اليوم ${Math.min(v.i, v.of)} من ${v.of}</small>${v.done && !v.left ? "" : `<button class="link-btn" data-act="plan" data-c="${esc(code)}">تعديل</button>`}</span></div>`;
+}
+function openPlan(code, late, after, readAll) {
+  const cur = tracker.plans.get(code), t = S.todayISO();
+  if (!late.length) return;
+  const opts = (late.length > 10 ? [2, 3, 5, 7, 10, 14] : [2, 3, 4, 5, 6, 7]).filter((n) => n <= late.length);
+  let n = opts.find((x) => late.length / x <= 2) || opts[opts.length - 1] || 1, from = 0;
+  if (n < 3 && opts.includes(3)) n = 3;
+  openModal(`<h2>خطة اللحاق</h2><p class="muted" style="margin-top:-4px">${lateWord(late.length)}، وهي ${pagesWord(pagesOf(late))}. اختر الأيام ونوزّعها عليها فوق وردك المعتاد.</p><div id="pl"></div>
+      <button class="btn btn-gold btn-block" id="plOk" style="margin-top:14px">اعتمد الخطة</button>
+      <div class="row" style="justify-content:center;gap:18px;margin-top:8px">${cur ? `<button class="link-btn" id="plDel">ألغِ الخطة</button>` : ""}<button class="link-btn" id="plAll">قرأتها كلها</button><button class="link-btn" data-close>ليس الآن</button></div>
+      <p class="muted tiny" style="text-align:center;margin:10px 0 0">لا يراها غيرك، ومن فاته يوم منها امتدّت الخطة، ولم يثقل عليه نصيبه.</p>`,
+    (m, close) => {
+      const paint = () => {
+        const parts = S.spread(late, n), st = S.addDays(t, from);
+        $("#pl", m).innerHTML = `<div class="pl-row"><span>في كم يوماً؟</span><div class="seg">${opts.map((x) => `<button class="${x === n ? "on" : ""}" data-n="${x}" aria-pressed="${x === n}">${x}</button>`).join("")}</div></div>
+          <div class="pl-row"><span>تبدأ</span><div class="seg">${["اليوم", "غداً"].map((x, i) => `<button class="${i === from ? "on" : ""}" data-f="${i}" aria-pressed="${i === from}">${x}</button>`).join("")}</div></div>
+          <ol class="pl-days">${parts.map((l, i) => { const d = S.addDays(st, i); return `<li><b>${esc(fWeekday.format(D(d)))}</b><span>ص ${ranges(l)}</span><small>${pagesWord(pagesOf(l))}</small></li>`; }).join("")}</ol>`;
+        $$("[data-n]", m).forEach((b) => (b.onclick = () => { n = +b.dataset.n; paint(); }));
+        $$("[data-f]", m).forEach((b) => (b.onclick = () => { from = +b.dataset.f; paint(); }));
+      };
+      paint();
+      $("#plOk", m).onclick = () => {
+        const start = S.addDays(t, from);
+        tracker.plans.set(code, { start, end: S.addDays(start, n - 1), per: Math.ceil(late.length / n) });
+        close();
+        after();
+        toast(from ? "رتّبناها، وتبدأ غداً على بركة الله" : "رتّبناها، وهذا نصيب اليوم");
+      };
+      $("#plAll", m).onclick = () => readAll();
+      if (cur) $("#plDel", m).onclick = () => { tracker.plans.set(code, null); close(); after(); toast("أُلغيت الخطة، وبقيت الأوراد في الجدول"); };
+    });
+}
+
+// آخر الأسبوع (الجمعة والسبت): سطر واحد يذكّر القارئ بما قرأ، ويقارنه بنفسه فقط
+function weekendCard(rooms) {
+  const t = S.todayISO(), wd = D(t).getDay(), ws = weekStart(t);
+  if (wd < 5 || LS.get("weekHidden") === ws) return "";
+  const W = rooms.map((r) => r.week).filter((w) => w?.s === ws), read = W.reduce((n, w) => n + w.read, 0), prev = W.reduce((n, w) => n + w.prev, 0), days = tracker.weekDays();
+  if (!read && !days) return "";
+  return `<div class="card wk-end"><div><b>أسبوعك</b><p>${read ? `قرأت ${pagesWord(read)} من أوراد هذا الأسبوع` : "أسبوع حافظت فيه على عاداتك"}${days ? `، والتزمت ${daysWord(days)}` : ""}.${prev && read > prev ? " وهذا أكثر من الأسبوع الماضي." : ""}</p></div><div class="row"><a class="link-btn" href="#/track/streak">التفاصيل</a><button class="link-btn" data-act="hideweek">إخفاء</button></div></div>`;
 }
 function openAdd() {
   const row = (tag, attrs, ic, t, s) => `<${tag} class="add-row" ${attrs}><span class="ic">${ic}</span><span><b>${t}</b><small>${s}</small></span>${I.next}</${tag}>`;
@@ -815,6 +894,7 @@ async function renderHome() {
     if (!e || r.busy) return;
     const was = !!r.recent[e.date], pct = r.myPercent;
     r.busy = true;
+    if (r.week) r.week.read += (was ? -1 : 1) * pagesOf([e]);
     r.recent[e.date] = was ? 0 : 1;
     r.myPercent = Math.min(100, Math.max(0, Math.round(pct + ((was ? -1 : 1) * (e.to - e.from + 1) * 100) / r.totalPages)));
     if (r.code === $(".desk-wird [data-act=wird]")?.dataset.c) lastDone = r.code;
@@ -831,11 +911,58 @@ async function renderHome() {
       LS.set("rooms", state.rooms.map(({ busy, ...y }) => y));
     } catch (err) {
       r.recent[e.date] = was ? 1 : 0;
+      if (r.week) r.week.read += (was ? 1 : -1) * pagesOf([e]);
       r.myPercent = pct;
       draw(true);
       toast(err.message, true);
     }
     r.busy = false;
+  }
+  // نصيب اليوم من اللحاق يُسجَّل في تواريخ أوراده الأصلية
+  async function tickCatch(code) {
+    const r = state.rooms?.find((x) => x.code === code), v = r && planView(code, r.wird?.lateList || []);
+    if (!v || v.wait || r.busy) return;
+    const on = !v.done, items = on ? v.open : v.items, W = r.wird, before = { list: W.lateList, late: W.late, pct: r.myPercent };
+    const gone = new Set(items.map((x) => x.date));
+    r.busy = true;
+    W.lateList = on ? W.lateList.filter((x) => !gone.has(x.date)) : [...items, ...W.lateList].sort((a, b) => a.date.localeCompare(b.date));
+    W.late += (on ? -1 : 1) * items.length;
+    const wk = r.week ? (on ? 1 : -1) * pagesOf(items.filter((x) => x.date >= r.week.s)) : 0;
+    if (r.week) r.week.read += wk;
+    r.myPercent = Math.min(100, Math.max(0, Math.round(before.pct + ((on ? 1 : -1) * pagesOf(items) * 100) / r.totalPages)));
+    tracker.plans.effort(on);
+    draw(true);
+    if (on) {
+      sfx.stamp();
+      confetti(W.late ? 40 : 160);
+      toast(W.late ? "أحسنت، خطوة أقرب إلى الموعد" : "لحقت بالموعد، زادك الله همة", false, 3000);
+    }
+    try {
+      await api(`rooms/${code}/progress`, { method: "POST", body: { dates: [...gone], done: on } });
+      LS.set("rooms", state.rooms.map(({ busy, ...y }) => y));
+    } catch (err) {
+      W.lateList = before.list; W.late = before.late; r.myPercent = before.pct;
+      if (r.week) r.week.read -= wk;
+      tracker.plans.effort(!on);
+      draw(true);
+      toast(err.message, true);
+    }
+    r.busy = false;
+  }
+  async function readAll(code) {
+    const r = state.rooms.find((x) => x.code === code), l = r.wird.lateList;
+    if (!(await confirmBox("قرأت ما فات؟", `نسجّل لك ${wirdsWord(l.length)} على أنك قرأتها.`, "نعم، قرأتها"))) return;
+    try {
+      await api(`rooms/${code}/progress`, { method: "POST", body: { dates: l.map((x) => x.date), done: true } });
+      tracker.plans.set(code, null);
+      state.rooms = (await api("me")).rooms.sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""));
+      LS.set("rooms", state.rooms);
+      draw(true);
+      confetti(160);
+      toast("أحسنت، عدت إلى الموعد");
+    } catch (e) {
+      toast(e.message, true);
+    }
   }
   const draw = (still) => {
     const u = state.user;
@@ -860,7 +987,9 @@ async function renderHome() {
         <div class="desk-ayah">﴿وَقُل رَّبِّ زِدْنِي عِلْمًا﴾ <small>طه 114</small></div>
       </section>
       ${rest.length ? `<div class="wird-rows">${rest.map(wirdRow).join("")}</div>` : ""}
+      ${(rooms || []).filter((r) => r.wird?.day === t && r.wird.lateList).map((r) => { const v = planView(r.code, r.wird.lateList); return v ? planCard(r.code, rooms.length > 1 ? r.book?.title || r.name : "", v) : ""; }).join("")}
       ${catchupLine(rooms || [], t)}
+      ${weekendCard(rooms || [])}
       ${installBanner()}
       ${tracker.homeCard()}
       ${
@@ -878,6 +1007,9 @@ async function renderHome() {
   actions.join = () => openJoin();
   actions.add = () => openAdd();
   actions.wird = (el) => tickWird(el.dataset.c);
+  actions.catch = (el) => tickCatch(el.dataset.c);
+  actions.plan = (el) => openPlan(el.dataset.c, state.rooms.find((r) => r.code === el.dataset.c)?.wird.lateList || [], () => draw(true), () => readAll(el.dataset.c));
+  actions.hideweek = () => { LS.set("weekHidden", weekStart(S.todayISO())); draw(true); };
   actions.habtick = (el) => {
     const on = tracker.tickHome(el.dataset.id);
     draw(true);
@@ -899,6 +1031,7 @@ async function renderHome() {
     draw();
   };
   draw();
+  tracker.plans.ready(() => draw(true));
   const pj = sessionStorage.getItem("anees.join");
   if (pj) {
     sessionStorage.removeItem("anees.join");
@@ -1073,6 +1206,14 @@ function drawRoom(first) {
       state.schedFilter = el.dataset.f;
       drawRoom(false);
     },
+    plan: () => openPlan(room.code, myLate(), () => drawRoom(false), () => markAllLate()),
+    catch: () => tickRoomCatch(),
+    ask: (el) => openAsk(el.dataset.d),
+    answer: (el) => {
+      const q = state.notes.find((n) => n.id === el.dataset.id);
+      if (q) openModal(`${qHTML(q)}${noteComposer(q.date, true, q)}<button class="btn btn-ghost btn-block" style="margin-top:8px" data-close>إغلاق</button>`, (m) => $("#noteText", m).focus());
+    },
+    msg: (el) => openMsg(el.dataset.u, el.dataset.k),
     kick: (el) => kickMember(el.dataset.u, el.dataset.n),
     member: (el) => openMemberMenu(el.dataset.u),
     report: () => openReport(),
@@ -1190,10 +1331,13 @@ function tabToday() {
       ${late.length ? `<div class="tiny" style="margin-top:6px;color:var(--gold-ink);font-weight:700">فرصة هادئة لما سبق من أوراد</div>` : ""}</div><div style="font-size:56px">☕</div></div></div>`;
   }
 
-  const lateHTML = late.length
+  const plan = st.percent < 100 ? planView(room.code, late) : null;
+  const lateHTML = plan
+    ? `<div class="plan-box">${planCard(room.code, "", plan)}</div>`
+    : late.length
     ? `<div class="alert calm" style="flex-direction:column;align-items:stretch">
-        <div class="row between"><div><b>${late.length === 1 ? "ينتظرك ورد سابق" : late.length === 2 ? "ينتظرك وردان سابقان" : `تنتظرك ${wirdsNom(late.length)} سابقة`}</b><div class="tiny">علّم ما قرأته منها، والباقي على مهلك. لا يراها غيرك وغير المشرف.</div></div>
-        ${late.length > 1 ? `<button class="btn btn-sm btn-ghost" style="background:var(--field)" data-act="tickall">قرأتها كلها</button>` : ""}</div>
+        <div class="row between"><div><b>${lateWord(late.length)}</b><div class="tiny">علّم ما قرأته منها، والباقي على مهلك. لا يراها غيرك وغير المشرف.</div></div>
+        ${late.length > 1 ? `<div class="row" style="gap:8px"><button class="btn btn-sm btn-gold" data-act="plan">رتّبها لي على أيام</button><button class="btn btn-sm btn-ghost" style="background:var(--field)" data-act="tickall">قرأتها كلها</button></div>` : ""}</div>
         <div class="day-list" style="margin-top:6px">${late
           .slice(-4)
           .reverse()
@@ -1208,13 +1352,7 @@ function tabToday() {
     ? `<div class="prior-line"><span>${prior.length === 1 ? "ورد واحد" : wirdsNom(prior.length)} ${beforeWord()}، ${prior.length === 1 ? "لا يُحسب" : "لا تُحسب"} عليك.</span><button class="link-btn tiny" data-act="tickprior">${prior.length === 1 ? "قرأته من قبل" : "قرأتها من قبل"}</button></div>`
     : "";
 
-  const wroteToday = (state.notes || []).some((n) => n.username === state.user.username && n.date === t);
-  const composer =
-    entry && done.has(entry.date) && state.notes !== null && !wroteToday
-      ? `<div class="card" style="margin-top:16px"><div class="card-title"><span class="ic">${I.feather}</span><div><h3>ما أبرز فائدة من ورد اليوم؟</h3><div class="muted tiny">${room.private ? "احفظها لنفسك، وترجع إليها في «فوائدي»" : "شاركها مع صحبتك في الغرفة"}</div></div></div>${noteComposer(entry.date, true)}</div>`
-      : wroteToday && entry
-        ? `<div class="alert ok">${I.check}<div>شاركتَ فائدة ورد اليوم — <a href="#" data-act="gotoTab" data-t="notes">اقرأ فوائد صحبتك</a></div></div>`
-        : "";
+  const composer = entry && state.notes !== null ? pauseCard(entry, done.has(entry.date)) : "";
   return `${main}${composer}${lateHTML}${priorHTML}
     ${room.private ? "" : dutiesCard()}
     <div class="stats">
@@ -1236,15 +1374,18 @@ function groupMini() {
     return `<div class="card" style="margin-top:16px"><div class="row between"><div><b>ادعُ صحبتك للقراءة معك</b><div class="muted tiny">القراءة الجماعية أعون على الاستمرار</div></div><button class="btn btn-gold btn-sm" data-act="share">${I.share} دعوة</button></div></div>`;
   }
   const doneToday = entry ? members.filter((m) => m.done.includes(entry.date)) : [];
-  const avg = Math.round(members.reduce((a, m) => a + S.memberStats(state.room.schedule, m.done).percent, 0) / members.length);
-  return `<div class="card" style="margin-top:16px"><div class="row between">
-      <div><b>إنجاز المجموعة ${avg}%</b><div class="muted tiny">${entry ? `أتمّ ورد اليوم ${doneToday.length} من ${members.length}` : `${members.length} مشاركين`}</div></div>
+  // هدف واحد للجميع: مجموع الصفحات نحو الختم. يُذكر من أتمّ ولا يُذكر من بقي
+  const read = members.reduce((a, m) => a + S.memberStats(state.room.schedule, m.done).donePages, 0);
+  const all = pagesOf(state.room.schedule) * members.length, avg = (read * 100) / all;
+  const mark = [[25, "ربع الطريق"], [50, "نصف الطريق"], [75, "ثلاثة أرباع الطريق"], [100, "الختم"]].find(([p]) => read < (all * p) / 100);
+  return `<div class="card rafeeq" style="margin-top:16px"><div class="row between">
+      <div><b>${read ? `قرأتم معاً ${pagesWord(read)}` : "بداية الطريق معاً"}</b><div class="muted tiny">${mark ? `بقيت لكم ${pagesWord(Math.ceil((all * mark[0]) / 100) - read)} إلى ${mark[1]}` : "ختمتم الكتاب جميعاً، بارك الله فيكم"}${doneToday.length ? `، و${doneToday.length === 1 ? "واحد منكم أتمّ" : doneToday.length === 2 ? "اثنان منكم أتمّا" : `${doneToday.length} منكم أتمّوا`} ورد اليوم` : ""}</div></div>
       <div class="row" style="gap:0">${doneToday
         .slice(0, 6)
         .map((m) => `<span style="margin-inline-start:-8px">${avatar(m.displayName, "")}</span>`)
         .join("")}</div>
       <button class="btn btn-soft btn-sm" data-act="gotoTab" data-t="members">لوحة الهمم</button></div>
-      <div class="bar" style="margin-top:12px"><i style="width:${avg}%"></i></div></div>`;
+      <div class="bar way" style="margin-top:14px"><i style="width:${Math.max(read ? 1.5 : 0, avg)}%"></i>${[25, 50, 75].map((p) => `<u class="${avg >= p ? "on" : ""}" style="inset-inline-start:${p}%"></u>`).join("")}</div></div>`;
 }
 
 function dayRow(d, done, t) {
@@ -1337,7 +1478,7 @@ function tabMembers() {
       <div style="flex:1;min-width:200px"><h3 style="margin:0">لوحة الهمم</h3>
         <div class="muted tiny">قرأتم معاً ${num(groupPages)} صفحة</div>
         <div class="row" style="margin-top:10px;gap:8px">
-          ${entry ? `<span class="badge ok">أتمّ ورد اليوم ${doneToday} من ${rows.length}</span>` : ""}
+          ${entry && me.isAdmin ? `<span class="badge ok">أتمّ ورد اليوم ${doneToday} من ${rows.length}</span>` : doneToday ? `<span class="badge ok">${doneToday === 1 ? "واحد أتمّ" : doneToday === 2 ? "اثنان أتمّا" : `${doneToday} أتمّوا`} ورد اليوم</span>` : ""}
           ${finished ? `<span class="badge" style="background:var(--gold);color:var(--ink)">🏆 ${finished} ختموا</span>` : ""}
         </div></div>
       <div class="row">${me.isAdmin ? `<button class="btn btn-soft btn-sm" data-act="report">📋 تقرير الأسبوع</button>` : ""}<button class="btn btn-gold btn-sm" data-act="share">${I.share} دعوة</button></div>
@@ -1366,9 +1507,40 @@ function adminMembers(rows, entry) {
   const ok = rows.filter((r) => !r.st.behind).sort(byName);
   const sec = (t, sub, list) => (list.length ? `<div class="mem-sec"><b>${t}</b><span class="muted tiny">${sub}</span></div><div class="leader">${list.map((r) => memberCard(r, entry)).join("")}</div>` : "");
   return `<div class="only-you">${I.key}<span>هذا التفصيل يظهر للمشرفين وحدهم. القارئ يرى تقدمه وأسماء رفقته فقط.</span></div>
-    ${mine.length ? `<div class="leader">${mine.map((r) => memberCard(r, entry)).join("")}</div>` : ""}
+    ${weekForAdmin(rows, mine)}
+    ${mine.length ? `<div class="leader" style="margin-top:14px">${mine.map((r) => memberCard(r, entry)).join("")}</div>` : ""}
     ${sec("تنفعهم كلمة طيبة", readersN(need.length), need)}
     ${sec("على الموعد", readersN(ok.length), ok)}`;
+}
+// أسبوع الغرفة للمشرف: ما قُرئ، ومن أتمّ أوراده ليُشكر. ومن تنفعه كلمة طيبة في القسم الذي يليه
+function weekForAdmin(rows, mine) {
+  const t = S.todayISO(), ws = weekStart(t), all = [...mine, ...rows], sched = state.room.schedule;
+  const due = sched.filter((d) => d.date >= ws && d.date <= t);
+  const sum = (a, b) => all.reduce((n, r) => n + pagesOf(sched.filter((d) => d.date >= a && d.date <= b && r.done.includes(d.date))), 0);
+  const cur = sum(ws, t), prev = sum(S.addDays(ws, -7), S.addDays(t, -7));
+  const full = rows.filter((r) => { const l = due.filter((d) => d.date >= S.sinceOf(r) && (d.date < t || r.done.includes(d.date))); return l.length && l.every((d) => r.done.includes(d.date)); }).sort(byName);
+  const notes = (state.notes || []).filter((n) => !isQ(n) && n.date >= ws && n.date <= t).length;
+  return `<div class="card wk-room"><b>أسبوع الغرفة</b>
+      <p class="muted" style="margin:6px 0 0">${cur ? `قرأتم معاً ${pagesWord(cur)} من أوراد هذا الأسبوع${prev ? (cur > prev ? "، أكثر من الأسبوع الماضي" : cur === prev ? "، مثل الأسبوع الماضي" : `، وكانت ${num(prev)} في مثل هذا اليوم من الأسبوع الماضي`) : ""}` : due.length ? "لم تُسجَّل أوراد هذا الأسبوع بعد" : "لا أوراد في الجدول منذ بداية الأسبوع"}${notes ? `، وكُتبت ${notes === 1 ? "فائدة واحدة" : notes === 2 ? "فائدتان" : `${notes} ${notes <= 10 ? "فوائد" : "فائدة"}`}` : ""}.</p>
+      ${full.length ? `<div class="wk-full"><small>أتمّوا أوراد الأسبوع حتى الآن. اضغط الاسم لتشكره:</small><div>${full.map((r) => `<button data-act="msg" data-k="thanks" data-u="${esc(r.username)}">${esc(r.displayName)}</button>`).join("")}</div></div>` : ""}</div>`;
+}
+// رسالة خاصة جاهزة، يعدّلها المشرف ويرسلها بنفسه. لا يرسل التطبيق شيئاً
+function openMsg(u, kind) {
+  const m0 = state.members.find((m) => m.username === u);
+  if (!m0) return;
+  const book = state.room.book.title, link = `${APP_URL}#/room/${state.room.code}`;
+  const text = kind === "thanks"
+    ? `السلام عليكم ${m0.displayName}\nما شاء الله، أتممت أورادك هذا الأسبوع في «${book}». بارك الله في وقتك، وثباتك يعين من معك.`
+    : `السلام عليكم ${m0.displayName}\nنسأل عنك، ونرجو أنك بخير. ورد «${book}» ينتظرك متى تيسّر لك، ولا بأس بما فات: ابدأ من ورد اليوم، وزر «رتّبها لي» يوزّع الباقي على أيام خفيفة.\n${link}`;
+  openModal(`<h2>${kind === "thanks" ? "كلمة شكر" : "كلمة طيبة"} إلى ${esc(m0.displayName)}</h2>
+      <p class="muted tiny" style="margin:0 0 8px">عدّلها بأسلوبك، ثم أرسلها إليه على الخاص.</p>
+      <textarea class="textarea" id="msgT" style="min-height:170px">${esc(text)}</textarea>
+      <div class="grid-2" style="margin-top:12px"><button class="btn btn-ghost" id="msgC">${I.copy} نسخ</button><button class="btn btn-gold" id="msgW">إرسال عبر واتساب</button></div>
+      <button class="btn btn-ghost btn-block" style="margin-top:8px" data-close>إغلاق</button>`,
+    (m) => {
+      $("#msgC", m).onclick = () => copyText($("#msgT", m).value, "نُسخت الرسالة");
+      $("#msgW", m).onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent($("#msgT", m).value)}`, "_blank");
+    });
 }
 function memberCard(r, entry) {
   const { me } = state;
@@ -1386,6 +1558,7 @@ function memberCard(r, entry) {
           ${r.badges.length ? `<div class="medals">${r.badges.map((b) => `<span title="${esc(b.name + " — " + b.desc)}">${b.icon}</span>`).join("")}</div>` : ""}
         </div>
         <div class="row" style="gap:6px;flex-direction:column;align-items:flex-end"><div class="pct">${r.st.percent}%</div>
+          ${me.isAdmin && !isMe && r.st.behind ? `<button class="btn btn-gold btn-sm" style="padding:4px 14px" data-act="msg" data-k="kind" data-u="${esc(r.username)}">راسله</button>` : ""}
           ${canManage(r.username) ? `<button class="btn btn-soft btn-sm" style="padding:4px 10px" data-act="member" data-u="${esc(r.username)}" aria-label="إدارة العضو">إدارة ⋯</button>` : ""}</div>
         </div>`;
 }
@@ -1503,6 +1676,30 @@ async function toggleDay(date) {
     toast(e.message, true);
   }
   void before;
+}
+
+const myLate = () => S.overdue(state.room.schedule, myMember().done, S.sinceOf(myMember())).late;
+async function tickRoomCatch() {
+  const mine = state.members.find((m) => m.username === state.user.username), v = mine && planView(state.room.code, myLate());
+  if (!v || v.wait) return;
+  const on = !v.done, was = mine.done, dates = (on ? v.open : v.items).map((x) => x.date).filter((d) => state.room.schedule.some((x) => x.date === d));
+  if (!dates.length) return;
+  mine.done = on ? [...new Set([...was, ...dates])].sort() : was.filter((d) => !dates.includes(d));
+  tracker.plans.effort(on);
+  drawRoom(false);
+  if (on) {
+    sfx.stamp();
+    confetti(v.left ? 40 : 160);
+    toast(v.left ? "أحسنت، خطوة أقرب إلى الموعد" : "لحقت بالموعد، زادك الله همة", false, 3000);
+  }
+  try {
+    mine.done = (await api(`rooms/${state.room.code}/progress`, { method: "POST", body: { dates, done: on } })).done;
+  } catch (e) {
+    mine.done = was;
+    tracker.plans.effort(!on);
+    drawRoom(false);
+    toast(e.message, true);
+  }
 }
 
 async function markAllLate(prior = false) {
@@ -2977,7 +3174,75 @@ async function loadNotes(redraw) {
   }
 }
 
-function noteComposer(defDate, compact = false) {
+/* ---------- وقفة الورد: فوائد كل ورد وسؤاله، تظهر لمن أتمّه ---------- */
+// سؤال الورد لا يُعتمد إلا من مشرف الغرفة
+const isQ = (n) => n.kind === "q" && (n.username === state.room.owner || (state.room.admins || []).includes(n.username));
+const questionOf = (date) => (state.notes || []).find((n) => isQ(n) && n.date === date);
+// يُفتح الورد لمن أتمّه، وللمشرف، ولما سبق انضمام القارئ فلا يُطالب به
+const openWird = (date) => state.room.private || state.me.isAdmin || state.me.isMember === false || myMember().done.includes(date) || date < S.sinceOf(myMember());
+const notesN = (n) => (n === 1 ? "فائدة واحدة" : n === 2 ? "فائدتان" : `${n} ${n <= 10 ? "فوائد" : "فائدة"}`);
+const qHTML = (q, del, ans) => `<div class="wq"><small>سؤال الورد، كتبه ${esc(q.displayName)}</small><p>${esc(q.text)}</p>${ans ? `<button class="btn btn-soft btn-sm" data-act="answer" data-id="${esc(q.id)}">أجب</button> ` : ""}${del ? `<button class="link-btn tiny" data-act="delnote" data-id="${esc(q.id)}">حذف السؤال</button>` : ""}</div>`;
+function noteCard(n, brief = false) {
+  const me = state.user.username, liked = n.likes.includes(me);
+  const canDel = !brief && (n.username === me || state.me.isAdmin);
+  return `<article class="${brief ? "" : "card "}note">
+          <div class="row" style="flex-wrap:nowrap">${avatar(n.displayName)}<div style="flex:1;min-width:0"><b>${esc(n.displayName)}</b>${n.re && questionOf(n.date)?.id === n.re ? `<div class="muted tiny">جواب السؤال</div>` : ""}</div>
+            ${canDel ? `<button class="btn btn-ghost btn-sm btn-icon" data-act="delnote" data-id="${esc(n.id)}" aria-label="حذف">${I.trash}</button>` : ""}</div>
+          <p class="note-text">${esc(n.text)}</p>
+          <div class="row">${state.room.private ? "" : `<button class="like ${liked ? "on" : ""}" data-act="like" data-id="${esc(n.id)}" title="${esc(n.likes.map(memberName).join("، "))}">${liked ? "💚" : "🤍"} استفدت${n.likes.length ? ` · ${n.likes.length}` : ""}</button>`}
+            ${!brief && n.username === me && state.room.book?.libId ? `<button class="like ${n.shared ? "on" : ""}" data-act="sharenote" data-id="${esc(n.id)}">${n.shared ? "🌐 مشاركة في المكتبة" : "🔒 خاصة — مشاركة؟"}</button>` : ""}</div>
+        </article>`;
+}
+// في «ورد اليوم»: قبل الإتمام سطر يشوّق، وبعده السؤال والكتابة ثم فوائد الرفقة
+function pauseCard(entry, done) {
+  const { room } = state, me = state.user.username;
+  const all = state.notes.filter((n) => n.date === entry.date && !isQ(n)), q = questionOf(entry.date);
+  const others = all.filter((n) => n.username !== me), mine = all.some((n) => n.username === me);
+  if (!done) {
+    if (room.private || (!q && !others.length)) return "";
+    return `<div class="pause-hint">${I.feather}<span>${q ? "سؤال المشرف" : ""}${q && others.length ? " و" : ""}${others.length ? notesN(others.length) + " من رفقتك" : ""}، ${others.length ? "تظهر" : "يظهر"} لك بعد إتمام الورد.</span></div>`;
+  }
+  const answered = q && (q.username === me || all.some((n) => n.username === me && n.re === q.id));
+  const write = q ? !answered : !mine;
+  return `<div class="card pause" style="margin-top:16px"><div class="card-title"><span class="ic">${I.feather}</span><div><h3>وقفة مع ورد اليوم</h3><div class="muted tiny">${room.private ? "ما أبرز فائدة؟ احفظها لنفسك، وترجع إليها في «فوائدي»" : q && write ? "أجب إن شئت، ثم اقرأ ما كتبه رفقتك" : q ? "وصل جوابك، بارك الله فيك" : write ? "ما أبرز فائدة خرجت بها؟" : "كتبت فائدتك، بارك الله فيك"}</div></div></div>
+      ${q ? qHTML(q) : ""}
+      ${write ? noteComposer(entry.date, true, q) : ""}
+      ${others.length ? `<div class="pause-list">${others.slice(0, 3).map((n) => noteCard(n, true)).join("")}</div>` : !room.private && !write ? `<p class="muted tiny" style="margin:4px 0 0">أنت أول من كتب. تظهر هنا فوائد رفقتك إذا أتمّوا.</p>` : ""}
+      ${others.length > 3 || mine ? `<button class="link-btn" data-act="gotoTab" data-t="notes">${room.private ? "فوائدي كلها" : "كل فوائد الغرفة"}</button>` : ""}</div>`;
+}
+// المشرف يكتب سؤالاً لورد اليوم أو لورد قادم، سؤال واحد لكل ورد
+function openAsk(date) {
+  const t = S.todayISO(), L = state.room.schedule, i = L.findIndex((d) => d.date >= t), from = i < 0 ? L.length : i;
+  const days = L.slice(Math.max(0, from - 2), from + 14);
+  const free = days.find((d) => d.date === date && !questionOf(d.date)) || days.find((d) => d.date >= t && !questionOf(d.date)) || days.find((d) => !questionOf(d.date));
+  if (!free) return toast("لكل الأوراد القريبة أسئلة", true);
+  openModal(`<h2>سؤال الورد</h2><p class="muted" style="margin-top:-4px">يظهر للقارئ بعد أن يتمّ الورد، ومعه أجوبة رفقته.</p>
+      <label class="field"><span>لأي ورد؟</span><select class="select" id="askD">${days.map((d) => { const has = questionOf(d.date); return `<option value="${d.date}" ${d === free ? "selected" : ""} ${has ? "disabled" : ""}>${esc(fWeekday.format(D(d.date)))} ${esc(fDayMonth.format(D(d.date)))}، ص ${d.from}–${d.to}${has ? " (له سؤال)" : ""}</option>`; }).join("")}</select></label>
+      <label class="field" style="margin-top:10px"><span>السؤال</span><textarea class="textarea" id="askT" maxlength="300" style="min-height:90px" placeholder="مثال: ما المعنى الذي تودّ أن تعمل به من هذا الورد؟"></textarea></label>
+      <button class="btn btn-gold btn-block" id="askOk" style="margin-top:14px">أضف السؤال</button><button class="btn btn-ghost btn-block" style="margin-top:8px" data-close>إلغاء</button>`,
+    (m, close) => {
+      $("#askOk", m).onclick = async (e) => {
+        const text = $("#askT", m).value.trim(), btn = e.currentTarget;
+        if (text.length < 3) return toast("اكتب السؤال أولاً", true);
+        setBusy(btn, true);
+        try {
+          const r = await api(`rooms/${state.room.code}/notes`, { method: "POST", body: { text, date: $("#askD", m).value, kind: "q" } });
+          state.notes = [r.note, ...(state.notes || [])];
+          close();
+          drawRoom(false);
+          toast("أُضيف السؤال، ويراه من أتمّ الورد");
+        } catch (err) {
+          toast(err.message, true);
+          setBusy(btn, false);
+        }
+      };
+    });
+}
+
+function noteComposer(defDate, compact = false, q = null) {
+  if (q) return `<div class="stack composer" style="gap:8px">
+    <textarea class="textarea" id="noteText" maxlength="600" aria-label="جوابك" placeholder="جوابك…" style="min-height:80px"></textarea><input type="hidden" id="noteDate" value="${esc(q.date)}"><input type="hidden" id="noteRe" value="${esc(q.id)}">
+    <div class="row between"><span class="muted tiny">يقرؤه من أتمّ هذا الورد</span><button class="btn btn-primary btn-sm" data-act="postnote">${I.feather} أرسل الجواب</button></div></div>`;
   const t = S.todayISO();
   const opts = state.room.schedule.filter((d) => d.date <= t).slice(-21).reverse();
   if (!opts.length) opts.push(state.room.schedule[0]);
@@ -2999,48 +3264,42 @@ function tabNotes() {
     loadNotes(true);
     return `<div class="card empty"><span class="spin" style="color:var(--gold);width:26px;height:26px;display:inline-block"></span></div>`;
   }
-  const f = state.notesFilter;
-  const list = state.notes.filter((n) => (f === "mine" ? n.username === state.user.username : true));
-  const me = state.user.username;
-  return `<div class="card"><div class="card-title"><span class="ic">${I.feather}</span><div><h3>فوائد الورد</h3><div class="muted tiny">«قيّدوا العلم بالكتابة» — شارك ما استفدته</div></div></div>${noteComposer(def)}</div>
-    <div class="row between" style="margin:18px 0 10px"><div class="seg"><button class="${f === "all" ? "on" : ""}" data-act="nfilter" data-f="all">كل الفوائد (${state.notes.length})</button><button class="${f === "mine" ? "on" : ""}" data-act="nfilter" data-f="mine">فوائدي</button></div></div>
-    ${
-      list.length
-        ? `<div class="stack" style="gap:10px">${list
-            .map((n) => {
-              const liked = n.likes.includes(me);
-              const canDel = n.username === me || state.me.isAdmin;
-              return `<article class="card note">
-          <div class="row" style="flex-wrap:nowrap">${avatar(n.displayName)}<div style="flex:1;min-width:0"><b>${esc(n.displayName)}</b>
-            <div class="muted tiny">${esc(fWeekday.format(D(n.date)))} ${esc(hijri(n.date))}${n.from ? ` • ص ${n.from}–${n.to}` : ""}</div></div>
-            ${canDel ? `<button class="btn btn-ghost btn-sm btn-icon" data-act="delnote" data-id="${esc(n.id)}" aria-label="حذف">${I.trash}</button>` : ""}</div>
-          <p class="note-text">${esc(n.text)}</p>
-          <div class="row">${state.room.private ? "" : `<button class="like ${liked ? "on" : ""}" data-act="like" data-id="${esc(n.id)}" title="${esc(n.likes.map(memberName).join("، "))}">${liked ? "💚" : "🤍"} استفدت${n.likes.length ? ` · ${n.likes.length}` : ""}</button>`}
-            ${n.username === me && state.room.book?.libId ? `<button class="like ${n.shared ? "on" : ""}" data-act="sharenote" data-id="${esc(n.id)}">${n.shared ? "🌐 مشاركة في المكتبة" : "🔒 خاصة — مشاركة؟"}</button>` : ""}</div>
-        </article>`;
-            })
-            .join("")}</div>`
-        : `<div class="card empty"><div style="font-size:44px">✍️</div><h3>${f === "mine" ? "لم تكتب فوائد بعد" : "لا توجد فوائد بعد"}</h3><p class="muted">كن أول من يشارك فائدة من ورد اليوم</p></div>`
-    }`;
+  const f = state.notesFilter, me = state.user.username, admin = state.me.isAdmin && !state.room.private;
+  const notes = state.notes.filter((n) => !isQ(n));
+  const list = f === "mine" ? notes.filter((n) => n.username === me) : notes;
+  // كل ورد في مجموعة: سؤاله ثم فوائده. ولا يرى القارئ ما كتبه غيره في ورد لم يتمّه، ولا سؤالاً لورد قادم
+  const dates = new Set(list.map((n) => n.date));
+  if (f !== "mine") state.notes.filter((n) => isQ(n) && (admin || n.date <= t)).forEach((n) => dates.add(n.date));
+  const groups = [...dates].sort().reverse().map((date) => {
+    const d = state.room.schedule.find((x) => x.date === date), l = list.filter((n) => n.date === date), q = f === "mine" ? null : questionOf(date), open = openWird(date);
+    const seen = open ? l : l.filter((n) => n.username === me), hid = l.length - seen.length;
+    return `<section class="wird-notes"><h3>${date > t ? "قادم: " : ""}${esc(fWeekday.format(D(date)))} ${esc(hijri(date))}${d ? `<small>ص ${d.from}–${d.to}</small>` : l[0]?.from ? `<small>ص ${l[0].from}–${l[0].to}</small>` : ""}</h3>
+      ${q && open ? qHTML(q, admin, q.username !== me && state.me.isMember !== false && !l.some((n) => n.username === me && n.re === q.id)) : ""}${seen.map((n) => noteCard(n)).join("")}
+      ${hid || (q && !open) ? `<div class="pause-hint">${I.feather}<span>${q ? "سؤال المشرف" : ""}${q && hid ? " و" : ""}${hid ? notesN(hid) + " من رفقتك" : ""}، ${hid ? "تظهر" : "يظهر"} لك بعد إتمام هذا الورد.</span>${d && date <= t ? `<button class="link-btn" data-act="tick" data-d="${date}">أتممته</button>` : ""}</div>` : ""}</section>`;
+  });
+  return `<div class="card"><div class="card-title"><span class="ic">${I.feather}</span><div><h3>فوائد الورد</h3><div class="muted tiny">${state.room.private ? "دوّن ما استفدته لترجع إليه" : "دوّن ما استفدته، ويقرؤه من أتمّ الورد معك"}</div></div></div>${noteComposer(def)}</div>
+    <div class="row between" style="margin:18px 0 10px"><div class="seg"><button class="${f === "all" ? "on" : ""}" data-act="nfilter" data-f="all">كل الفوائد (${notes.length})</button><button class="${f === "mine" ? "on" : ""}" data-act="nfilter" data-f="mine">فوائدي</button></div>${admin ? `<button class="btn btn-soft btn-sm" data-act="ask">${I.plus} سؤال الورد</button>` : ""}</div>
+    ${groups.length ? groups.join("") : `<div class="card empty"><div style="font-size:44px">✍️</div><h3>${f === "mine" ? "لم تكتب فوائد بعد" : "لا توجد فوائد بعد"}</h3><p class="muted">كن أول من يشارك فائدة من ورد اليوم</p></div>`}`;
 }
 
 async function postNote(btn) {
   if (state.me.isMember === false) return toast("انضم إلى الغرفة أولاً", true);
-  const ta = $("#noteText");
+  const box = btn.closest(".composer"), ta = $("#noteText", box);
   const text = ta?.value.trim();
   if (!text || text.length < 3) return toast("اكتب الفائدة أولاً", true);
   setBusy(btn, true);
   try {
-    const share = !!$("#noteShare")?.checked;
-    if ($("#noteShare")) LS.set("shareNotes", share);
-    const r = await api(`rooms/${state.room.code}/notes`, { method: "POST", body: { text, date: $("#noteDate").value, share } });
+    const share = !!$("#noteShare", box)?.checked, re = $("#noteRe", box)?.value;
+    if ($("#noteShare", box)) LS.set("shareNotes", share);
+    const r = await api(`rooms/${state.room.code}/notes`, { method: "POST", body: { text, date: $("#noteDate", box).value, share, re } });
     state.notes = [r.note, ...(state.notes || [])];
     const mine = state.members.find((m) => m.username === state.user.username);
     if (mine) mine.notesCount = (mine.notesCount || 0) + 1;
     ta.value = "";
+    if (box.closest("#modal-root")) $("#modal-root").innerHTML = "";
     drawRoom(false);
     confetti(70);
-    toast("نُشرت فائدتك — نفع الله بها ✍️");
+    toast(re ? "وصل جوابك، نفع الله به" : state.room.private ? "حُفظت فائدتك، نفعك الله بها" : "نُشرت فائدتك، نفع الله بها");
   } catch (e) {
     toast(e.message, true);
     setBusy(btn, false);
@@ -3064,15 +3323,16 @@ async function toggleLike(id) {
 }
 
 async function deleteNote(id) {
-  if (!(await confirmBox("حذف الفائدة", "هل تريد حذف هذه الفائدة؟", "حذف", true))) return;
+  const isQuestion = state.notes.find((x) => x.id === id)?.kind === "q";
+  if (!(await confirmBox(isQuestion ? "حذف السؤال" : "حذف الفائدة", isQuestion ? "يُحذف السؤال، وتبقى أجوبة القرّاء في فوائد الورد." : "هل تريد حذف هذه الفائدة؟", "حذف", true))) return;
   try {
     await api(`rooms/${state.room.code}/notes/${encodeURIComponent(id)}`, { method: "DELETE" });
     const n = state.notes.find((x) => x.id === id);
     state.notes = state.notes.filter((x) => x.id !== id);
     const owner = state.members.find((m) => m.username === n?.username);
-    if (owner) owner.notesCount = Math.max(0, (owner.notesCount || 1) - 1);
+    if (owner && n.kind !== "q") owner.notesCount = Math.max(0, (owner.notesCount || 1) - 1);
     drawRoom(false);
-    toast("حُذفت الفائدة");
+    toast(isQuestion ? "حُذف السؤال" : "حُذفت الفائدة");
   } catch (e) {
     toast(e.message, true);
   }
@@ -3191,7 +3451,7 @@ function buildReport() {
   const nextAssign = room.duties?.weeks?.[nextWs] || {};
   const nextFilled = roles.filter((r) => nextAssign[r]);
   if (nextFilled.length) L.push(`↪️ الأسبوع القادم: ${nextFilled.map((r) => `${r}: ${memberName(nextAssign[r])}`).join(" • ")}`);
-  const weekNotes = (state.notes || []).filter((n) => n.date >= ws && n.date <= we).sort((a, b) => b.likes.length - a.likes.length);
+  const weekNotes = (state.notes || []).filter((n) => !isQ(n) && !n.re && n.date >= ws && n.date <= we).sort((a, b) => b.likes.length - a.likes.length);
   if (weekNotes.length) {
     const top = weekNotes[0];
     L.push("");

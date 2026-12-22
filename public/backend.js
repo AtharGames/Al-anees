@@ -295,26 +295,37 @@ function wirdOf(room, me, doneSet) {
   if (me?.joinedAt) { const j = new Date(me.joinedAt); since = `${j.getFullYear()}-${p(j.getMonth() + 1)}-${p(j.getDate())}`; }
   const slim = (d) => (d ? { date: d.date, from: d.from, to: d.to, label: d.label || "" } : null);
   const i = room.schedule.findIndex((d) => d.date === today);
+  const late = room.schedule.filter((d) => d.date < today && d.date >= since && !doneSet.has(d.date));
   return {
     day: today,
     entry: slim(room.schedule[i]),
     index: i + 1,
     next: slim(room.schedule.find((d) => d.date > today)),
-    late: room.schedule.filter((d) => d.date < today && d.date >= since && !doneSet.has(d.date)).length,
+    late: late.length,
+    lateList: late.slice(0, 40).map(slim),
   };
+}
+// صفحات أوراد هذا الأسبوع (من الأحد) المقروءة والمستحقة، ومثلها من الأسبوع الماضي حتى اليوم نفسه
+function weekOf(room, doneSet, today) {
+  const add = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const s = add(today, -new Date(today + "T12:00:00Z").getUTCDay());
+  const sum = (a, b, all) => room.schedule.filter((d) => d.date >= a && d.date <= b && (all || doneSet.has(d.date))).reduce((n, d) => n + d.to - d.from + 1, 0);
+  return { s, read: sum(s, today), due: sum(s, today, true), prev: sum(add(s, -7), add(today, -7)) };
 }
 function roomSummary(room, me, memberCount) {
   const total = totalPages(room);
   const doneSet = new Set(me?.done ?? []);
   const donePages = room.schedule.filter((d) => doneSet.has(d.date)).reduce((s, d) => s + (d.to - d.from + 1), 0);
   const t = Date.parse(todayUTC());
+  const wird = me ? wirdOf(room, me, doneSet) : null;
   return {
     code: room.code, name: room.name, book: room.book, coverV: room.cover || null, owner: room.owner,
     isAdmin: me ? room.owner === me.username || (room.admins || []).includes(me.username) : false,
     days: room.schedule.length, startDate: room.schedule[0]?.date, endDate: room.schedule[room.schedule.length - 1]?.date,
     totalPages: total, myPercent: total ? Math.round((donePages / total) * 100) : 0, memberCount, private: !!room.private,
     libId: room.book?.libId ?? null,
-    wird: me ? wirdOf(room, me, doneSet) : null,
+    wird,
+    week: wird ? weekOf(room, doneSet, wird.day) : null,
     recent: Object.fromEntries(room.schedule.filter((d) => Math.abs(Date.parse(d.date) - t) <= 2 * 864e5).map((d) => [d.date, doneSet.has(d.date) ? 1 : 0])),
   };
 }
@@ -327,6 +338,7 @@ async function removeMember(code, target) {
   await b.commit();
 }
 
+const benefits = (items) => items.filter((n) => n.kind !== "q").length; // أسئلة المشرف لا تُعدّ في فوائده
 async function loadNotes(code) {
   const [ns, ls] = await Promise.all([getDocs(D.notesCol(code)), getDocs(D.likesCol(code))]);
   const likes = {};
@@ -884,13 +896,15 @@ async function route(path, M, inp) {
       const entry = room.schedule.find((x) => x.date === date);
       const rec = (await data(D.notes(code, me))) || { username: me, items: [] };
       if (rec.items.length >= 400) fail(400, "وصلت للحد الأعلى من الفوائد في هذه الغرفة");
-      const shared = !!inp.share && !!room.book?.libId;
-      const note = { id: `${uk(me)}.${randHex(4)}`, date, from: entry?.from ?? null, to: entry?.to ?? null, text, createdAt: Date.now(), shared };
+      // سؤال الورد للمشرف (kind: q)، والجواب عنه (re: معرّف السؤال): كلاهما في مستند صاحبه نفسه
+      const isQ = inp.kind === "q" && isAdmin, re = typeof inp.re === "string" ? inp.re.slice(0, 140) : "";
+      const shared = !!inp.share && !!room.book?.libId && !isQ && !re;
+      const note = { id: `${uk(me)}.${randHex(4)}`, date, from: entry?.from ?? null, to: entry?.to ?? null, text, createdAt: Date.now(), shared, ...(isQ ? { kind: "q" } : re ? { re } : {}) };
       if (shared) await addLibNote(room.book.libId, me, user.displayName, note, code);
       rec.displayName = user.displayName;
       rec.items.push(note);
       await setDoc(D.notes(code, me), rec);
-      await updateDoc(D.member(code, me), { notesCount: rec.items.length });
+      await updateDoc(D.member(code, me), { notesCount: benefits(rec.items) });
       return { note: { ...note, username: me, displayName: user.displayName, likes: [] } };
     }
     if (c === "notes" && d && !e && M === "DELETE") {
@@ -902,7 +916,7 @@ async function route(path, M, inp) {
       rec.items = rec.items.filter((n) => n.id !== d);
       await setDoc(D.notes(code, owner), rec);
       if (gone?.shared && room.book?.libId) await removeLibNote(room.book.libId, owner, d).catch(() => {});
-      if (owner === me) await updateDoc(D.member(code, me), { notesCount: rec.items.length }).catch(() => {});
+      if (owner === me) await updateDoc(D.member(code, me), { notesCount: benefits(rec.items) }).catch(() => {});
       return { ok: true };
     }
     if (c === "notes" && d && e === "share") {

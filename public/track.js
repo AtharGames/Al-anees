@@ -68,9 +68,11 @@ export function createTracker(K) {
         T = j.data;
         const extra = ["habits", "goals", "quotes"].map((k) => [k, add(k)]).filter(([, l]) => l.length);
         extra.forEach(([k, l]) => (T[k] = [...(T[k] || []), ...l]));
+        const plan = mine.catchup && Object.keys(mine.catchup).length;
+        if (plan) T.catchup = { ...T.catchup, ...mine.catchup };
         LS.set(key(), T);
         load();
-        if (extra.length) save();
+        if (extra.length || plan) save();
         return true;
       }
       if (T.fresh) { delete T.fresh; LS.set(key(), T); }
@@ -470,8 +472,11 @@ export function createTracker(K) {
     const a = on(cur), b = on(prev), x = cnt(cur), y = cnt(prev);
     const top = T.habits.filter((h) => !h.archivedAt).map((h) => [h, cur.filter((d) => val(h, d)).length]).sort((p, q) => q[1] - p[1])[0];
     const diff = (n, o) => (o === 0 && n === 0 ? "" : n > o ? "أكثر من الأسبوع الماضي" : n === o ? "مثل الأسبوع الماضي" : `الأسبوع الماضي ${o} في مثل هذا اليوم`);
+    // صفحات أوراد الأسبوع من غرف القارئ وقراءاته، مقارنة بمثلها من الأسبوع الماضي
+    const wks = (state.rooms || []).map((r) => r.week).filter((w) => w && w.s === s0);
+    const pg = wks.reduce((n, w) => n + w.read, 0), pp = wks.reduce((n, w) => n + w.prev, 0);
     return `<section class="trk-card"><div class="trk-title"><h3>أسبوعك</h3><span class="muted tiny">لك وحدك</span></div>
-      <div class="wk-sum"><div><b class="big-n" data-count="${a}">0</b><small>أيام ملتزمة</small><em>${diff(a, b)}</em></div><div><b class="big-n" data-count="${x}">0</b><small>مرة أنجزت فيها عادة</small><em>${diff(x, y)}</em></div></div>
+      <div class="wk-sum"><div><b class="big-n" data-count="${a}">0</b><small>أيام ملتزمة</small><em>${diff(a, b)}</em></div><div><b class="big-n" data-count="${x}">0</b><small>مرة أنجزت فيها عادة</small><em>${diff(x, y)}</em></div>${wks.length ? `<div><b class="big-n" data-count="${pg}">0</b><small>صفحة من أوراد الأسبوع</small><em>${diff(pg, pp)}</em></div>` : ""}</div>
       <div class="wk-bars">${Array.from({ length: 7 }, (_, i) => S.addDays(s0, i)).map((d) => { const sc = d <= t ? dayScore(d) : { ratio: 0, total: 0, done: 0 }; return `<div title="${sc.done} من ${sc.total}"><i style="height:${Math.max(4, Math.round(sc.ratio * 100))}%" class="${sc.ratio >= 1 ? "full" : ""}"></i><small>${SHORT[wd(d)]}</small></div>`; }).join("")}</div>
       ${top && top[1] ? `<p class="muted tiny" style="margin:10px 0 0">أثبت عاداتك هذا الأسبوع: <b>${esc(top[0].name)}</b></p>` : ""}</section>`;
   }
@@ -1091,13 +1096,13 @@ export function createTracker(K) {
   });
 
   // بطاقة الرئيسية: عادات اليوم تُسجَّل منها مباشرة
-  let homePulled = false;
+  let homePulled = null;
+  const firstPull = () => (T.fresh ? (homePulled ||= pull()) : Promise.resolve(false));
   function homeCard() {
     if (!state.user) return "";
     load();
     if (T.fresh && !homePulled) {
-      homePulled = true;
-      pull().then((ok) => { const el = $(".trk-home"); if (ok && el) { const t = document.createElement("template"); t.innerHTML = homeCard(); el.replaceWith(t.content.firstElementChild); } });
+      firstPull().then((ok) => { const el = $(".trk-home"); if (ok && el) { const t = document.createElement("template"); t.innerHTML = homeCard(); el.replaceWith(t.content.firstElementChild); } });
     }
     const t = today(), info = streakInfo(), hs = dailyOn(t), n = hs.filter((h) => val(h, t)).length;
     const show = [...hs].sort((a, b) => !!val(a, t) - !!val(b, t)).slice(0, 4);
@@ -1119,5 +1124,27 @@ export function createTracker(K) {
     return !was;
   }
 
-  return { render, homeCard, tickHome };
+  // خطة اللحاق تُحفظ في مستند المتابعة، وهو لصاحبه وحده، فلا يراها أحد في الغرفة
+  const plans = {
+    get(code) { load(); return T.catchup?.[code] || null; },
+    set(code, p) {
+      load();
+      T.catchup ||= {};
+      if (p) T.catchup[code] = p; else delete T.catchup[code];
+      save();
+    },
+    // من لا ورد عليه اليوم وأتمّ نصيبه من اللحاق، حُسب له يومه
+    effort(on) {
+      load();
+      const t = today();
+      if ((state.rooms || []).some((r) => r.recent && t in r.recent)) return;
+      if (on) (T.days[t] ||= {}).read = 1; else if (T.days[t]) delete T.days[t].read;
+      save();
+    },
+    // جهاز جديد: ننتظر نسخة الخادم ثم نعيد الرسم
+    ready: (cb) => { load(); firstPull().then((ok) => ok && cb()); },
+  };
+  // أيام القارئ الملتزمة هذا الأسبوع، لبطاقة آخر الأسبوع في الرئيسية
+  const weekDays = () => { load(); const t = today(), s = weekStart(t); return Array.from({ length: 7 }, (_, i) => S.addDays(s, i)).filter((d) => d <= t && committed(d)).length; };
+  return { render, homeCard, tickHome, plans, weekDays };
 }
