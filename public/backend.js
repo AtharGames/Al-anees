@@ -322,7 +322,7 @@ function roomSummary(room, me, memberCount) {
     code: room.code, name: room.name, book: room.book, coverV: room.cover || null, owner: room.owner,
     isAdmin: me ? room.owner === me.username || (room.admins || []).includes(me.username) : false,
     days: room.schedule.length, startDate: room.schedule[0]?.date, endDate: room.schedule[room.schedule.length - 1]?.date,
-    totalPages: total, myPercent: total ? Math.round((donePages / total) * 100) : 0, memberCount, private: !!room.private,
+    lastPage: room.schedule[room.schedule.length - 1]?.to ?? null, totalPages: total, myPercent: total ? Math.round((donePages / total) * 100) : 0, memberCount, private: !!room.private,
     libId: room.book?.libId ?? null,
     wird,
     week: wird ? weekOf(room, doneSet, wird.day) : null,

@@ -1,0 +1,73 @@
+/* ============ الشرح المتحرك ============ */
+html.intro-on, html.intro-on body { overflow: hidden; }
+.intro { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; color: #f7ecd2; background: radial-gradient(circle at 50% 34%, rgba(240, 207, 133, 0.16), rgba(12, 42, 41, 0) 58%), #0c2a29; padding: calc(12px + env(safe-area-inset-top, 0px)) 18px calc(18px + env(safe-area-inset-bottom, 0px)); animation: inFade 0.25s both; user-select: none; -webkit-user-select: none; }
+[data-theme="sepia"] .intro { background: radial-gradient(circle at 50% 34%, rgba(240, 207, 133, 0.18), rgba(59, 42, 23, 0) 58%), #3b2a17; }
+[data-theme="night"] .intro { background: radial-gradient(circle at 50% 34%, rgba(240, 207, 133, 0.12), rgba(7, 25, 26, 0) 58%), #07191a; }
+.intro::before { content: ""; position: absolute; inset: 0; background: var(--pattern) 0 0 / 64px; opacity: 0.045; pointer-events: none; }
+.intro.out { animation: inOut 0.24s cubic-bezier(0.895, 0.03, 0.685, 0.22) both; pointer-events: none; }
+.intro > * { position: relative; width: 100%; max-width: 560px; margin-inline: auto; }
+.in-bars { display: flex; gap: 5px; } .in-bars i { flex: 1; height: 4px; border-radius: 4px; background: rgba(247, 236, 210, 0.2); overflow: hidden; }
+.in-bars b { display: block; height: 100%; width: 100%; background: #f0cf85; transform: scaleX(0); transform-origin: 100% 50%; } .in-bars .full b { transform: none; }
+.in-bars .now b { animation: inBar var(--t) linear both; }
+.in-row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-weight: 700; font-size: 14px; color: #f0cf85; } .in-row div { display: flex; gap: 4px; }
+.in-btn { min-width: 44px; min-height: 44px; padding: 0 12px; border: 0; background: none; color: rgba(247, 236, 210, 0.85); font: inherit; font-weight: 700; font-size: 14.5px; cursor: pointer; display: inline-grid; place-items: center; border-radius: 12px; }
+.in-btn:focus-visible, .intro .btn:focus-visible { outline: 2px solid #f0cf85; outline-offset: 2px; }
+.in-btn .p2, .paused .in-btn .p1 { display: none; } .paused .in-btn .p2 { display: block; }
+.intro:focus { outline: none; }
+.in-stage { flex: 1; min-height: 0; display: grid; touch-action: manipulation; }
+.in-scene { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.in-scene svg { width: 100%; flex: 0 1 460px; min-height: 0; overflow: visible; font-family: "Tajawal", system-ui, sans-serif; }
+.in-scene h2 { margin: 18px 0 6px; font-size: clamp(23px, 6.6vw, 32px); line-height: 1.35; text-wrap: balance; color: #fff7e2; }
+.in-scene h2 span { display: inline-block; animation: inWord 0.5s var(--e-out) var(--d) both; }
+.in-scene p { margin: 0; font-size: 17px; line-height: 1.7; color: rgba(247, 236, 210, 0.86); max-width: 32ch; text-wrap: balance; animation: inUp 0.5s var(--e-out) var(--d) both; }
+.in-foot { display: grid; justify-items: center; gap: 2px; } .in-foot .btn { min-height: 54px; font-size: 17px; } .in-foot .in-btn[hidden] { display: inline-grid; visibility: hidden; }
+.intro .dk { fill: #12302e; } .intro .b { font-weight: 800; } .intro .mut { fill: #6f7f7a; } .intro .gold { fill: #8a6420; } .intro .gold2 { fill: #f0cf85; } .intro .wh { fill: #fff; } .intro .cream { fill: rgba(247, 236, 210, 0.8); }
+.intro .num { font-family: "Amiri", serif; font-weight: 700; }
+/* حركات المشاهد */
+.in-scene svg g, .in-scene svg rect, .in-scene svg path, .in-scene svg circle { transform-box: fill-box; transform-origin: 50% 50%; }
+.in-scene .pop { animation: inPop 0.6s var(--e-land) var(--d) both; }
+.in-scene .up { animation: inUpBig 0.75s var(--e-land) var(--d) both; }
+.in-scene .fly { animation: inFly 0.8s var(--e-out) var(--d) both; }
+.in-scene .drop { animation: inDrop 0.55s cubic-bezier(0.5, 0, 0.8, 0.5) var(--d) both; }
+.in-scene .hop { animation: inHop 0.75s var(--e-soft) var(--d) both; }
+.in-scene .fan { animation: inFan 0.8s var(--e-land) var(--d) both; transform-origin: 50% 100% !important; }
+.in-scene .sink { animation: inSink 0.45s var(--e-exit) var(--d) forwards; }
+.in-scene .lift { animation: inLift 0.8s var(--e-land) var(--d) both; }
+.in-scene .fadeout { animation: inFade 0.3s var(--d) reverse both; }
+.in-scene .growx { transform-origin: 100% 50% !important; animation: inGrow 0.5s var(--e-out) var(--d) both; }
+.in-scene .fill { transform-origin: 50% 100% !important; animation: inFill 0.4s var(--e-out) var(--d) both; }
+.in-scene .rib { transform-origin: 50% 0 !important; animation: inFill 0.55s var(--e-land) var(--d) both; }
+.in-scene .press { animation: inPress 0.3s var(--d) both; }
+.in-scene .draw { stroke-dasharray: 560; animation: inDraw 0.9s var(--e-out) var(--d) both; } .in-scene .draw.slow { animation: inDraw 2.9s linear var(--d) both; stroke-dasharray: 260; --len: 260; }
+.in-scene .flash { animation: inFlash 0.36s linear var(--d) both; }
+.in-scene .tap { animation: inTap 0.75s var(--e-soft) var(--d) both; }
+.in-scene .spk { animation: inSpk 0.9s var(--e-out) var(--d) both; }
+.in-scene .halo { animation: inHalo 1.2s var(--e-out) var(--d) both; }
+.in-scene .spin { animation: inSpin 1.6s var(--e-out) var(--d) both; }
+.in-scene .flame { transform-origin: 50% 100% !important; animation: inFlame 1.5s ease-in-out infinite alternate; }
+.paused *, .paused *::before { animation-play-state: paused !important; }
+@keyframes inFade { from { opacity: 0; } } @keyframes inOut { to { opacity: 0; transform: translateY(14px); } }
+@keyframes inBar { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes inWord { from { opacity: 0; transform: translateY(14px) scale(1.12); } }
+@keyframes inUp { from { opacity: 0; transform: translateY(10px); } }
+@keyframes inUpBig { from { opacity: 0; transform: translateY(34px) scale(0.92); } }
+@keyframes inPop { from { opacity: 0; transform: scale(0.3); } }
+@keyframes inFly { 0% { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.35) rotate(-12deg); } 25% { opacity: 1; } }
+@keyframes inDrop { 0% { opacity: 0; transform: none; } 20% { opacity: 1; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--fx) * 0.25), 84px) scale(0.7); } }
+@keyframes inHop { 0% { opacity: 0; transform: translate(var(--fx), 0) scale(1.1); } 15% { opacity: 1; } 50% { transform: translate(calc(var(--fx) * 0.5), -58px) rotate(-10deg); } 100% { opacity: 1; transform: none; } }
+@keyframes inFan { from { opacity: 0; transform: translate(var(--fx), 40px) rotate(var(--r)) scale(0.8); } }
+@keyframes inSink { to { opacity: 0; transform: translateY(26px) scale(0.86); } }
+@keyframes inLift { to { transform: translateY(-22px) scale(1.28); } }
+@keyframes inGrow { from { transform: scaleX(0); } } @keyframes inFill { from { transform: scaleY(0); } }
+@keyframes inPress { 50% { transform: scale(0.94); } }
+@keyframes inDraw { from { stroke-dashoffset: var(--len, 560); } to { stroke-dashoffset: 0; } }
+@keyframes inFlash { 0% { opacity: 0; transform: translateY(8px) scale(1.15); } 25%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes inTap { 0% { opacity: 0; transform: translate(26px, 40px) scale(1.5); } 45% { opacity: 1; transform: none; } 60% { transform: scale(0.72); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes inSpk { 0% { opacity: 0; transform: scale(0) rotate(-40deg); } 40% { opacity: 1; transform: scale(1.25); } 100% { opacity: 0.55; transform: scale(0.85); } }
+@keyframes inHalo { 0% { opacity: 0.7; transform: scale(0.3); } 100% { opacity: 0; transform: scale(2.6); } }
+@keyframes inSpin { from { transform: rotate(-60deg) scale(0.8); } } @keyframes inFlame { to { transform: scaleY(1.05) skewX(1.5deg); } }
+/* الحركة المخففة: المشهد في صورته الأخيرة، والتقدم بالزر */
+.intro.calm, .intro.calm * { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+.intro.calm .flame { animation: none !important; }
+@media (min-height: 700px) { .in-scene svg { flex-basis: 48vh; } }
+@media (max-height: 560px) and (orientation: landscape) { .in-scene { flex-direction: row; flex-wrap: wrap; column-gap: 24px; } .in-scene svg { flex: 0 1 44%; height: 58vh; } .in-scene h2 { flex: 1 1 40%; margin: 0; } .in-scene p { flex-basis: 100%; max-width: none; } }

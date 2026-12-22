@@ -1,6 +1,6 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=22";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=23";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -540,8 +540,10 @@ export function createTracker(K) {
     // صفحات أوراد الأسبوع من غرف القارئ وقراءاته، مقارنة بمثلها من الأسبوع الماضي
     const wks = (state.rooms || []).map((r) => r.week).filter((w) => w && w.s === s0);
     const pg = wks.reduce((n, w) => n + w.read, 0), pp = wks.reduce((n, w) => n + w.prev, 0);
+    const inWk = (s) => Object.values(T.sess || {}).flat().filter((v) => v.d >= s && v.d <= S.addDays(s, cur.length - 1)).reduce((n, v) => n + v.s, 0) / 60;
+    const mn = Math.round(inWk(s0)), mp = Math.round(inWk(S.addDays(s0, -7)));
     return `<section class="trk-card"><div class="trk-title"><h3>أسبوعك</h3><span class="muted tiny">لك وحدك</span></div>
-      <div class="wk-sum"><div><b class="big-n" data-count="${a}">0</b><small>أيام ملتزمة</small><em>${diff(a, b)}</em></div><div><b class="big-n" data-count="${x}">0</b><small>مرة أنجزت فيها عادة</small><em>${diff(x, y)}</em></div>${wks.length ? `<div><b class="big-n" data-count="${pg}">0</b><small>صفحة من أوراد الأسبوع</small><em>${diff(pg, pp)}</em></div>` : ""}</div>
+      <div class="wk-sum"><div><b class="big-n" data-count="${a}">0</b><small>أيام ملتزمة</small><em>${diff(a, b)}</em></div><div><b class="big-n" data-count="${x}">0</b><small>مرة أنجزت فيها عادة</small><em>${diff(x, y)}</em></div>${wks.length ? `<div><b class="big-n" data-count="${pg}">0</b><small>صفحة من أوراد الأسبوع</small><em>${diff(pg, pp)}</em></div>` : ""}${mn || mp ? `<div><b class="big-n" data-count="${mn}">0</b><small>دقيقة في جلسات القراءة</small><em>${diff(mn, mp)}</em></div>` : ""}</div>
       <div class="wk-bars">${Array.from({ length: 7 }, (_, i) => S.addDays(s0, i)).map((d) => { const sc = d <= t ? dayScore(d) : { ratio: 0, total: 0, done: 0 }; return `<div title="${sc.done} من ${sc.total}"><i style="height:${Math.max(4, Math.round(sc.ratio * 100))}%" class="${sc.ratio >= 1 ? "full" : ""}"></i><small>${SHORT[wd(d)]}</small></div>`; }).join("")}</div>
       ${top && top[1] ? `<p class="muted tiny" style="margin:10px 0 0">أثبت عاداتك هذا الأسبوع: <b>${esc(top[0].name)}</b></p>` : ""}</section>`;
   }
@@ -1198,7 +1200,7 @@ export function createTracker(K) {
       firstPull().then((ok) => { const el = $(".trk-home"); if (ok && el) { const t = document.createElement("template"); t.innerHTML = homeCard(); el.replaceWith(t.content.firstElementChild); } });
     }
     const t = today(), info = streakInfo(), hs = dailyOn(t), n = hs.filter((h) => val(h, t)).length;
-    const show = [...hs].sort((a, b) => !!val(a, t) - !!val(b, t)).slice(0, 4);
+    const show = [...hs].sort((a, b) => !!val(a, t) - !!val(b, t)).slice(0, 8);
     return `<div class="card trk-home">
       <a class="th-top" href="#/track"><div class="th-flame ${info.cur ? "lit" : ""}">${I.fire}<b>${info.cur}</b></div>
       <div class="th-txt"><b>${hs.length ? (n === hs.length ? "أتممت عادات اليوم" : `عادات اليوم ${n} من ${hs.length}`) : "المتابعة والعادات"}</b><small>${info.back ? `بقي ${nDays(info.back.need)} وتعود سلسلتك` : hs.length ? (day(t).top ? esc(day(t).top) : info.cur ? `سلسلتك ${nDays(info.cur)}` : "سلسلتك تبدأ اليوم") : "ابدأ بعادة واحدة صغيرة"}</small></div>
@@ -1238,7 +1240,14 @@ export function createTracker(K) {
     // جهاز جديد: ننتظر نسخة الخادم ثم نعيد الرسم
     ready: (cb) => { load(); firstPull().then((ok) => ok && cb()); },
   };
+  // جلسات القراءة: مدتها وصفحاتها، ومنها يُقدَّر معدل القارئ. وpart آخر صفحة بلغها في وِرد لم يتمّه
+  const sessions = {
+    add(code, x) { load(); T.sess ||= {}; T.sess[code] = [...(T.sess[code] || []), x].slice(-40); save(); },
+    pace(code) { load(); const l = (T.sess?.[code] || []).filter((x) => x.s >= 60 && x.p > 0).slice(-10); return l.length ? l.reduce((n, x) => n + x.s, 0) / l.reduce((n, x) => n + x.p, 0) : 0; },
+    part(code, v) { load(); T.part ||= {}; if (v) T.part[code] = v; else if (T.part[code]) delete T.part[code]; else return; save(); },
+    partOf(code, date) { load(); const p = T.part?.[code]; return p && p.d === date ? p.p : 0; },
+  };
   // أيام القارئ الملتزمة هذا الأسبوع، لبطاقة آخر الأسبوع في الرئيسية
   const weekDays = () => { load(); const t = today(), s = weekStart(t); return Array.from({ length: 7 }, (_, i) => S.addDays(s, i)).filter((d) => d <= t && committed(d)).length; };
-  return { render, homeCard, tickHome, plans, weekDays };
+  return { render, homeCard, tickHome, plans, sessions, weekDays, hasHabits: () => { load(); return T.habits.some((h) => !h.archivedAt); } };
 }
