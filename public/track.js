@@ -1,6 +1,6 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TAGS, HABIT_TEMPLATES, HABIT_GROUPS, PHASES, TERMS } from "./track-content.js";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=22";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -8,28 +8,36 @@ export function createTracker(K) {
   const uid = () => Math.random().toString(36).slice(2, 9);
   const today = () => S.todayISO();
   const wd = (iso) => S.fromISO(iso).getDay();
-  const SHORT = ["أحد", "إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
+  const SHORT = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
   const TABS = [
     ["today", "اليوم"],
     ["habits", "العادات"],
     ["goals", "الأهداف"],
-    ["streak", "السلسلة والتحدي"],
-    ["quotes", "الرسائل"],
+    ["streak", "السلسلة"],
+    ["quotes", "الهمة"],
   ];
 
   /* ============ البيانات والمزامنة ============ */
   let T = null, saveT = null, tab = "today", lastQuoteAt = 0;
   const key = () => "track." + state.user.username;
-  const blank = () => ({ v: 1, rev: 0, created: today(), settings: { grace: 2, minRatio: 0.5, linkReading: true }, days: {}, habits: [], goals: [], challenge: null, quotes: [], fav: [], seen: {} });
+  // fresh: جهاز لم يستلم نسخة الخادم بعد، فلا يُرسل شيئاً قبل أن يستلمها (وإلا محا بيانات الأجهزة الأخرى)
+  const blank = () => ({ v: 1, rev: 0, fresh: true, created: today(), settings: { grace: 2, minRatio: 0.5, linkReading: true, readKeeps: true }, days: {}, habits: [], goals: [], challenge: null, quotes: [], fav: [], seen: {} });
   function load() {
     T = LS.get(key()) || blank();
-    T.settings = { grace: 2, minRatio: 0.5, linkReading: true, ...T.settings };
-    T.seen ||= {}; T.fav ||= []; T.quotes ||= [];
+    T.settings = { grace: 2, minRatio: 0.5, linkReading: true, readKeeps: true, ...T.settings };
+    T.seen ||= {}; T.fav ||= []; T.quotes ||= []; T.goals ||= [];
+    // الصلاة والرواتب المضافة قبل الخانات تأخذ خاناتها، وما سُجّل كاملاً يبقى كاملاً
+    for (const h of T.habits || []) {
+      if (h.parts !== undefined || h.qty || h.freq === "weekly") continue;
+      const x = HABIT_TEMPLATES.find((y) => y.parts && (h.tpl ? h.tpl === y.key : normN(h.name) === normN(y.name)));
+      if (x) { h.parts = [...x.parts]; h.all = !!x.all; }
+    }
   }
   function save() {
-    T.rev = Date.now();
+    T.rev = Math.max(Date.now(), (Number(T.rev) || 0) + 1); // يتقدم دائماً ولو اختلفت ساعات الأجهزة
     LS.set(key(), T);
     clearTimeout(saveT);
+    if (T.fresh) return;
     saveT = setTimeout(push, 1200);
     syncDot("wait");
   }
@@ -60,6 +68,20 @@ export function createTracker(K) {
     try {
       const { status, j } = await req("GET");
       if (status !== 200) return false;
+      if (T.fresh && j.data) {
+        // ما أضيف هنا قبل وصول نسخة الخادم يُضم إليها ولا يضيع
+        const mine = T, add = (k) => { const has = new Set((j.data[k] || []).map((x) => x.id)); return (mine[k] || []).filter((x) => !has.has(x.id)); };
+        T = j.data;
+        const extra = ["habits", "goals", "quotes"].map((k) => [k, add(k)]).filter(([, l]) => l.length);
+        extra.forEach(([k, l]) => (T[k] = [...(T[k] || []), ...l]));
+        const plan = mine.catchup && Object.keys(mine.catchup).length;
+        if (plan) T.catchup = { ...T.catchup, ...mine.catchup };
+        LS.set(key(), T);
+        load();
+        if (extra.length || plan) save();
+        return true;
+      }
+      if (T.fresh) { delete T.fresh; LS.set(key(), T); }
       if (j.data && Number(j.data.rev) > Number(T.rev)) {
         T = j.data;
         LS.set(key(), T);
@@ -97,6 +119,10 @@ export function createTracker(K) {
         changed = true;
       }
     }
+    for (const g of T.goals) {
+      const r = g.link?.type === "room" && (state.rooms || []).find((x) => x.code === g.link.code);
+      if (r && (g.link.pct !== r.myPercent || g.link.end !== r.endDate)) { Object.assign(g.link, { pct: r.myPercent, end: r.endDate, book: r.book?.title || r.name }); changed = true; }
+    }
     if (changed) save();
   }
 
@@ -121,32 +147,43 @@ export function createTracker(K) {
     const x = day(d);
     if (x.rest) return false;
     const s = dayScore(d);
+    if (T.settings.readKeeps && d <= today() && readingOn(d)?.done) return true; // إتمام ورد القراءة يحفظ اليوم وحده
     return (s.total > 0 && s.ratio >= T.settings.minRatio) || (!!x.top && !!x.topDone) || (s.total === 0 && s.weeklyDone);
   }
   // السلسلة: يوم السماح يسدّ يوماً واحداً بين يومين ملتزمين (عدد محدود كل شهر)، ويوم الراحة محايد
+  // العودة: من انقطع ثلاثة أيام أو أقل ثم التزم ثلاثة متتالية، تعود إليه سلسلته السابقة (مرة كل شهر)
+  const BACK = 3;
   function streakInfo() {
     const end = today();
     const todayDone = committed(end);
     const stop = todayDone ? end : S.addDays(end, -1);
-    let run = 0, best = 0, pending = null, graceUsed = {}, graces = new Set(), lastMiss = null, prevRun = 0;
+    let run = 0, best = 0, pending = null, saved = null, restored = null;
+    const graceUsed = {}, backUsed = {}, graces = new Set();
     const first = T.created < end ? T.created : end;
     for (let d = first; d <= stop; d = S.addDays(d, 1)) {
       if (day(d).rest) continue;
+      const m = d.slice(0, 7);
       if (committed(d)) {
-        if (pending) { graceUsed[pending.slice(0, 7)] = (graceUsed[pending.slice(0, 7)] || 0) + 1; graces.add(pending); pending = null; }
+        if (pending) { const pm = pending.slice(0, 7); graceUsed[pm] = (graceUsed[pm] || 0) + 1; graces.add(pending); pending = null; }
         run++;
+        if (saved && run >= BACK) {
+          if (!backUsed[m]) { run += saved.run; backUsed[m] = 1; restored = d; }
+          saved = null;
+        }
         best = Math.max(best, run);
-      } else {
-        const m = d.slice(0, 7);
-        if (!pending && run > 0 && (graceUsed[m] || 0) < T.settings.grace) pending = d;
-        else { if (run) prevRun = run; run = 0; pending = null; lastMiss = d; }
+      } else if (!pending && run > 0 && (graceUsed[m] || 0) < T.settings.grace) pending = d;
+      else {
+        if (run) saved = run < BACK ? null : { run, miss: pending ? 2 : 1 };
+        else if (saved && ++saved.miss > BACK) saved = null;
+        run = 0;
+        pending = null;
       }
     }
     const m = end.slice(0, 7);
     return {
       cur: run, best, todayDone, atRisk: !!pending && !todayDone, pending,
       graceLeft: Math.max(0, T.settings.grace - (graceUsed[m] || 0) - (pending && pending.slice(0, 7) === m ? 1 : 0)),
-      graces, broken: run === 0 && prevRun > 0 && lastMiss && S.daysBetween(lastMiss, end) <= 3, prevRun,
+      graces, back: saved && !backUsed[m] ? { run: saved.run, need: BACK - run } : null, restored: restored === end,
     };
   }
   function dayKind(d, info) {
@@ -180,8 +217,9 @@ export function createTracker(K) {
 
   /* ============ الرسائل ============ */
   const allQuotes = () => [...T.quotes.map((q) => ({ ...q, mine: true })), ...TQ];
-  function pickQuote(ctx, seed) {
-    const pool = allQuotes().filter((q) => q.ctx?.includes(ctx));
+  // short: للمواضع الضيقة، فلا تُختار قطعة طويلة (ولا تُقطع قطعة أبداً)
+  function pickQuote(ctx, seed, short = false) {
+    const pool = allQuotes().filter((q) => q.ctx?.includes(ctx) && (!short || (lines(q)?.length || 1) <= 2));
     if (!pool.length) return null;
     const w = pool.flatMap((q) => Array(q.mine || T.fav.includes(q.id) ? 3 : 1).fill(q));
     if (seed == null) return w[Math.floor(Math.random() * w.length)];
@@ -189,13 +227,14 @@ export function createTracker(K) {
     for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     return w[h % w.length];
   }
+  const lines = (q) => q.v || (q.vs ? q.vs.map((x) => [x.a, x.b]) : null) || (q.a ? [[q.a, q.b]] : null);
   const quoteHTML = (q, cls = "") =>
-    !q ? "" : `<figure class="tq ${cls}">${q.a ? `<div class="tq-verse"><span>${esc(q.a)}</span><span>${esc(q.b)}</span></div>` : `<blockquote>${esc(q.t)}</blockquote>`}${q.by ? `<figcaption>— ${esc(q.by)}${q.src ? ` <small>(${esc(q.src)})</small>` : ""}</figcaption>` : ""}</figure>`;
+    !q ? "" : `<figure class="tq ${cls}">${lines(q) ? `<div class="tq-verse">${lines(q).map(([a, b]) => `<p><span>${esc(a)}</span><span>${esc(b)}</span></p>`).join("")}</div>` : `<blockquote>${esc(q.t)}</blockquote>`}${q.by ? `<figcaption>— ${esc(q.by)}${q.src ? ` <small>(${esc(q.src)})</small>` : ""}</figcaption>` : ""}</figure>`;
   // بطاقة رسالة منبثقة أسفل الشاشة (لا تقاطع العمل)
   function popQuote(ctx, title, quiet = false) {
     if (Date.now() - lastQuoteAt < 90_000 && ctx === "done") return;
     lastQuoteAt = Date.now();
-    const q = pickQuote(ctx);
+    const q = pickQuote(ctx, null, true);
     if (!q) return;
     $("#tq-pop")?.remove();
     const el = document.createElement("div");
@@ -269,7 +308,7 @@ export function createTracker(K) {
     syncReading();
     paint(true);
     milestone();
-    if (await pull()) paint(false);
+    if (await pull()) { syncReading(); paint(false); }
     if (!state.rooms) K.loadRooms?.().then(() => { syncReading(); paint(false); });
   }
   // تبديل التبويب بانزلاق بدل إعادة بناء الصفحة
@@ -309,82 +348,204 @@ export function createTracker(K) {
   }
 
   /* ============ اليوم ============ */
+  const nDays = (n) => (n === 1 ? "يوم واحد" : n === 2 ? "يومان" : `${n} ${n % 100 >= 3 && n % 100 <= 10 ? "أيام" : "يوماً"}`);
+  const runWord = (n) => (n % 100 >= 3 && n % 100 <= 10 ? "أيام متتالية" : n === 1 ? "يوم متتالٍ" : "يوماً متتالياً");
+  const canFix = (d) => d <= today() && d >= S.addDays(today(), -6);
+  function weekStrip(info) {
+    const t = today();
+    return `<div class="wstrip" role="group" aria-label="آخر سبعة أيام">${Array.from({ length: 7 }, (_, i) => S.addDays(t, i - 6)).map((d) => `<button class="k-${dayKind(d, info)} ${d === t ? "is-today" : ""}" data-t="fixday" data-d="${d}" aria-label="${esc(K.WEEKDAYS[wd(d)])} ${esc(hijri(d))}"><i>${dayKind(d, info) === "on" ? I.check : ""}</i><small>${SHORT[wd(d)]}</small></button>`).join("")}</div>`;
+  }
   function pToday(info) {
     const t = today(), x = day(t), sc = dayScore(t), hs = dailyOn(t), rd = readingOn(t);
     const pct = sc.total ? Math.round(sc.ratio * 100) : x.topDone ? 100 : 0;
-    const startQ = pickQuote("start", t + state.user.username);
+    const left = sc.total - sc.done;
     const C = 2 * Math.PI * 34;
-    const week = Array.from({ length: 7 }, (_, i) => S.addDays(t, i - 6));
-    const fri = wd(t) === 5;
+    const evening = new Date().getHours() >= 18 || x.rating || x.note;
+    const goals = T.goals.filter((g) => !g.done).map((g) => [g, goalProg(g)]).sort((a, b) => b[1].pct - a[1].pct).slice(0, 3);
+    const groups = Object.entries(SLOTS).map(([k, l]) => [k, l, hs.filter((h) => (h.slot || "day") === k)]).filter(([, , l]) => l.length);
     return `
-    ${info.broken ? `<div class="trk-card trk-stumble"><div class="row between"><b>انقطعت السلسلة، والباب مفتوح</b><span class="muted tiny">أفضل سلسلة لك ${info.best} ${info.best > 10 ? "يوماً" : "أيام"}</span></div>
-      <p class="muted" style="margin:6px 0 10px">العبرة بالعودة لا بالكمال. أنجز اليوم الحد الأدنى من عاداتك وتبدأ سلسلة جديدة.</p>${quoteHTML(pickQuote("stumble", t))}</div>` : ""}
-    ${info.atRisk ? `<div class="trk-card trk-risk"><b>🕊️ استعملنا لك يوم سماح أمس</b><p class="muted" style="margin:4px 0 0">أكمل يومك هذا لتبقى سلسلتك (${info.cur}) قائمة. بقي لك هذا الشهر ${info.graceLeft} ${info.graceLeft === 1 ? "يوم سماح" : "أيام سماح"}.</p></div>` : ""}
+    ${info.back ? `<div class="trk-card trk-back"><b>${info.back.need === BACK ? "سلسلتك محفوظة لك" : `بقي ${nDays(info.back.need)} وتعود سلسلتك`}</b><p class="muted">التزم ${nDays(BACK)} متتالية وتعود إليك ${nDays(info.back.run)}. ابدأ اليوم بالحد الأدنى.</p>${quoteHTML(pickQuote("stumble", t, true))}</div>` : ""}
+    ${info.restored ? `<div class="trk-card trk-risk"><b>عادت سلسلتك، ثبّتك الله</b></div>` : ""}
+    ${info.atRisk ? `<div class="trk-card trk-risk"><b>🕊️ استعملنا لك يوم سماح أمس</b><p class="muted" style="margin:4px 0 0">أكمل يومك هذا لتبقى سلسلتك قائمة. ${info.graceLeft ? `بقي لك هذا الشهر ${info.graceLeft === 1 ? "يوم سماح واحد" : `${info.graceLeft} أيام سماح`}.` : "وهو آخر أيام السماح هذا الشهر."}</p></div>` : ""}
     <section class="trk-card trk-hero">
       <div class="trk-hero-top">
-        <div><div class="muted tiny">${esc(fWeekday.format(new Date()))} • ${esc(hijri(t, true))} • ${esc(fFull.format(new Date()))}</div>
-          <h2>${x.rest ? "يوم راحة" : pct >= 100 ? "يوم مكتمل، بارك الله فيك" : pct > 0 ? "واصل، أنت في الطريق" : "ابدأ يومك بنيّة"}</h2></div>
+        <div><div class="muted tiny">${esc(fWeekday.format(new Date()))} ${esc(hijri(t, true))}</div>
+          <h2>${x.rest ? "يوم راحة" : pct >= 100 ? "يوم مكتمل، بارك الله فيك" : pct > 0 ? `بقي لك ${left === 1 ? "أمر واحد" : left === 2 ? "أمران" : `${left} أمور`} اليوم` : "ابدأ يومك بنيّة"}</h2>
+          <div class="hero-streak ${info.cur ? "lit" : ""}"><span class="flame">${I.fire}</span>${info.cur > 2 ? `<b data-count="${info.cur}">0</b> ${runWord(info.cur)}` : info.cur === 2 ? "يومان متتاليان" : info.cur === 1 ? "يوم واحد، والبداية هنا" : "سلسلتك تبدأ اليوم"}</div></div>
         <div class="ring" aria-label="إنجاز اليوم ${pct}%"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" class="ring-bg"/><circle cx="40" cy="40" r="34" class="ring-fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/></svg><b><span data-count="${pct}">0</span>%</b></div>
       </div>
-      <div class="trk-stats">
-        <div class="st-chip streak-chip ${info.cur ? "lit" : ""}"><span class="flame">${I.fire}</span><b data-count="${info.cur}">0</b><small>يوماً متتالياً</small></div>
-        <div class="st-chip"><b>${sc.done}/${sc.total}</b><small>عادات اليوم</small></div>
-        <div class="st-chip"><b>${info.graceLeft}</b><small>أيام سماح متبقية</small></div>
-      </div>
-      ${quoteHTML(startQ, "tq-start")}
-    </section>
-
-    <section class="trk-card">
-      <div class="trk-title"><h3>الأولوية التي لا تقبل التأجيل</h3></div>
-      <div class="top-row ${x.topDone ? "done" : ""}" data-key="top">
-        <button class="hchk" data-t="topdone" aria-pressed="${!!x.topDone}" aria-label="أنجزت الأولوية" ${x.top ? "" : "disabled"}>${I.check}</button>
-        <input class="input top-in" id="top-in" maxlength="140" placeholder="أهم أمر واحد إن أنجزته فيومك ناجح" value="${esc(x.top || "")}">
-      </div>
-      <details class="side-tasks" ${x.tasks?.length ? "open" : ""}><summary>مهام مساندة (حتى ثلاث)</summary>
-        ${(x.tasks || []).map((k) => `<div class="task ${k.done ? "done" : ""}" data-key="k:${k.id}"><button class="hchk sm" data-t="task" data-id="${k.id}" aria-pressed="${!!k.done}">${I.check}</button><span>${esc(k.t)}</span><button class="x" data-t="deltask" data-id="${k.id}" aria-label="حذف">×</button></div>`).join("")}
-        ${(x.tasks || []).length < 3 ? `<form class="task-add" data-f="task"><input class="input" name="t" maxlength="100" placeholder="أضف مهمة"><button class="btn btn-soft btn-sm">${I.plus}</button></form>` : ""}
-      </details>
+      ${weekStrip(info)}
     </section>
 
     <section class="trk-card">
       <div class="trk-title"><h3>عادات اليوم</h3><a class="tiny" href="#/track/habits">إدارة العادات</a></div>
-      ${rd?.due ? `<div class="hrow auto ${rd.done ? "done" : ""}"><span class="hchk auto-chk" aria-hidden="true">${I.check}</span><div class="hname"><b>📚 ورد القراءة</b><small>${rd.done ? "أنجزته في غرفتك" : `يُحتسب تلقائياً حين تنجز وردك${rd.n > 1 ? ` في ${rd.n} قراءات` : ""}`}</small></div><a class="btn btn-ghost btn-sm" href="#/">افتح</a></div>` : ""}
-      ${hs.length ? hs.map((h) => habitRow(h, t)).join("") : !rd?.due ? `<div class="trk-empty"><p>لا عادات بعد. ابدأ بعادة واحدة صغيرة، فالقليل الدائم خير من الكثير المنقطع.</p><button class="btn btn-primary btn-sm" data-t="pickopen">${I.plus} اختر من القائمة</button></div>` : ""}
-      ${weeklyAll().length ? `<div class="weekly-today">${weeklyAll().map((h) => { const n = weekCount(h, t); return `<button class="wk-chip ${val(h, t) ? "on" : ""}" data-t="hab" data-id="${h.id}" data-key="h:${h.id}"><span>${esc(h.icon || "•")} ${esc(h.name)}</span><small>${n}/${h.times || 1} هذا الأسبوع</small></button>`; }).join("")}</div>` : ""}
+      ${rd?.due ? `<div class="hrow auto ${rd.done ? "done" : ""}"><span class="hchk auto-chk" aria-hidden="true">${I.check}</span><div class="hname"><b>📚 ورد القراءة</b><small>${rd.done ? "أتممته، ويومك محفوظ" : `يُحتسب وحده حين تتم وردك${rd.n > 1 ? ` في ${rd.n} قراءات` : ""}`}</small></div>${rd.done ? "" : `<a class="btn btn-ghost btn-sm" href="#/">افتح</a>`}</div>` : ""}
+      ${groups.map(([k, l, list]) => `${groups.length > 1 ? `<h4 class="slot">${l}</h4>` : ""}${list.map((h) => habitRow(h, t)).join("")}`).join("")}
+      ${!hs.length ? `<div class="trk-empty"><p>${rd?.due ? "أضف عادة أو اثنتين بجانب وردك." : "ابدأ بعادة واحدة صغيرة، فالقليل الدائم خير من الكثير المنقطع."}</p>${packsHTML(2)}<button class="btn btn-ghost btn-sm" data-t="pickopen">${I.plus} اختر من القائمة</button></div>` : ""}
+      ${weeklyAll().length ? `<h4 class="slot">هذا الأسبوع</h4><div class="weekly-today">${weeklyAll().map((h) => { const n = weekCount(h, t), of = h.times || 1; return `<button class="wk-chip ${val(h, t) ? "on" : ""}" data-t="hab" data-id="${h.id}" data-key="h:${h.id}" aria-pressed="${!!val(h, t)}"><span>${esc(h.icon || "•")} ${esc(h.name)}</span><small>${n >= of ? "تمّ هذا الأسبوع ✓" : `${n} من ${of}`}</small></button>`; }).join("")}</div>` : ""}
     </section>
 
+    ${goals.length ? `<section class="trk-card"><div class="trk-title"><h3>أهدافي</h3><a class="tiny" href="#/track/goals">كل الأهداف</a></div>
+      ${goals.map(([g, p]) => `<a class="g-mini" href="#/track/goals"><span><b>${esc(g.title)}</b><small>${esc(p.label)}</small></span><i class="bar"><i style="width:${p.pct}%"></i></i><em>${p.pct}%</em></a>`).join("")}</section>` : ""}
+
     <section class="trk-card">
-      <div class="trk-title"><h3>كيف كان يومك؟</h3>${x.rating ? `<span class="muted tiny">${["", "متعب", "دون المأمول", "مقبول", "جيد", "ممتاز"][x.rating]}</span>` : ""}</div>
-      <div class="stars" role="radiogroup" aria-label="تقييم اليوم">${[1, 2, 3, 4, 5].map((n) => `<button role="radio" aria-checked="${x.rating === n}" class="${x.rating >= n ? "on" : ""}" data-t="rate" data-n="${n}" aria-label="${n} من 5">★</button>`).join("")}</div>
-      <input class="input" id="day-note" maxlength="200" placeholder="سطر اليوم: ماذا تعلمت أو ما الذي تحسّنه غداً؟" value="${esc(x.note || "")}">
+      <div class="trk-title"><h3>أهم أمر اليوم</h3></div>
+      <div class="top-row ${x.topDone ? "done" : ""}" data-key="top">
+        <button class="hchk" data-t="topdone" aria-pressed="${!!x.topDone}" aria-label="أنجزت الأولوية" ${x.top ? "" : "disabled"}>${I.check}</button>
+        <input class="input top-in" id="top-in" maxlength="140" placeholder="أمر واحد إن أنجزته فيومك ناجح" value="${esc(x.top || "")}">
+      </div>
+      <details class="side-tasks" ${x.tasks?.length ? "open" : ""}><summary>مهام مساندة (حتى ثلاث)</summary>
+        ${(x.tasks || []).map((k) => `<div class="task ${k.done ? "done" : ""}" data-key="k:${k.id}"><button class="hchk sm" data-t="task" data-id="${k.id}" aria-pressed="${!!k.done}" aria-label="${esc(k.t)}">${I.check}</button><span>${esc(k.t)}</span><button class="x" data-t="deltask" data-id="${k.id}" aria-label="حذف">×</button></div>`).join("")}
+        ${(x.tasks || []).length < 3 ? `<form class="task-add" data-f="task"><input class="input" name="t" maxlength="100" placeholder="أضف مهمة" aria-label="مهمة جديدة"><button class="btn btn-soft btn-sm" aria-label="إضافة">${I.plus}</button></form>` : ""}
+      </details>
+    </section>
+
+    <details class="trk-card fold" ${evening ? "open" : ""}><summary><b>ختام اليوم</b><span class="muted tiny">${x.rating ? RATE[x.rating] : "تقييم وسطر واحد"}</span></summary>
+      <div class="rate" role="radiogroup" aria-label="كيف كان يومك؟">${[1, 2, 3, 4, 5].map((n) => `<button role="radio" aria-checked="${x.rating === n}" class="${x.rating === n ? "on" : ""}" data-t="rate" data-n="${n}">${RATE[n]}</button>`).join("")}</div>
+      <input class="input" id="day-note" maxlength="200" placeholder="ماذا تعلمت؟ أو ما الذي تحسّنه غداً؟" value="${esc(x.note || "")}">
       <label class="rest-tg"><span class="switch"><input type="checkbox" data-c="rest" ${x.rest ? "checked" : ""}><i></i></span><span>اجعل اليوم يوم راحة <small class="muted">(لا يُحتسب ولا يقطع السلسلة)</small></span></label>
-    </section>
-
-    <section class="trk-card">
-      <div class="trk-title"><h3>آخر سبعة أيام</h3></div>
-      <div class="week7">${week.map((d) => `<div class="w7"><i class="k-${dayKind(d, info)}"></i><small>${SHORT[wd(d)]}</small></div>`).join("")}</div>
-      ${legend()}
-    </section>
-    ${fri ? weeklyReview(t, info) : ""}`;
+    </details>
+    ${wd(t) === 5 ? weeklyReview(t) : ""}
+    ${info.back ? "" : `<section class="trk-card tq-day">${quoteHTML(pickQuote("start", t + state.user.username))}</section>`}`;
+  }
+  const RATE = ["", "متعب", "دون المأمول", "مقبول", "جيد", "ممتاز"];
+  const cntOf = (h, d) => h.cnt?.[d] ?? (val(h, d) === 1 ? h.qty.n : 0);
+  /* ---- خانات اليوم: الصلوات الخمس والأكواب ونحوها، لكل خانة علامة ---- */
+  const CELLS_MAX = 10; // ما زاد مقداره على عشرة يبقى بزري الزيادة والإنقاص
+  const hasCells = (h) => !!h.parts?.length || (h.qty && h.qty.n > 1 && h.qty.n <= CELLS_MAX);
+  const fullMask = (h) => 2 ** h.parts.length - 1;
+  const maskOf = (h, d) => h.pt?.[d] ?? (val(h, d) === 1 ? fullMask(h) : 0); // كل بت خانة
+  const bits = (n) => { let c = 0; for (; n; n >>= 1) c += n & 1; return c; };
+  const cellN = (h) => (h.parts?.length ? h.parts.length : h.qty.n);
+  const cellDone = (h, d) => (h.parts?.length ? bits(maskOf(h, d)) : cntOf(h, d));
+  // تمام العادة في يوم أو مسحه، بمقدارها أو خاناتها
+  function markDay(h, d, on) {
+    h.log ||= {};
+    if (on) h.log[d] = 1; else delete h.log[d];
+    if (h.qty) { if (on) (h.cnt ||= {})[d] = h.qty.n; else if (h.cnt) delete h.cnt[d]; }
+    if (h.parts?.length) { if (on) (h.pt ||= {})[d] = fullMask(h); else if (h.pt) delete h.pt[d]; }
+  }
+  function setCell(h, d, i) {
+    h.log ||= {};
+    let c;
+    if (h.parts?.length) {
+      const m = maskOf(h, d) ^ (1 << i);
+      (h.pt ||= {})[d] = m;
+      if (!m) delete h.pt[d];
+      c = bits(m);
+    } else {
+      c = i < cntOf(h, d) ? i : i + 1; // كالأكواب: الضغط على خانة يملأ ما قبلها، وعلى ممتلئة يفرّغ من عندها
+      (h.cnt ||= {})[d] = c;
+      if (!c) delete h.cnt[d];
+    }
+    const n = cellN(h);
+    if (c >= n) h.log[d] = 1; else if (!h.all && c * 2 >= n) h.log[d] = 0.5; else delete h.log[d];
+    if (d < h.created && c) h.created = d;
+    save();
+    return c;
+  }
+  function cellsHTML(h, d) {
+    const n = cellN(h), m = h.parts?.length ? maskOf(h, d) : 2 ** cntOf(h, d) - 1;
+    return `<div class="cells" role="group" aria-label="${esc(h.name)}" style="--c:${n > 6 ? Math.ceil(n / 2) : n}">${Array.from({ length: n }, (_, i) => { const on = !!(m & (1 << i)), l = h.parts?.length ? h.parts[i] : i + 1; return `<button type="button" class="${on ? "on" : ""}" data-t="cell" data-id="${h.id}" data-i="${i}" data-d="${d}" aria-pressed="${on}" aria-label="${esc(h.parts?.length ? l : `${l} من ${n} ${h.qty.unit}`)}"><i>${I.check}</i><span>${esc(String(l))}</span></button>`; }).join("")}</div>`;
+  }
+  const cellNote = (h, d) => { const c = cellDone(h, d), n = cellN(h); return c >= n ? (h.parts?.length ? "تمّت كلها" : `${n} ${h.qty.unit}`) : `${c} من ${n}${h.parts?.length ? "" : ` ${h.qty.unit}`}`; };
+  // نافذة خانات يوم واحد: من الرئيسية، ولتصحيح يوم سابق
+  function cellsModal(h, d, after = () => {}) {
+    const body = () => `${cellsHTML(h, d)}<p class="muted tiny" style="margin:10px 0 0" aria-live="polite">${esc(cellNote(h, d))}</p>`;
+    openModal(`<h2>${esc(h.icon || "")} ${esc(h.name)}</h2><p class="muted tiny" style="margin:-4px 0 12px">${d === today() ? "علّم ما أتممته اليوم" : `${esc(K.WEEKDAYS[wd(d)])} ${esc(hijri(d))}`}</p><div id="cm">${body()}</div><button class="btn btn-primary btn-block" data-close style="margin-top:14px">تم</button>`, (m) => {
+      m.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-t=cell]");
+        if (!b) return;
+        const was = cellDone(h, d), c = setCell(h, d, +b.dataset.i);
+        if (c > was) tick(true);
+        $("#cm", m).innerHTML = body();
+        $(`[data-i="${b.dataset.i}"]`, m)?.focus({ preventScroll: true });
+        after();
+      });
+    });
   }
   function habitRow(h, d) {
-    const v = val(h, d);
+    const v = val(h, d), st = hStreak(h);
+    const note = h.qty ? "" : v === 0.5 ? `الحد الأدنى: ${esc(h.mini)}` : !v && h.remind ? `🔔 ${esc(fmtTime(h.remind))}` : "";
+    const run = st > 1 ? `${nDays(st)} متتالية` : "";
+    if (hasCells(h))
+      return `<div class="hrow celled ${v === 1 ? "done" : ""}" data-key="h:${h.id}">
+        <button class="hchk" data-t="hab" data-id="${h.id}" aria-pressed="${v === 1}" aria-label="${esc(h.name)}، كلها">${I.check}</button>
+        <div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b><small>${esc(cellNote(h, d))}${run ? `، ${run}` : ""}</small></div>
+        ${cellsHTML(h, d)}</div>`;
+    if (h.qty) {
+      const c = cntOf(h, d);
+      return `<div class="hrow qty ${v === 1 ? "done" : ""}" data-key="h:${h.id}">
+        <button class="hchk" data-t="hab" data-id="${h.id}" aria-pressed="${v === 1}" aria-label="${esc(h.name)}">${I.check}</button>
+        <div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b><span class="bar thin"><i style="width:${Math.min(100, Math.round((c / h.qty.n) * 100))}%"></i></span><small>${c} من ${h.qty.n} ${esc(h.qty.unit)}${run ? `، ${run}` : ""}</small></div>
+        <div class="step"><button data-t="dec" data-id="${h.id}" aria-label="إنقاص" ${c ? "" : "disabled"}>−</button><button data-t="inc" data-id="${h.id}" aria-label="زيادة">+</button></div></div>`;
+    }
     return `<div class="hrow ${v ? "done" : ""} ${v === 0.5 ? "half" : ""}" data-key="h:${h.id}">
       <button class="hchk" data-t="hab" data-id="${h.id}" aria-pressed="${!!v}" aria-label="${esc(h.name)}">${I.check}</button>
-      <div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b><small>${v === 0.5 ? `أنجزت الحد الأدنى: ${esc(h.mini)}` : !v && h.remind ? `🔔 ${esc(fmtTime(h.remind))}${hStreak(h) > 1 ? ` • ${hStreak(h)} أيام متتالية` : ""}` : hStreak(h) > 1 ? `${hStreak(h)} أيام متتالية` : h.goalId ? `يخدم: ${esc(T.goals.find((g) => g.id === h.goalId)?.title || "")}` : ""}</small></div>
+      <div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b><small>${[note, run].filter(Boolean).join("، ") || (h.goalId ? `يخدم: ${esc(T.goals.find((g) => g.id === h.goalId)?.title || "")}` : "")}</small></div>
       ${h.mini && !v ? `<button class="btn btn-soft btn-sm mini-btn" data-t="mini" data-id="${h.id}" title="${esc(h.mini)}">الحد الأدنى</button>` : ""}
     </div>`;
   }
+  const onDay = (h, d) => h.freq !== "weekly" && (h.wdays || [0, 1, 2, 3, 4, 5, 6]).includes(wd(d));
   function hStreak(h) {
+    if (h.freq === "weekly") return 0;
     let n = 0, d = val(h, today()) ? today() : S.addDays(today(), -1);
-    for (let i = 0; i < 400; i++, d = S.addDays(d, -1)) {
-      if (!(h.wdays || [0, 1, 2, 3, 4, 5, 6]).includes(wd(d)) || day(d).rest) continue;
+    for (let i = 0; i < 400 && d >= h.created; i++, d = S.addDays(d, -1)) {
+      if (!onDay(h, d) || day(d).rest) continue;
       if (val(h, d)) n++; else break;
     }
     return n;
   }
+  function hStats(h) {
+    const t = today(), from = h.created > S.addDays(t, -29) ? h.created : S.addDays(t, -29);
+    let due = 0, ok = 0, total = 0, best = 0, run = 0;
+    for (let d = from; d <= t; d = S.addDays(d, 1)) if (onDay(h, d) && !day(d).rest && (d < t || val(h, d))) { due++; if (val(h, d)) ok++; }
+    for (const d of Object.keys(h.log || {})) if (h.log[d]) total++;
+    for (let d = h.created; d <= t; d = S.addDays(d, 1)) { if (!onDay(h, d) || day(d).rest) continue; if (val(h, d)) best = Math.max(best, ++run); else if (d < t) run = 0; }
+    return { rate: due ? Math.round((ok / due) * 100) : 0, total, best };
+  }
+  // تصحيح يوم سابق: من نسي التسجيل لا يخسر يومه (آخر سبعة أيام)
+  function fixDay(d) {
+    if (!canFix(d)) return toast("يمكن تصحيح آخر سبعة أيام فقط");
+    if (d === today()) return toast("سجّل عادات اليوم من القائمة");
+    const body = () => {
+      const hs = dailyOn(d), rd = readingOn(d);
+      return `${rd?.due ? `<div class="hrow auto ${rd.done ? "done" : ""}"><span class="hchk auto-chk">${I.check}</span><div class="hname"><b>📚 ورد القراءة</b><small>يُسجَّل من صفحة الكتاب أو الغرفة</small></div></div>` : ""}
+      ${hs.length ? hs.map((h) => { const c = hasCells(h), on = c ? val(h, d) === 1 : !!val(h, d); return `<div class="hrow ${c ? "celled" : ""} ${on ? "done" : ""}"><button class="hchk" data-fx="${h.id}" aria-pressed="${on}" aria-label="${esc(h.name)}">${I.check}</button><div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b>${c ? `<small>${esc(cellNote(h, d))}</small>` : ""}</div>${c ? cellsHTML(h, d) : ""}</div>`; }).join("") : rd?.due ? "" : `<p class="muted">لا عادات مسجلة لهذا اليوم.</p>`}
+      <label class="rest-tg"><span class="switch"><input type="checkbox" id="fx-rest" ${day(d).rest ? "checked" : ""}><i></i></span><span>كان يوم راحة</span></label>`;
+    };
+    openModal(`<h2>${esc(K.WEEKDAYS[wd(d)])} ${esc(hijri(d))}</h2><p class="muted tiny" style="margin:-4px 0 10px">نسيت التسجيل؟ علّم ما أنجزته في هذا اليوم.</p><div id="fx">${body()}</div><button class="btn btn-primary btn-block" data-close style="margin-top:14px">تم</button>`, (m) => {
+      m.addEventListener("click", (e) => {
+        const cell = e.target.closest("[data-t=cell]"), b = cell || e.target.closest("[data-fx]");
+        if (!b) return;
+        const h = T.habits.find((y) => y.id === (cell ? b.dataset.id : b.dataset.fx));
+        if (cell) { const was = cellDone(h, d); if (setCell(h, d, +b.dataset.i) > was) tick(true); }
+        else { const on = hasCells(h) ? val(h, d) !== 1 : !val(h, d); markDay(h, d, on); if (on) tick(true); }
+        save(); $("#fx", m).innerHTML = body(); paint();
+      });
+      m.addEventListener("change", (e) => { if (e.target.id === "fx-rest") { dayW(d).rest = e.target.checked; save(); paint(); } });
+    });
+  }
   const legend = () => `<div class="legend"><span><i class="k-on"></i>ملتزم</span><span><i class="k-grace"></i>سماح</span><span><i class="k-rest"></i>راحة</span><span><i class="k-miss"></i>فائت</span></div>`;
-  function weeklyReview(t, info) {
+  // ملخص الأسبوع: مقارنة القارئ بنفسه فقط
+  function weekSummary() {
+    const t = today(), s0 = weekStart(t);
+    const wk = (s) => Array.from({ length: 7 }, (_, i) => S.addDays(s, i)).filter((d) => d <= t);
+    const cur = wk(s0), prev = wk(S.addDays(s0, -7)).slice(0, cur.length);
+    const on = (l) => l.filter((d) => committed(d)).length;
+    const cnt = (l) => T.habits.reduce((n, h) => n + l.filter((d) => val(h, d)).length, 0);
+    const a = on(cur), b = on(prev), x = cnt(cur), y = cnt(prev);
+    const top = T.habits.filter((h) => !h.archivedAt).map((h) => [h, cur.filter((d) => val(h, d)).length]).sort((p, q) => q[1] - p[1])[0];
+    const diff = (n, o) => (o === 0 && n === 0 ? "" : n > o ? "أكثر من الأسبوع الماضي" : n === o ? "مثل الأسبوع الماضي" : `الأسبوع الماضي ${o} في مثل هذا اليوم`);
+    // صفحات أوراد الأسبوع من غرف القارئ وقراءاته، مقارنة بمثلها من الأسبوع الماضي
+    const wks = (state.rooms || []).map((r) => r.week).filter((w) => w && w.s === s0);
+    const pg = wks.reduce((n, w) => n + w.read, 0), pp = wks.reduce((n, w) => n + w.prev, 0);
+    return `<section class="trk-card"><div class="trk-title"><h3>أسبوعك</h3><span class="muted tiny">لك وحدك</span></div>
+      <div class="wk-sum"><div><b class="big-n" data-count="${a}">0</b><small>أيام ملتزمة</small><em>${diff(a, b)}</em></div><div><b class="big-n" data-count="${x}">0</b><small>مرة أنجزت فيها عادة</small><em>${diff(x, y)}</em></div>${wks.length ? `<div><b class="big-n" data-count="${pg}">0</b><small>صفحة من أوراد الأسبوع</small><em>${diff(pg, pp)}</em></div>` : ""}</div>
+      <div class="wk-bars">${Array.from({ length: 7 }, (_, i) => S.addDays(s0, i)).map((d) => { const sc = d <= t ? dayScore(d) : { ratio: 0, total: 0, done: 0 }; return `<div title="${sc.done} من ${sc.total}"><i style="height:${Math.max(4, Math.round(sc.ratio * 100))}%" class="${sc.ratio >= 1 ? "full" : ""}"></i><small>${SHORT[wd(d)]}</small></div>`; }).join("")}</div>
+      ${top && top[1] ? `<p class="muted tiny" style="margin:10px 0 0">أثبت عاداتك هذا الأسبوع: <b>${esc(top[0].name)}</b></p>` : ""}</section>`;
+  }
+  function weeklyReview(t) {
     const days = Array.from({ length: 7 }, (_, i) => S.addDays(weekStart(t), i));
     const on = days.filter((d) => committed(d)).length;
     const bestH = dailyOnAll().map((h) => [h, days.filter((d) => val(h, d)).length]).sort((a, b) => b[1] - a[1])[0];
@@ -396,49 +557,68 @@ export function createTracker(K) {
   const dailyOnAll = () => T.habits.filter((h) => h.freq !== "weekly" && !h.archivedAt);
 
   /* ============ العادات ============ */
-  function pHabits(info) {
-    const t = today();
-    const start = S.addDays(weekStart(t), -77); // 12 أسبوعاً
-    const cells = Array.from({ length: 84 }, (_, i) => S.addDays(start, i));
+  function pHabits() {
     const act = T.habits.filter((h) => !h.archivedAt), arch = T.habits.filter((h) => h.archivedAt);
     return `
     <section class="trk-card">
-      <div class="trk-title"><h3>سجل الالتزام</h3><span class="muted tiny">آخر ١٢ أسبوعاً</span></div>
-      <div class="hm-wrap"><div class="hm-days">${["أحد", "", "ثلاثاء", "", "خميس", "", "سبت"].map((d) => `<small>${d}</small>`).join("")}</div>
-      <div class="hm-grid">${cells.map((d, i) => `<i class="k-${dayKind(d, info)}" style="--i:${Math.floor(i / 7) + (i % 7)}" title="${esc(d)}"></i>`).join("")}</div></div>
-      ${legend()}
-    </section>
-    <section class="trk-card">
       <div class="trk-title"><h3>عاداتي</h3><button class="btn btn-primary btn-sm" data-t="newhab">${I.plus} عادة جديدة</button></div>
-      ${act.length ? act.map((h) => habitCard(h)).join("") : `<div class="trk-empty"><p>اختر عادة من القوالب أو أنشئ عادتك.</p></div>`}
+      ${act.length ? act.map((h) => habitCard(h)).join("") : `<div class="trk-empty"><p>ابدأ بباقة خفيفة، أو اختر من القائمة في الأسفل.</p></div>${packsHTML()}`}
     </section>
-    ${remindersCard()}
     <section class="trk-card" id="pick-card">
-      <div class="trk-title"><h3>اختر ما تتابعه</h3><span class="muted tiny">حدّد ثم أضف</span></div>
+      <div class="trk-title"><h3>أضف عادات</h3><span class="muted tiny">حدّد ثم أضف</span></div>
+      ${act.length ? `<details class="fold-in"><summary>باقات جاهزة</summary>${packsHTML()}</details>` : ""}
       ${pickerHTML()}
     </section>
-    ${arch.length ? `<details class="trk-card"><summary><b>عادات مؤرشفة (${arch.length})</b></summary>${arch.map((h) => `<div class="row between arch"><span>${esc(h.icon || "")} ${esc(h.name)}</span><button class="btn btn-ghost btn-sm" data-t="unarch" data-id="${h.id}">استعادة</button></div>`).join("")}</details>` : ""}`;
+    ${remindersCard()}
+    ${arch.length ? `<details class="trk-card fold"><summary><b>عادات مؤرشفة</b><span class="muted tiny">${arch.length}</span></summary>${arch.map((h) => `<div class="row between arch"><span>${esc(h.icon || "")} ${esc(h.name)}</span><button class="btn btn-ghost btn-sm" data-t="unarch" data-id="${h.id}">استعادة</button></div>`).join("")}</details>` : ""}`;
+  }
+  function packsHTML(n = PACKS.length) {
+    return `<div class="packs">${PACKS.slice(0, n).map((p, i) => { const items = p.keys.map((k) => HABIT_TEMPLATES.find((x) => x.key === k)); const all = items.every(hasTpl); return `<button class="pack" data-t="pack" data-i="${i}" ${all ? "disabled" : ""}><b>${esc(p.name)}</b><small>${esc(p.hint)}</small><span>${items.map((x) => `${x.icon} ${esc(x.name)}`).join("، ")}</span></button>`; }).join("")}</div>`;
+  }
+  function addPack(i) {
+    const keys = PACKS[i].keys;
+    const n = keys.filter(addTpl).length;
+    save(); sfx.card(); paint(true);
+    toast(n ? `أُضيفت باقة «${PACKS[i].name}»، ابدأ بها اليوم 🌱` : "هذه العادات عندك من قبل");
   }
   function habitCard(h) {
-    const t = today();
-    const last = Array.from({ length: 14 }, (_, i) => S.addDays(t, i - 13));
-    const sched = h.freq === "weekly" ? null : h.wdays || [0, 1, 2, 3, 4, 5, 6];
-    const doneN = last.filter((d) => val(h, d)).length;
-    const due = sched ? last.filter((d) => sched.includes(wd(d)) && d >= h.created).length : 0;
+    const t = today(), st = hStats(h), run = hStreak(h);
+    const last = Array.from({ length: 7 }, (_, i) => S.addDays(t, i - 6));
+    const sched = h.wdays || [0, 1, 2, 3, 4, 5, 6];
+    const when = h.freq === "weekly" ? `${h.times || 1} في الأسبوع، وهذا الأسبوع ${weekCount(h, t)}` : sched.length === 7 ? "كل يوم" : sched.map((d) => K.WEEKDAYS[d]).join("، ");
     return `<div class="hcard" data-key="h:${h.id}">
-      <div class="row between"><b class="hc-name">${esc(h.icon || "")} ${esc(h.name)}</b><button class="btn btn-ghost btn-sm" data-t="edithab" data-id="${h.id}">تعديل</button></div>
-      <div class="muted tiny">${h.freq === "weekly" ? `أسبوعية: ${h.times || 1} في الأسبوع • هذا الأسبوع ${weekCount(h, t)}` : `${sched.length === 7 ? "يومية" : sched.map((d) => K.WEEKDAYS[d]).join("، ")} • التزام آخر أسبوعين ${due ? Math.round((doneN / due) * 100) : 0}%`}${h.mini ? ` • الحد الأدنى: ${esc(h.mini)}` : ""}${h.remind ? ` • 🔔 ${esc(fmtTime(h.remind))}` : ""}</div>
-      <div class="h14">${last.map((d) => `<i class="${val(h, d) === 1 ? "on" : val(h, d) ? "half" : sched && !sched.includes(wd(d)) ? "off" : ""}" title="${esc(d)}"></i>`).join("")}</div>
+      <div class="row between" style="flex-wrap:nowrap"><b class="hc-name">${esc(h.icon || "")} ${esc(h.name)}</b><button class="btn btn-ghost btn-sm" data-t="habinfo" data-id="${h.id}">التفاصيل</button></div>
+      <div class="muted tiny">${when}${h.parts?.length ? `، ${h.parts.length} خانات` : h.qty ? `، ${h.qty.n} ${esc(h.qty.unit)}` : ""}${h.remind ? `، 🔔 ${esc(fmtTime(h.remind))}` : ""}</div>
+      <div class="h7">${last.map((d) => { const off = h.freq !== "weekly" && !sched.includes(wd(d)), v = val(h, d); return `<button data-t="hfix" data-id="${h.id}" data-d="${d}" class="${v === 1 ? "on" : v ? "half" : off || d < h.created ? "off" : ""} ${d === t ? "is-today" : ""}" aria-pressed="${!!v}" aria-label="${esc(h.name)}، ${esc(K.WEEKDAYS[wd(d)])}"><i>${v ? I.check : ""}</i><small>${SHORT[wd(d)]}</small></button>`; }).join("")}</div>
+      ${h.freq === "weekly" ? "" : `<div class="hc-meta"><span>${run > 1 ? `${nDays(run)} متتالية` : "ابدأ سلسلتها اليوم"}</span><span>التزام الشهر <b>${st.rate}%</b></span></div>`}
     </div>`;
+  }
+  // أي الخانات أثبت؟ (كأن يثبت على العشاء ويفوته الفجر) في آخر ثلاثين يوماً
+  function partStats(h) {
+    if (!h.parts?.length) return "";
+    const t = today(), days = Array.from({ length: 30 }, (_, i) => S.addDays(t, -i)).filter((d) => d >= h.created && onDay(h, d) && !day(d).rest && (d < t || maskOf(h, d)));
+    if (days.length < 3) return "";
+    return `<div class="pt-stats">${h.parts.map((p, i) => { const n = days.filter((d) => maskOf(h, d) & (1 << i)).length; return `<div><span>${esc(p)}</span><span class="bar thin"><i style="width:${Math.round((n / days.length) * 100)}%"></i></span><small>${n} من ${days.length}</small></div>`; }).join("")}</div>`;
+  }
+  function habitInfo(h) {
+    const t = today(), st = hStats(h), run = hStreak(h);
+    const start = S.addDays(weekStart(t), -28);
+    const cells = Array.from({ length: 35 }, (_, i) => S.addDays(start, i));
+    const g = T.goals.find((x) => x.id === h.goalId);
+    openModal(`<h2>${esc(h.icon || "")} ${esc(h.name)}</h2>
+      <div class="hi-stats">${h.freq === "weekly" ? "" : `<div><b>${run}</b><small>السلسلة الآن</small></div><div><b>${st.best}</b><small>أطول سلسلة</small></div>`}<div><b>${st.total}</b><small>مرة أنجزتها</small></div>${h.freq === "weekly" ? `<div><b>${weekCount(h, t)}/${h.times || 1}</b><small>هذا الأسبوع</small></div>` : `<div><b>${st.rate}%</b><small>التزام الشهر</small></div>`}</div>
+      <div class="cal"><div class="cal-h">${SHORT.map((d) => `<small>${d}</small>`).join("")}</div><div class="cal-g">${cells.map((d) => { const v = val(h, d); return `<i class="${v === 1 ? "on" : v ? "half" : d > t ? "fut" : !onDay(h, d) && h.freq !== "weekly" ? "off" : d < h.created ? "off" : ""} ${d === t ? "is-today" : ""}">${S.fromISO(d).getDate()}</i>`; }).join("")}</div></div>
+      ${partStats(h)}${h.mini ? `<p class="muted tiny">الحد الأدنى في اليوم المتعب: ${esc(h.mini)}</p>` : ""}${g ? `<p class="muted tiny">تخدم هدف: ${esc(g.title)}</p>` : ""}
+      <div class="row" style="gap:8px;margin-top:14px"><button class="btn btn-ghost" data-close>إغلاق</button><span style="flex:1"></span><button class="btn btn-primary" id="hi-edit">تعديل</button></div>`, (m, close) => { $("#hi-edit", m).onclick = () => { close(); habitForm(h); }; });
   }
   /* ---- قائمة المهام الشائعة: اختيار متعدد ---- */
   const normN = (n) => String(n || "").replace(/[\u064B-\u0652\u0640]/g, "").trim();
   const hasTpl = (x) => T.habits.some((h) => !h.archivedAt && (h.tpl === x.key || normN(h.name) === normN(x.name)));
   function pickerHTML() {
-    return `<div class="pick-list">${HABIT_GROUPS.map((g) => `<div class="pick-grp"><h4>${esc(g.name)}</h4><div class="pick-chips">${g.items.map((x) => {
+    return `<div class="pick-list">${HABIT_GROUPS.map((g, gi) => `<details class="pick-grp" ${gi ? "" : "open"}><summary>${esc(g.name)}<small>${g.items.length}</small></summary><div class="pick-chips">${g.items.map((x) => {
       const on = hasTpl(x);
       return `<label class="pick ${on ? "added" : ""}"><input type="checkbox" name="tpl" value="${x.key}" ${on ? "disabled" : ""}><span><i>${x.icon}</i>${esc(x.name)}${x.freq === "weekly" ? `<small>${x.times}× أسبوعياً</small>` : ""}${on ? `<b class="pk-ok">✓</b>` : ""}</span></label>`;
-    }).join("")}</div></div>`).join("")}</div>
+    }).join("")}</div></details>`).join("")}</div>
       <div class="pick-bar"><button class="btn btn-primary" data-t="pickadd" disabled>${I.plus} أضف المحدد</button><button class="btn btn-ghost btn-sm" data-t="newhab">عادة خاصة</button></div>`;
   }
   function pickCount(root) {
@@ -447,17 +627,19 @@ export function createTracker(K) {
     b.disabled = !n;
     b.innerHTML = `${I.plus} ${n ? `أضف المحدد (${n})` : "أضف المحدد"}`;
   }
+  function addTpl(k) {
+    const x = HABIT_TEMPLATES.find((y) => y.key === k);
+    if (!x || hasTpl(x)) return false;
+    T.habits.push({ id: uid(), created: today(), log: {}, tpl: x.key, name: x.name, icon: x.icon, freq: x.freq || "daily", wdays: [0, 1, 2, 3, 4, 5, 6], times: x.times || 1, mini: x.mini || "", slot: x.slot || "day", qty: x.qty ? { ...x.qty } : null, parts: x.parts ? [...x.parts] : null, all: !!x.all, goalId: null, remind: "" });
+    return true;
+  }
   function addPicked(root) {
     const keys = $$(".pick input:checked", root).map((i) => i.value);
     if (!keys.length) return 0;
-    keys.forEach((k) => {
-      const x = HABIT_TEMPLATES.find((y) => y.key === k);
-      if (!x || hasTpl(x)) return;
-      T.habits.push({ id: uid(), created: today(), log: {}, tpl: x.key, name: x.name, icon: x.icon, freq: x.freq || "daily", wdays: [0, 1, 2, 3, 4, 5, 6], times: x.times || 1, mini: x.mini || "", goalId: null, remind: "" });
-    });
+    keys.forEach(addTpl);
     save();
     sfx.card();
-    toast(keys.length > 1 ? `أُضيفت ${keys.length} عادات، ابدأ بها اليوم 🌱` : "أُضيفت العادة، ابدأ بها اليوم 🌱");
+    toast(keys.length === 2 ? "أُضيفت عادتان، ابدأ بهما اليوم 🌱" : keys.length > 2 ? `أُضيفت ${keys.length} ${keys.length > 10 ? "عادة" : "عادات"}، ابدأ بها اليوم 🌱` : "أُضيفت العادة، ابدأ بها اليوم 🌱");
     return keys.length;
   }
   function pickerModal() {
@@ -481,17 +663,29 @@ export function createTracker(K) {
         <div class="seg"><button type="button" class="${x.freq !== "weekly" ? "on" : ""}" data-fq="daily">يومية</button><button type="button" class="${x.freq === "weekly" ? "on" : ""}" data-fq="weekly">أسبوعية</button></div>
         <div id="fq-daily" ${x.freq === "weekly" ? "hidden" : ""}><span class="muted tiny">أيامها</span><div class="wd-pick">${K.WEEKDAYS.map((n, i) => `<label><input type="checkbox" name="wd" value="${i}" ${(x.wdays || []).includes(i) ? "checked" : ""}><span>${SHORT[i]}</span></label>`).join("")}</div></div>
         <label class="field" id="fq-weekly" ${x.freq === "weekly" ? "" : "hidden"}><span>كم مرة في الأسبوع؟</span><input class="input" type="number" name="times" min="1" max="7" value="${x.times || 1}"></label>
+        <div id="slot-f" class="blk" ${x.freq === "weekly" ? "hidden" : ""}><span class="muted tiny">وقتها</span><div class="seg">${Object.entries(SLOTS).map(([k, l]) => `<button type="button" data-sl="${k}" class="${(x.slot || "day") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
+        <div><label class="rest-tg" style="margin-top:0"><span class="switch"><input type="checkbox" id="q-on" ${x.qty ? "checked" : ""}><i></i></span><span>لها مقدار أعدّه <small class="muted">(مثل 8 أكواب أو 10 صفحات)</small></span></label>
+        <div class="row" id="q-f" style="gap:8px;margin-top:8px" ${x.qty ? "" : "hidden"}><input class="input" type="number" name="qn" min="1" max="1000" value="${x.qty?.n || 10}" aria-label="المقدار" style="width:110px"><input class="input" name="qu" maxlength="16" value="${esc(x.qty?.unit || "")}" placeholder="صفحات" aria-label="الوحدة" style="flex:1"></div></div>
+        <div id="p-box" ${x.freq === "weekly" ? "hidden" : ""}><label class="rest-tg" style="margin-top:0"><span class="switch"><input type="checkbox" id="p-on" ${x.parts?.length ? "checked" : ""}><i></i></span><span>لها خانات في اليوم <small class="muted">(مثل الصلوات الخمس، لكل خانة علامة)</small></span></label>
+        <div id="p-f" style="margin-top:8px" ${x.parts?.length ? "" : "hidden"}><input class="input" name="parts" maxlength="160" value="${esc((x.parts?.length ? x.parts : []).join("، "))}" placeholder="الصباح، الظهر، المساء" aria-label="أسماء الخانات بينها فاصلة"><div class="row" style="gap:12px;margin-top:6px"><button type="button" class="link-btn" id="p-five">الصلوات الخمس</button><span class="muted tiny">افصل بين الأسماء بفاصلة، حتى 10 خانات</span></div>
+        <label class="rest-tg"><span class="switch"><input type="checkbox" id="p-all" ${x.all ? "checked" : ""}><i></i></span><span>لا تُحتسب إلا بتمامها <small class="muted">(وإلا كفى نصفها)</small></span></label></div></div>
         <label class="field"><span>🔔 تذكير في وقتها <small class="muted">(اختياري، يصل إشعاراً إن لم تُنجزها)</small></span><input class="input" type="time" name="remind" step="900" value="${esc(x.remind || "")}" style="max-width:180px"></label>
         <label class="field"><span>الحد الأدنى <small class="muted">(نسخة صغيرة لليوم المتعب تحفظ السلسلة)</small></span><input class="input" name="mini" maxlength="60" value="${esc(x.mini)}" placeholder="مثال: صفحة واحدة"></label>
         ${T.goals.length ? `<label class="field"><span>تخدم هدفاً</span><select class="input" name="goalId"><option value="">بلا</option>${T.goals.filter((g) => !g.done).map((g) => `<option value="${g.id}" ${x.goalId === g.id ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select></label>` : ""}
         <div class="row" style="gap:8px">${h ? `<button type="button" class="btn btn-danger btn-sm" id="h-arch">أرشفة</button>` : ""}<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">${h ? "حفظ" : "إضافة"}</button></div>
       </form>`, (m, close) => {
-      let fq = x.freq;
+      let fq = x.freq, sl = x.slot || "day";
+      $$("[data-sl]", m).forEach((b) => (b.onclick = () => { sl = b.dataset.sl; $$("[data-sl]", m).forEach((y) => y.classList.toggle("on", y === b)); }));
+      const only = (a, b) => (e) => { $(`#${a}-f`, m).hidden = !e.target.checked; if (e.target.checked) { $(`#${b}-on`, m).checked = false; $(`#${b}-f`, m).hidden = true; } };
+      $("#q-on", m).onchange = only("q", "p");
+      $("#p-on", m).onchange = only("p", "q");
+      $("#p-five", m).onclick = () => { $("[name=parts]", m).value = PRAYERS.join("، "); $("#p-all", m).checked = true; };
       $$("[data-fq]", m).forEach((b) => (b.onclick = () => {
         fq = b.dataset.fq;
         $$("[data-fq]", m).forEach((y) => y.classList.toggle("on", y === b));
         $("#fq-daily", m).hidden = fq === "weekly";
         $("#fq-weekly", m).hidden = fq !== "weekly";
+        $("#slot-f", m).hidden = $("#p-box", m).hidden = fq === "weekly";
       }));
       $("#h-arch", m) && ($("#h-arch", m).onclick = () => { h.archivedAt = today(); save(); close(); paint(); toast("أُرشفت العادة، وسجلها محفوظ"); });
       $("#hf", m).onsubmit = (e) => {
@@ -499,8 +693,12 @@ export function createTracker(K) {
         const fd = new FormData(e.target);
         const wdays = fd.getAll("wd").map(Number);
         if (fq !== "weekly" && !wdays.length) return toast("اختر يوماً واحداً على الأقل", true);
+        const parts = fq !== "weekly" && $("#p-on", m).checked ? [...new Set(String(fd.get("parts") || "").split(/[،,\n]/).map((p) => p.trim().slice(0, 14)).filter(Boolean))].slice(0, CELLS_MAX) : [];
+        if (fq !== "weekly" && $("#p-on", m).checked && parts.length < 2) return toast("اكتب خانتين على الأقل بينهما فاصلة", true);
         const o = h || { id: uid(), created: today(), log: {} };
-        Object.assign(o, { name: String(fd.get("name")).trim(), icon: String(fd.get("icon") || "").trim(), freq: fq, wdays, times: Math.min(7, Math.max(1, Number(fd.get("times")) || 1)), mini: String(fd.get("mini") || "").trim(), goalId: fd.get("goalId") || null, remind: String(fd.get("remind") || "") });
+        // تغيّر ترتيب الخانات أو أسماؤها: تنتقل العلامات مع أسمائها
+        if (o.pt && o.parts?.length) for (const d of Object.keys(o.pt)) { const old = o.pt[d], nm = parts.reduce((n, p, i) => { const j = o.parts.indexOf(p); return j >= 0 && old & (1 << j) ? n | (1 << i) : n; }, 0); if (o.log?.[d] === 1 && parts.length) delete o.pt[d]; else if (nm) { o.pt[d] = nm; if (nm === 2 ** parts.length - 1) (o.log ||= {})[d] = 1; } else delete o.pt[d]; }
+        Object.assign(o, { name: String(fd.get("name")).trim(), icon: String(fd.get("icon") || "").trim(), freq: fq, wdays, times: Math.min(7, Math.max(1, Number(fd.get("times")) || 1)), mini: String(fd.get("mini") || "").trim(), slot: sl, qty: $("#q-on", m).checked && Number(fd.get("qn")) > 0 ? { n: Math.min(1000, Math.round(Number(fd.get("qn")))), unit: String(fd.get("qu") || "").trim() || "مرة" } : null, parts: parts.length ? parts : null, all: parts.length ? $("#p-all", m).checked : false, goalId: fd.get("goalId") || null, remind: String(fd.get("remind") || "") });
         if (!h) T.habits.push(o);
         save();
         close();
@@ -535,9 +733,9 @@ export function createTracker(K) {
       ios: `<div class="alert info" style="margin:0">على الآيفون: ثبّت الأنِيس على الشاشة الرئيسية، وافتحه من أيقونته، ثم فعّل الإشعارات من هنا.</div>`,
       unsupported: `<div class="muted tiny">هذا المتصفح لا يدعم الإشعارات.</div>`,
       denied: `<div class="alert" style="margin:0">الإشعارات محظورة لهذا الموقع. اسمح بها من إعدادات المتصفح ثم عد إلى هنا.</div>`,
-      server: `<div class="muted tiny">الإشعارات غير مفعّلة على الخادم بعد.</div>`,
+      server: `<div class="alert calm" style="margin:0">التذكيرات متوقفة حالياً في الموقع كله. ما تضبطه هنا يُحفظ، ويعمل حين تُفعَّل.</div>`,
       off: `<div class="rem-off"><span>فعّل الإشعارات على هذا الجهاز لتصلك التذكيرات</span><button class="btn btn-gold btn-sm" data-t="pushon">🔔 تفعيل</button></div>`,
-      on: `<div class="rem-on"><span>✓ الإشعارات مفعّلة على هذا الجهاز</span><button class="btn btn-ghost btn-sm" data-t="pushtest">إشعار تجريبي</button></div>`,
+      on: `<div class="rem-on"><span>✓ الإشعارات مفعّلة على هذا الجهاز<small class="muted" style="display:block">قد يصل التذكير متأخراً عن وقته، فلا تعتمد عليه وحده في المواعيد الدقيقة</small></span><button class="btn btn-ghost btn-sm" data-t="pushtest">إشعار تجريبي</button></div>`,
     }[pushState] || `<div class="muted tiny">جارٍ التحقق من الإشعارات…</div>`;
     return `<section class="trk-card" id="rem-card">
       <div class="trk-title"><h3>🔔 التذكيرات</h3><span class="muted tiny">بتوقيت جهازك</span></div>
@@ -558,42 +756,86 @@ export function createTracker(K) {
   }
 
   /* ============ الأهداف ============ */
+  // كيف يُقاس الهدف: خطوات، أو كتاب يتحدث من القراءة، أو تكرار عادة، أو عدد
+  const GTYPES = { steps: ["خطوات", "قائمة أعمال تنجزها واحداً واحداً"], room: ["ختم كتاب", "يتحدث وحده من وردك"], habit: ["تكرار عادة", "يتحدث كلما أنجزت العادة"], num: ["عدد", "مثل أجزاء أو أبواب، تزيده بيدك"] };
+  const gType = (g) => g.link?.type || "steps";
+  // التاريخ المتوقع بالمعدل الفعلي منذ بداية الهدف
+  function etaOf(done, total, from) {
+    const days = S.daysBetween(from, today()) + 1;
+    if (done <= 0 || done >= total || days < 3) return "";
+    const n = Math.ceil(((total - done) * days) / done);
+    if (n > 730) return "";
+    return `بمعدلك تبلغه نحو ${hijri(S.addDays(today(), n))}`;
+  }
+  function goalProg(g) {
+    const l = g.link, k = gType(g), cap = (n) => Math.max(0, Math.min(100, Math.round(n)));
+    if (k === "room") {
+      const pct = g.done ? 100 : cap(l.pct || 0);
+      return { pct, full: pct >= 100, label: "يتحدث وحده من وردك", eta: l.end && pct < 100 ? (l.end >= today() ? `الختم المتوقع ${hijri(l.end)}` : "") : "" };
+    }
+    if (k === "habit") {
+      const h = T.habits.find((x) => x.id === l.id);
+      const c = h ? Object.entries(h.log || {}).filter(([d, v]) => v && d >= g.created).length : l.c || 0;
+      return { pct: g.done ? 100 : cap((c / l.n) * 100), full: c >= l.n, label: `${c} من ${l.n} مرة${h ? ` من «${h.name}»` : ""}`, eta: etaOf(c, l.n, g.created) };
+    }
+    if (k === "num") return { pct: g.done ? 100 : cap(((l.v || 0) / l.n) * 100), full: (l.v || 0) >= l.n, label: `${l.v || 0} من ${l.n} ${l.unit || ""}`.trim(), eta: etaOf(l.v || 0, l.n, g.created) };
+    const st = g.steps || [], n = st.filter((x) => x.done).length;
+    return { pct: g.done ? 100 : st.length ? cap((n / st.length) * 100) : 0, full: st.length > 0 && n === st.length, label: st.length ? `${n} من ${st.length} خطوات` : "أضف خطواته", eta: "" };
+  }
   function pGoals() {
-    return `<section class="trk-card goals-intro"><p class="muted" style="margin:0">قسّم أهدافك على ثلاثة آفاق، واربط كل هدف بخطوات عملية أو بعادة تخدمه يومياً.</p>
-      <button class="btn btn-primary btn-sm" data-t="newgoal">${I.plus} هدف جديد</button></section>
+    const act = T.goals.filter((g) => !g.done), done = T.goals.filter((g) => g.done);
+    const reading = (state.rooms || []).filter((r) => r.myPercent < 100 && !T.goals.some((g) => g.link?.code === r.code));
+    return `<section class="trk-card"><div class="trk-title"><h3>${act.length ? "أهدافي" : "ابدأ هدفاً"}</h3><button class="btn btn-primary btn-sm" data-t="newgoal">${I.plus} هدف جديد</button></div>
+      ${act.length ? "" : `<p class="muted" style="margin:0 0 12px">اختر كيف تقيس هدفك، ونحسب لك التقدم والموعد المتوقع.</p>`}
+      ${reading.length ? `<div class="g-sug"><small class="muted">تقرؤه الآن، اجعله هدفاً بضغطة:</small>${reading.slice(0, 3).map((r) => `<button class="btn btn-soft btn-sm" data-t="roomgoal" data-code="${esc(r.code)}">${I.plus} ختم «${esc(r.book?.title || r.name)}»</button>`).join("")}</div>` : ""}
+      ${act.length ? "" : `<div class="g-types">${Object.entries(GTYPES).map(([k, [l, h]]) => `<button data-t="newgoal" data-k="${k}"><b>${l}</b><small>${h}</small></button>`).join("")}</div>`}</section>
       ${Object.entries(TERMS).map(([k, tm]) => {
-        const gs = T.goals.filter((g) => g.term === k).sort((a, b) => a.done - b.done);
-        return `<section class="trk-card"><div class="trk-title"><h3>أهداف ${tm.name}</h3><span class="muted tiny">${tm.hint}</span></div>
-          ${gs.length ? gs.map(goalCard).join("") : `<div class="trk-empty sm"><button class="btn btn-ghost btn-sm" data-t="newgoal" data-term="${k}">${I.plus} أضف هدفاً ${tm.name}</button></div>`}</section>`;
-      }).join("")}`;
+        const gs = act.filter((g) => g.term === k);
+        return gs.length ? `<section class="trk-card"><div class="trk-title"><h3>${tm.name}</h3><span class="muted tiny">${tm.hint}</span></div>${gs.map(goalCard).join("")}</section>` : "";
+      }).join("")}
+      ${done.length ? `<details class="trk-card fold"><summary><b>أهداف تحققت</b><span class="muted tiny">${done.length}</span></summary>${done.map(goalCard).join("")}</details>` : ""}`;
   }
   function goalCard(g) {
-    const st = g.steps || [], n = st.filter((s) => s.done).length, pct = st.length ? Math.round((n / st.length) * 100) : g.done ? 100 : 0;
+    const st = g.steps || [], p = goalProg(g), k = gType(g);
     const hs = T.habits.filter((h) => h.goalId === g.id && !h.archivedAt);
     const left = g.due ? S.daysBetween(today(), g.due) : null;
     return `<div class="goal ${g.done ? "done" : ""}" data-key="g:${g.id}">
-      <div class="row between" style="flex-wrap:nowrap;gap:8px"><b class="g-title">${g.done ? "✅ " : ""}${esc(g.title)}</b><button class="btn btn-ghost btn-sm" data-t="editgoal" data-id="${g.id}">تعديل</button></div>
-      ${g.why ? `<div class="g-why">النية والدافع: ${esc(g.why)}</div>` : ""}
-      <div class="row between tiny muted"><span>${st.length ? `${n} من ${st.length} خطوات` : "بلا خطوات بعد"}</span>${left != null && !g.done ? `<span class="${left < 0 ? "late" : ""}">${left < 0 ? `تأخر ${-left} يوماً` : left === 0 ? "موعده اليوم" : `بقي ${left} يوماً`}</span>` : ""}</div>
-      <div class="bar"><i style="width:${pct}%"></i></div>
-      ${st.map((s) => `<div class="task ${s.done ? "done" : ""}" data-key="s:${s.id}"><button class="hchk sm" data-t="step" data-g="${g.id}" data-id="${s.id}" aria-pressed="${!!s.done}">${I.check}</button><span>${esc(s.t)}</span></div>`).join("")}
+      <div class="g-top"><div class="g-ring" style="--p:${p.pct}"><b>${p.pct}%</b></div>
+        <div style="min-width:0;flex:1"><b class="g-title">${esc(g.title)}</b><div class="tiny muted">${esc(p.label)}</div>${!g.done && p.eta ? `<div class="tiny g-eta">${esc(p.eta)}</div>` : ""}</div>
+        <button class="btn btn-ghost btn-sm" data-t="editgoal" data-id="${g.id}">تعديل</button></div>
+      ${g.why ? `<div class="g-why">${esc(g.why)}</div>` : ""}
+      ${left != null && !g.done ? `<div class="tiny muted">${left < 0 ? "مضى موعده، والباب مفتوح: عدّل الموعد من «تعديل»" : left === 0 ? "موعده اليوم" : `بقي على موعده ${nDays(left)}`}</div>` : ""}
+      ${k === "num" && !g.done ? `<div class="g-num"><button class="btn btn-soft btn-sm" data-t="gdec" data-id="${g.id}" aria-label="إنقاص" ${g.link.v ? "" : "disabled"}>−</button><b>${g.link.v || 0}</b><button class="btn btn-soft btn-sm" data-t="ginc" data-id="${g.id}" aria-label="زيادة">+ ${esc(g.link.unit || "")}</button></div>` : ""}
+      ${st.map((x) => `<div class="task ${x.done ? "done" : ""}" data-key="s:${x.id}"><button class="hchk sm" data-t="step" data-g="${g.id}" data-id="${x.id}" aria-pressed="${!!x.done}" aria-label="${esc(x.t)}">${I.check}</button><span>${esc(x.t)}</span></div>`).join("")}
       ${hs.length ? `<div class="g-habits">${hs.map((h) => `<span class="${val(h, today()) ? "on" : ""}">${esc(h.icon || "•")} ${esc(h.name)}</span>`).join("")}</div>` : ""}
-      ${!g.done && st.length && n === st.length ? `<button class="btn btn-gold btn-sm" data-t="goaldone" data-id="${g.id}">حققت الهدف 🎯</button>` : ""}
+      ${!g.done && p.full ? `<button class="btn btn-gold btn-sm" data-t="goaldone" data-id="${g.id}">حققت الهدف 🎯</button>` : ""}
     </div>`;
   }
-  function goalForm(g = null, term = "short") {
-    const x = g || { title: "", why: "", term, due: "", steps: [] };
+  function goalForm(g = null, term = "short", type = "steps") {
+    const x = g || { title: "", why: "", term, due: "", steps: [], link: type === "steps" ? null : { type } };
+    const l = x.link || {}, rooms = state.rooms || [], habs = T.habits.filter((h) => !h.archivedAt);
     openModal(`<h2>${g ? "تعديل الهدف" : "هدف جديد"}</h2>
       <form class="stack" id="gf">
-        <label class="field"><span>الهدف</span><input class="input" name="title" required maxlength="100" value="${esc(x.title)}" placeholder="مثال: ختم كتاب زاد المعاد"></label>
-        <div class="seg">${Object.entries(TERMS).map(([k, tm]) => `<button type="button" data-tm="${k}" class="${x.term === k ? "on" : ""}">${tm.name}</button>`).join("")}</div>
-        <label class="field"><span>النية والدافع</span><input class="input" name="why" maxlength="160" value="${esc(x.why)}" placeholder="لماذا هذا الهدف مهم لك؟"></label>
-        <label class="field"><span>الموعد المستهدف <small class="muted">(اختياري)</small></span><input class="input" type="date" name="due" value="${esc(x.due || "")}"></label>
-        <label class="field"><span>الخطوات العملية <small class="muted">(سطر لكل خطوة)</small></span><textarea class="input" name="steps" rows="4" placeholder="قراءة المجلد الأول&#10;تلخيص الفوائد">${esc((x.steps || []).map((s) => s.t).join("\n"))}</textarea></label>
-        ${T.habits.filter((h) => !h.archivedAt).length ? `<div><span class="muted tiny">عادات داعمة</span><div class="hab-pick">${T.habits.filter((h) => !h.archivedAt).map((h) => `<label><input type="checkbox" name="hab" value="${h.id}" ${g && h.goalId === g.id ? "checked" : ""}><span>${esc(h.icon || "")} ${esc(h.name)}</span></label>`).join("")}</div></div>` : ""}
-        <div class="row" style="gap:8px">${g ? `<button type="button" class="btn btn-danger btn-sm" id="g-del">${I.trash}</button>` : ""}<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">${g ? "حفظ" : "إضافة"}</button></div>
+        <label class="field"><span>الهدف</span><input class="input" name="title" required maxlength="100" value="${esc(x.title)}" placeholder="مثال: حفظ جزء عمّ"></label>
+        <div><span class="muted tiny">كيف نقيسه؟</span><div class="g-pick">${Object.entries(GTYPES).map(([k, [n]]) => `<button type="button" data-gt="${k}">${n}</button>`).join("")}</div><small class="muted tiny" id="gt-h"></small></div>
+        <div data-for="room">${rooms.length || l.code ? `<label class="field"><span>الكتاب</span><select class="input" name="code">${l.code && !rooms.some((r) => r.code === l.code) ? `<option value="${esc(l.code)}" selected>${esc(l.book || "كتاب سابق")}</option>` : ""}${rooms.map((r) => `<option value="${esc(r.code)}" ${l.code === r.code ? "selected" : ""}>${esc(r.book?.title || r.name)} (${r.myPercent}%)</option>`).join("")}</select></label>` : `<p class="muted tiny" style="margin:0">لا تقرأ كتاباً الآن. ابدأ قراءة من الرئيسية ثم اربطها بهدفك.</p>`}</div>
+        <div data-for="habit">${habs.length ? `<div class="row" style="gap:8px;flex-wrap:nowrap"><label class="field" style="flex:1"><span>العادة</span><select class="input" name="hid">${habs.map((h) => `<option value="${h.id}" ${l.id === h.id ? "selected" : ""}>${esc(h.name)}</option>`).join("")}</select></label><label class="field" style="width:110px"><span>كم مرة؟</span><input class="input" type="number" name="hn" min="1" max="999" value="${l.type === "habit" && l.n ? l.n : 30}"></label></div>` : `<p class="muted tiny" style="margin:0">أضف عادة أولاً ثم اربطها بهدفك.</p>`}</div>
+        <div data-for="num" class="row" style="gap:8px;flex-wrap:nowrap"><label class="field" style="width:110px"><span>العدد</span><input class="input" type="number" name="nn" min="1" max="9999" value="${l.type === "num" && l.n ? l.n : 10}"></label><label class="field" style="flex:1"><span>الوحدة</span><input class="input" name="nu" maxlength="16" value="${esc(l.unit || "")}" placeholder="جزء، باب، درس"></label></div>
+        <div data-for="steps"><label class="field"><span>الخطوات <small class="muted">(سطر لكل خطوة)</small></span><textarea class="input" name="steps" rows="4" placeholder="قراءة المجلد الأول&#10;تلخيص الفوائد">${esc((x.steps || []).map((y) => y.t).join("\n"))}</textarea></label></div>
+        <div class="blk"><span class="muted tiny">مداه</span><div class="seg">${Object.entries(TERMS).map(([k, tm]) => `<button type="button" data-tm="${k}" class="${x.term === k ? "on" : ""}">${tm.name}</button>`).join("")}</div></div>
+        <details class="fold-in" ${x.why || x.due || (g && habs.some((h) => h.goalId === g.id)) ? "open" : ""}><summary>المزيد: النية والموعد والعادات الداعمة</summary><div class="stack">
+          <label class="field"><span>النية والدافع</span><input class="input" name="why" maxlength="160" value="${esc(x.why)}" placeholder="لماذا هذا الهدف مهم لك؟"></label>
+          <label class="field"><span>الموعد المستهدف</span><input class="input" type="date" name="due" value="${esc(x.due || "")}"></label>
+          ${habs.length ? `<div><span class="muted tiny">عادات تخدمه</span><div class="hab-pick">${habs.map((h) => `<label><input type="checkbox" name="hab" value="${h.id}" ${g && h.goalId === g.id ? "checked" : ""}><span>${esc(h.icon || "")} ${esc(h.name)}</span></label>`).join("")}</div></div>` : ""}</div></details>
+        <div class="row" style="gap:8px">${g ? `<button type="button" class="btn btn-danger btn-sm" id="g-del" aria-label="حذف الهدف">${I.trash}</button>` : ""}<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">${g ? "حفظ" : "إضافة"}</button></div>
       </form>`, (m, close) => {
-      let tm = x.term;
+      let tm = x.term, gt = gType(x);
+      const title = $("[name=title]", m);
+      const suggest = () => { if (gt === "room" && !title.value.trim()) { const o = $("[name=code]", m)?.selectedOptions[0]; if (o) title.value = `ختم ${o.textContent.replace(/\s*\(\d+%\)$/, "")}`.slice(0, 100); } };
+      const showT = () => { $$("[data-gt]", m).forEach((b) => b.classList.toggle("on", b.dataset.gt === gt)); $$("[data-for]", m).forEach((d) => (d.hidden = d.dataset.for !== gt)); $("#gt-h", m).textContent = GTYPES[gt][1]; };
+      $$("[data-gt]", m).forEach((b) => (b.onclick = () => { gt = b.dataset.gt; showT(); suggest(); }));
+      showT();
+      suggest();
       $$("[data-tm]", m).forEach((b) => (b.onclick = () => { tm = b.dataset.tm; $$("[data-tm]", m).forEach((y) => y.classList.toggle("on", y === b)); }));
       $("#g-del", m) && ($("#g-del", m).onclick = async () => {
         close();
@@ -606,10 +848,20 @@ export function createTracker(K) {
       $("#gf", m).onsubmit = (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        const lines = String(fd.get("steps") || "").split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 30);
+        let link = null;
+        if (gt === "room") {
+          const code = fd.get("code"), r = rooms.find((y) => y.code === code);
+          if (!code) return toast("لا يوجد كتاب لربطه، اختر قياساً آخر", true);
+          link = r ? { type: "room", code, pct: r.myPercent, end: r.endDate, book: r.book?.title || r.name } : l;
+        } else if (gt === "habit") {
+          if (!fd.get("hid")) return toast("أضف عادة أولاً، أو اختر قياساً آخر", true);
+          link = { type: "habit", id: fd.get("hid"), n: Math.max(1, Math.round(Number(fd.get("hn"))) || 30) };
+        } else if (gt === "num") link = { type: "num", n: Math.max(1, Math.round(Number(fd.get("nn"))) || 1), unit: String(fd.get("nu") || "").trim(), v: l.type === "num" ? l.v || 0 : 0 };
+        const rows = String(fd.get("steps") || "").split("\n").map((y) => y.trim()).filter(Boolean).slice(0, 30);
         const o = g || { id: uid(), created: today(), done: false };
         const old = o.steps || [];
-        Object.assign(o, { title: String(fd.get("title")).trim(), why: String(fd.get("why") || "").trim(), term: tm, due: fd.get("due") || "", steps: lines.map((t) => old.find((s) => s.t === t) || { id: uid(), t, done: false }) });
+        // الخطوات القديمة لا تُمسح عند تغيير طريقة القياس
+        Object.assign(o, { title: String(fd.get("title")).trim(), why: String(fd.get("why") || "").trim(), term: tm, due: fd.get("due") || "", link, steps: rows.map((t) => old.find((y) => y.t === t) || { id: uid(), t, done: false }) });
         const hab = fd.getAll("hab");
         T.habits.forEach((h) => { if (hab.includes(h.id)) h.goalId = o.id; else if (h.goalId === o.id) h.goalId = null; });
         if (!g) T.goals.push(o);
@@ -644,19 +896,32 @@ export function createTracker(K) {
         <h3>تحدي التسعين يوماً</h3><p class="muted">ثلاث مراحل، كل مرحلة ثلاثون يوماً: <b>التأسيس</b> ثم <b>الثبات</b> ثم <b>الرسوخ</b>. اختر عادة أو ثلاثاً جذرية تريد أن تصير جزءاً منك.</p>
         <button class="btn btn-gold" data-t="chnew">ابدأ التحدي</button></section>`;
     }
-    return `<section class="trk-card streak-big">
+    const start = S.addDays(weekStart(today()), -77); // 12 أسبوعاً
+    const cells = Array.from({ length: 84 }, (_, i) => S.addDays(start, i));
+    return `${info.back ? `<div class="trk-card trk-back"><b>سلسلتك السابقة (${nDays(info.back.run)}) محفوظة</b><p class="muted">${info.back.need === BACK ? `التزم ${nDays(BACK)} متتالية وتعود إليك.` : `بقي ${nDays(info.back.need)} وتعود إليك.`}</p></div>` : ""}
+    <section class="trk-card streak-big">
       <div class="sb-flame ${info.cur ? "lit" : ""}">${I.fire}</div>
-      <div><b class="sb-n" data-count="${info.cur}">0</b><div class="sb-l">${info.cur === 1 ? "يوم متتالٍ" : "يوماً متتالياً"}${info.todayDone ? " • اليوم محسوب ✓" : " • أكمل اليوم ليُحتسب"}</div></div>
+      <div><b class="sb-n" data-count="${info.cur}">0</b><div class="sb-l">${runWord(info.cur)}${info.todayDone ? " • اليوم محسوب ✓" : " • أكمل اليوم ليُحتسب"}</div></div>
       <div class="sb-meta"><span>أفضل سلسلة <b>${info.best}</b></span><span>السماح المتبقي <b>${info.graceLeft}/${T.settings.grace}</b></span><span>الهدف التالي <b>${next}</b></span></div>
       <div class="bar"><i style="width:${Math.min(100, Math.round((info.cur / next) * 100))}%"></i></div>
       <details class="rules"><summary>كيف تُحسب السلسلة؟</summary>
-        <p>يُحتسب اليوم ملتزماً إذا أنجزت <b>${Math.round(T.settings.minRatio * 100)}%</b> من عادات اليوم على الأقل (والحد الأدنى يُحتسب إنجازاً)، أو أنجزت أولوية اليوم.</p>
-        <p><b>يوم السماح:</b> إذا فاتك يوم واحد بين يومين ملتزمين لا تنقطع السلسلة، ولك منه ${T.settings.grace} كل شهر. يومان متتاليان يقطعانها.</p>
+        <p><b>ورد القراءة:</b> سلسلة واحدة لكل قراءتك وعاداتك، وإتمام وردك يحفظ يومك وحده.</p>
+        <p>ويُحتسب اليوم أيضاً إذا أنجزت <b>${Math.round(T.settings.minRatio * 100)}%</b> من عادات اليوم على الأقل (والحد الأدنى يُحتسب إنجازاً)، أو أنجزت أولوية اليوم.</p>
+        <p><b>يوم السماح:</b> إذا فاتك يوم واحد بين يومين ملتزمين لا تنقطع السلسلة، ولك منه ${T.settings.grace} كل شهر.</p>
+        <p><b>العودة بعد الانقطاع:</b> إن انقطعت ثلاثة أيام أو أقل ثم التزمت ثلاثة متتالية، عادت إليك سلسلتك السابقة، مرة في كل شهر.</p>
         <p><b>يوم الراحة:</b> تعلنه مسبقاً أو في يومه، فلا يُحتسب ولا يقطع السلسلة.</p>
         <div class="row" style="gap:10px;flex-wrap:wrap"><label class="field" style="flex:1;min-width:140px"><span>أيام السماح شهرياً</span><select class="input" data-c="grace">${[0, 1, 2, 3, 4].map((n) => `<option ${n === T.settings.grace ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <label class="field" style="flex:1;min-width:140px"><span>نسبة اليوم الملتزم</span><select class="input" data-c="minRatio">${[0.34, 0.5, 0.75, 1].map((n) => `<option value="${n}" ${n === T.settings.minRatio ? "selected" : ""}>${Math.round(n * 100)}%</option>`).join("")}</select></label></div>
         <label class="rest-tg"><span class="switch"><input type="checkbox" data-c="linkReading" ${T.settings.linkReading ? "checked" : ""}><i></i></span><span>احتساب ورد القراءة من غرفي عادةً يومية</span></label>
+        <label class="rest-tg"><span class="switch"><input type="checkbox" data-c="readKeeps" ${T.settings.readKeeps ? "checked" : ""} ${T.settings.linkReading ? "" : "disabled"}><i></i></span><span>إتمام الورد يكفي لحفظ اليوم</span></label>
       </details>
+    </section>
+    ${weekSummary()}
+    <section class="trk-card">
+      <div class="trk-title"><h3>سجل الالتزام</h3><span class="muted tiny">آخر 12 أسبوعاً</span></div>
+      <div class="hm-wrap"><div class="hm-days">${["أحد", "", "ثلاثاء", "", "خميس", "", "سبت"].map((d) => `<small>${d}</small>`).join("")}</div>
+      <div class="hm-grid">${cells.map((d, i) => `<i class="k-${dayKind(d, info)}" style="--i:${Math.floor(i / 7) + (i % 7)}" title="${esc(d)}"></i>`).join("")}</div></div>
+      ${legend()}
     </section>${ch}`;
   }
   function challengeForm(edit = false) {
@@ -684,37 +949,42 @@ export function createTracker(K) {
   }
 
   /* ============ الرسائل ============ */
-  let qFilter = "all";
+  let qFilter = "all", qMax = 12;
   function pQuotes() {
-    const list = allQuotes().filter((q) => qFilter === "all" || (qFilter === "fav" ? T.fav.includes(q.id) : qFilter === "mine" ? q.mine : q.ctx?.includes(qFilter) || q.tags?.includes(qFilter)));
-    const chips = [["all", "الكل"], ["fav", "المفضلة"], ["mine", "رسائلي"], ...Object.entries(CONTEXTS), ...TAGS.map((t) => [t, t])];
-    return `<section class="trk-card"><div class="trk-title"><h3>رسائل الهمة</h3><button class="btn btn-primary btn-sm" data-t="newq">${I.plus} أضف عبارة أو بيتاً</button></div>
-      <p class="muted tiny" style="margin:0 0 10px">تظهر الرسائل في مواضعها: عند بدء اليوم، وعند الإنجاز، وعند الحفاظ على السلسلة، وعند التعثر. المفضلة ورسائلك تظهر أكثر من غيرها.</p>
-      <div class="q-chips">${chips.map(([k, l]) => `<button class="${qFilter === k ? "on" : ""}" data-t="qf" data-k="${esc(k)}">${esc(l)}</button>`).join("")}</div></section>
-      ${list.length ? list.map((q) => `<div class="trk-card q-item" data-key="q:${q.id}">${quoteHTML(q)}
-        <div class="q-foot"><span class="q-tags">${(q.ctx || []).map((c) => `<span>${esc(CONTEXTS[c] || c)}</span>`).join("")}${(q.tags || []).map((t) => `<span class="t">${esc(t)}</span>`).join("")}</span>
-        <span class="row" style="gap:4px">${q.mine ? `<button class="btn btn-ghost btn-sm" data-t="delq" data-id="${q.id}" aria-label="حذف">${I.trash}</button>` : ""}<button class="fav ${T.fav.includes(q.id) ? "on" : ""}" data-t="fav" data-id="${q.id}" aria-label="مفضلة" aria-pressed="${T.fav.includes(q.id)}">★</button></span></div></div>`).join("") : `<div class="trk-card trk-empty"><p>لا رسائل هنا بعد.</p></div>`}`;
+    const list = allQuotes().filter((q) => qFilter === "all" || (qFilter === "fav" ? T.fav.includes(q.id) : qFilter === "mine" ? q.mine : qFilter === "verse" ? !!lines(q) : qFilter === "nass" ? q.kind === "nass" : q.topic === qFilter || q.ctx?.includes(qFilter)));
+    const chips = [["all", "الكل"], ["fav", "المفضلة"], ["mine", "إضافاتي"], ...Object.entries(TOPICS), ["verse", "شعر"], ["nass", "آيات وأحاديث"]];
+    return `<section class="trk-card"><div class="trk-title"><h3>مختارات الهمة</h3><button class="btn btn-primary btn-sm" data-t="newq">${I.plus} أضف نصاً</button></div>
+      <p class="muted tiny" style="margin:0 0 10px">أبيات بتمامها، وأقوال وأحاديث بمصادرها. يظهر لك منها ما يناسب حالك: بداية اليوم، والإنجاز، والمداومة، والعودة. والمفضلة تظهر أكثر.</p>
+      <div class="q-chips">${chips.map(([k, l]) => `<button class="${qFilter === k ? "on" : ""}" data-t="qf" data-k="${esc(k)}" aria-pressed="${qFilter === k}">${esc(l)}</button>`).join("")}</div></section>
+      ${list.length ? `<div class="q-list">${list.slice(0, qMax).map((q) => `<div class="trk-card q-item" data-key="q:${q.id}">${quoteHTML(q)}
+        <div class="q-foot"><span class="q-tags">${q.topic ? `<span>${esc(TOPICS[q.topic])}</span>` : (q.ctx || []).map((c) => `<span>${esc(CONTEXTS[c] || c)}</span>`).join("")}</span>
+        <span class="row" style="gap:4px;flex-wrap:nowrap">${q.mine ? `<button class="btn btn-ghost btn-sm" data-t="delq" data-id="${q.id}" aria-label="حذف">${I.trash}</button>` : ""}<button class="btn btn-ghost btn-sm" data-t="copyq" data-id="${q.id}">نسخ</button><button class="fav ${T.fav.includes(q.id) ? "on" : ""}" data-t="fav" data-id="${q.id}" aria-label="مفضلة" aria-pressed="${T.fav.includes(q.id)}">★</button></span></div></div>`).join("")}</div>${list.length > qMax ? `<button class="btn btn-soft btn-block" data-t="qmore">اعرض المزيد (${list.length - qMax})</button>` : ""}` : `<div class="trk-card trk-empty"><p>${qFilter === "fav" ? "اضغط النجمة على ما يعجبك ليظهر هنا." : "لا نصوص هنا بعد."}</p></div>`}`;
   }
+  const quoteText = (q) => `${lines(q) ? lines(q).map(([a, b]) => `${a} … ${b}`).join("\n") : q.t}${q.by ? `\n— ${q.by}${q.src ? ` (${q.src})` : ""}` : ""}`;
   function quoteForm() {
-    openModal(`<h2>عبارة أو بيت جديد</h2>
+    openModal(`<h2>نص جديد</h2>
       <form class="stack" id="qf">
-        <div class="seg"><button type="button" class="on" data-qt="q">قول</button><button type="button" data-qt="v">بيت شعر</button></div>
-        <label class="field" id="q-t"><span>النص</span><textarea class="input" name="t" rows="3" maxlength="400"></textarea></label>
-        <div id="q-v" hidden class="stack"><label class="field"><span>الشطر الأول</span><input class="input" name="a" maxlength="120"></label><label class="field"><span>الشطر الثاني</span><input class="input" name="b" maxlength="120"></label></div>
+        <div class="seg"><button type="button" class="on" data-qt="q">قول</button><button type="button" data-qt="v">أبيات</button></div>
+        <label class="field"><span id="q-l">النص</span><textarea class="input" name="t" rows="4" maxlength="800"></textarea></label>
+        <small class="muted tiny" id="q-h" hidden>اكتب كل بيت في سطر، وافصل بين الشطرين بنجمة *</small>
         <label class="field"><span>القائل</span><input class="input" name="by" maxlength="60" placeholder="اتركه فارغاً إن لم تعرفه"></label>
+        <label class="field"><span>المصدر <small class="muted">(اختياري)</small></span><input class="input" name="src" maxlength="60"></label>
         <div><span class="muted tiny">متى تظهر؟</span><div class="hab-pick">${Object.entries(CONTEXTS).map(([k, l]) => `<label><input type="checkbox" name="ctx" value="${k}" ${k === "start" ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></div>
-        <div><span class="muted tiny">التصنيف والحالة</span><div class="hab-pick">${TAGS.map((t) => `<label><input type="checkbox" name="tag" value="${t}"><span>${t}</span></label>`).join("")}</div></div>
         <div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">إضافة</button></div>
       </form>`, (m, close) => {
       let qt = "q";
-      $$("[data-qt]", m).forEach((b) => (b.onclick = () => { qt = b.dataset.qt; $$("[data-qt]", m).forEach((y) => y.classList.toggle("on", y === b)); $("#q-t", m).hidden = qt === "v"; $("#q-v", m).hidden = qt !== "v"; }));
+      $$("[data-qt]", m).forEach((b) => (b.onclick = () => { qt = b.dataset.qt; $$("[data-qt]", m).forEach((y) => y.classList.toggle("on", y === b)); $("#q-h", m).hidden = qt !== "v"; $("#q-l", m).textContent = qt === "v" ? "الأبيات" : "النص"; }));
       $("#qf", m).onsubmit = (e) => {
         e.preventDefault();
-        const fd = new FormData(e.target);
-        const ctx = fd.getAll("ctx");
-        const o = { id: "m" + uid(), by: String(fd.get("by") || "").trim(), ctx: ctx.length ? ctx : ["start"], tags: fd.getAll("tag") };
-        if (qt === "v") { o.a = String(fd.get("a")).trim(); o.b = String(fd.get("b")).trim(); if (!o.a || !o.b) return toast("اكتب الشطرين", true); }
-        else { o.t = String(fd.get("t")).trim(); if (!o.t) return toast("اكتب النص", true); }
+        const fd = new FormData(e.target), ctx = fd.getAll("ctx"), t = String(fd.get("t") || "").trim();
+        if (!t) return toast("اكتب النص", true);
+        const o = { id: "m" + uid(), by: String(fd.get("by") || "").trim(), src: String(fd.get("src") || "").trim(), ctx: ctx.length ? ctx : ["start"] };
+        if (qt === "v") {
+          const v = t.split("\n").map((x) => x.split(/\s*(?:\*+|\.{3,}|…)\s*/).map((y) => y.trim()).filter(Boolean)).filter((x) => x.length);
+          if (v.some((x) => x.length !== 2)) return toast("افصل بين شطري كل بيت بنجمة *", true);
+          // قاعدة البيانات لا تقبل مصفوفة داخل مصفوفة، فيُحفظ البيت كائناً
+          o.vs = v.map(([a, b]) => ({ a, b }));
+        } else o.t = t;
         T.quotes.unshift(o);
         save();
         close();
@@ -760,8 +1030,9 @@ export function createTracker(K) {
     const t = today(), prev = dayScore(t);
     h.log ||= {};
     const was = h.log[t];
-    if (was && !mini) delete h.log[t];
-    else h.log[t] = mini ? 0.5 : 1;
+    if (was && !mini && !((h.qty || h.parts?.length) && was === 0.5)) markDay(h, t, false);
+    else if (mini) h.log[t] = 0.5;
+    else markDay(h, t, true);
     save();
     const on = !!h.log[t];
     tick(on);
@@ -769,6 +1040,33 @@ export function createTracker(K) {
     paint(false, on ? "h:" + id : null);
     if (!on) $(`[data-key="h:${id}"]`)?.classList.add("undo");
     if (on) afterDone(prev);
+  }
+  // عادة بمقدار: تُحتسب كاملة عند بلوغه، ونصف إنجاز عند بلوغ نصفه
+  function stepHabit(id, dir) {
+    const h = T.habits.find((x) => x.id === id), t = today();
+    if (!h?.qty) return;
+    const by = h.qty.n >= 50 ? 10 : h.qty.n >= 15 ? 5 : 1, prev = dayScore(t), was = val(h, t);
+    const c = Math.max(0, Math.min(h.qty.n, cntOf(h, t) + dir * by));
+    h.log ||= {};
+    (h.cnt ||= {})[t] = c;
+    if (c >= h.qty.n) h.log[t] = 1; else if (c * 2 >= h.qty.n) h.log[t] = 0.5; else delete h.log[t];
+    if (!c) delete h.cnt[t];
+    save();
+    if (dir > 0) tick(true);
+    const full = c >= h.qty.n && was !== 1;
+    paint(false, full ? "h:" + id : null);
+    if (full) afterDone(prev);
+  }
+  function toggleDay(id, d) {
+    const h = T.habits.find((x) => x.id === id);
+    if (d === today()) return hasCells(h) ? cellsModal(h, d, () => paint()) : toggleHabit(id);
+    if (!canFix(d)) return;
+    if (hasCells(h)) return cellsModal(h, d, () => paint());
+    const on = !val(h, d);
+    markDay(h, d, on);
+    if (on) { if (d < h.created) h.created = d; tick(true); }
+    save();
+    paint();
   }
   function onClick(e) {
     const tabA = e.target.closest(".trk-tabs a");
@@ -780,6 +1078,34 @@ export function createTracker(K) {
     switch (b.dataset.t) {
       case "hab": return toggleHabit(id);
       case "mini": return toggleHabit(id, true);
+      case "inc": return stepHabit(id, 1);
+      case "dec": return stepHabit(id, -1);
+      case "cell": {
+        const h = T.habits.find((y) => y.id === id), prev = dayScore(t), was = val(h, t), c0 = cellDone(h, t), c = setCell(h, t, +b.dataset.i), full = val(h, t) === 1 && was !== 1;
+        if (c > c0) { tick(true); if (navigator.vibrate) navigator.vibrate(12); }
+        paint(false, full ? "h:" + id : null);
+        $(`[data-key="h:${id}"] [data-i="${b.dataset.i}"]`)?.focus({ preventScroll: true });
+        if (full) afterDone(prev);
+        return;
+      }
+      case "fixday": return fixDay(b.dataset.d);
+      case "hfix": return toggleDay(id, b.dataset.d);
+      case "habinfo": return habitInfo(T.habits.find((h) => h.id === id));
+      case "pack": return addPack(Number(b.dataset.i));
+      case "roomgoal": {
+        const r = (state.rooms || []).find((y) => y.code === b.dataset.code);
+        if (!r) return;
+        const g = { id: uid(), created: t, done: false, title: `ختم ${r.book?.title || r.name}`.slice(0, 100), why: "", term: "short", due: "", steps: [], link: { type: "room", code: r.code, pct: r.myPercent, end: r.endDate, book: r.book?.title || r.name } };
+        T.goals.push(g); save(); sfx.card(); paint(false, "g:" + g.id);
+        return toast("صار هدفاً، ويتحدث وحده مع وردك");
+      }
+      case "ginc": case "gdec": {
+        const g = T.goals.find((y) => y.id === id), up = b.dataset.t === "ginc";
+        g.link.v = Math.max(0, Math.min(g.link.n, (g.link.v || 0) + (up ? 1 : -1)));
+        save(); tick(up);
+        return paint(false, up ? "g:" + id : null);
+      }
+      case "copyq": { const q = allQuotes().find((y) => y.id === id); return navigator.clipboard?.writeText(quoteText(q)).then(() => toast("نُسخ النص"), () => toast("تعذّر النسخ", true)); }
       case "topdone": {
         const prev = dayScore(t);
         x.topDone = !x.topDone;
@@ -791,14 +1117,14 @@ export function createTracker(K) {
       }
       case "task": { const k = x.tasks.find((y) => y.id === id); k.done = !k.done; save(); tick(k.done); return paint(false, k.done ? "k:" + id : null); }
       case "deltask": x.tasks = x.tasks.filter((y) => y.id !== id); save(); return paint();
-      case "rate": x.rating = Number(b.dataset.n); save(); tick(true); paint(); return $$(".stars button").slice(0, x.rating).forEach((s, i) => { s.style.animationDelay = i * 40 + "ms"; s.classList.add("pop"); });
+      case "rate": x.rating = Number(b.dataset.n); save(); tick(true); return paint();
       case "newhab": return habitForm();
       case "pickopen": return pickerModal();
       case "pickadd": { const root = $("#pick-card"); if (root && addPicked(root)) paint(true); return; }
       case "tpl": return habitForm(null, HABIT_TEMPLATES[b.dataset.i]);
       case "edithab": return habitForm(T.habits.find((h) => h.id === id));
       case "unarch": { const h = T.habits.find((y) => y.id === id); delete h.archivedAt; save(); return paint(); }
-      case "newgoal": return goalForm(null, b.dataset.term || "short");
+      case "newgoal": return goalForm(null, "short", b.dataset.k || "steps");
       case "editgoal": return goalForm(T.goals.find((g) => g.id === id));
       case "step": { const g = T.goals.find((y) => y.id === b.dataset.g), s = g.steps.find((y) => y.id === id); s.done = !s.done; save(); tick(s.done); return paint(false, s.done ? "s:" + id : null); }
       case "goaldone": { const g = T.goals.find((y) => y.id === id); g.done = true; g.doneAt = t; save(); confetti(); sfx.stamp(); paint(); return popQuote("done", "تحقق هدفك، بارك الله لك", true); }
@@ -818,7 +1144,8 @@ export function createTracker(K) {
         return;
       }
       case "remdel": T.settings.reminders = (T.settings.reminders || []).filter((r) => r.id !== id); save(); return paint();
-      case "qf": qFilter = b.dataset.k; return paint(true);
+      case "qf": qFilter = b.dataset.k; qMax = 12; return paint(true);
+      case "qmore": qMax += 20; return paint();
       case "fav": T.fav = T.fav.includes(id) ? T.fav.filter((y) => y !== id) : [...T.fav, id]; save(); paint(); if (T.fav.includes(id)) { burst($(`[data-key="q:${id}"] .fav`)); sfx.sticker(); } return;
       case "delq": T.quotes = T.quotes.filter((q) => q.id !== id); T.fav = T.fav.filter((y) => y !== id); save(); return paint();
     }
@@ -845,6 +1172,7 @@ export function createTracker(K) {
     if (c === "rest") { dayW(t).rest = el.checked; save(); return paint(); }
     if (c === "grace") { T.settings.grace = Number(el.value); save(); return paint(); }
     if (c === "minRatio") { T.settings.minRatio = Number(el.value); save(); return paint(); }
+    if (c === "readKeeps") { T.settings.readKeeps = el.checked; save(); return paint(); }
     if (c === "linkReading") { T.settings.linkReading = el.checked; save(); return paint(); }
   }
   document.addEventListener("submit", (e) => {
@@ -860,16 +1188,57 @@ export function createTracker(K) {
     $(".task-add input")?.focus();
   });
 
-  // ملخص صغير للرئيسية
+  // بطاقة الرئيسية: عادات اليوم تُسجَّل منها مباشرة
+  let homePulled = null;
+  const firstPull = () => (T.fresh ? (homePulled ||= pull()) : Promise.resolve(false));
   function homeCard() {
     if (!state.user) return "";
     load();
-    const info = streakInfo(), sc = dayScore(today()), x = day(today());
-    return `<a class="card trk-home" href="#/track">
-      <div class="th-flame ${info.cur ? "lit" : ""}">${I.fire}<b>${info.cur}</b></div>
-      <div class="th-txt"><b>${T.habits.length || x.top ? `عادات اليوم ${sc.done}/${sc.total}` : "المتابعة اليومية"}</b><small>${x.top ? `${x.topDone ? "✓ " : ""}الأولوية: ${esc(x.top)}` : T.habits.length ? "اكتب أولوية يومك" : "ابدأ عاداتك وتحدي التسعين"}</small></div>
-      <span class="th-go">${I.next}</span></a>`;
+    if (T.fresh && !homePulled) {
+      firstPull().then((ok) => { const el = $(".trk-home"); if (ok && el) { const t = document.createElement("template"); t.innerHTML = homeCard(); el.replaceWith(t.content.firstElementChild); } });
+    }
+    const t = today(), info = streakInfo(), hs = dailyOn(t), n = hs.filter((h) => val(h, t)).length;
+    const show = [...hs].sort((a, b) => !!val(a, t) - !!val(b, t)).slice(0, 4);
+    return `<div class="card trk-home">
+      <a class="th-top" href="#/track"><div class="th-flame ${info.cur ? "lit" : ""}">${I.fire}<b>${info.cur}</b></div>
+      <div class="th-txt"><b>${hs.length ? (n === hs.length ? "أتممت عادات اليوم" : `عادات اليوم ${n} من ${hs.length}`) : "المتابعة والعادات"}</b><small>${info.back ? `بقي ${nDays(info.back.need)} وتعود سلسلتك` : hs.length ? (day(t).top ? esc(day(t).top) : info.cur ? `سلسلتك ${nDays(info.cur)}` : "سلسلتك تبدأ اليوم") : "ابدأ بعادة واحدة صغيرة"}</small></div>
+      <span class="th-go">${I.next}</span></a>
+      ${show.length ? `<div class="th-habits">${show.map((h) => `<button class="${val(h, t) ? "on" : ""}" data-act="habtick" data-id="${h.id}" aria-pressed="${!!val(h, t)}">${val(h, t) === 1 || (val(h, t) && !hasCells(h)) ? I.check : `<i>${esc(h.icon || "•")}</i>`}<span>${esc(h.name)}</span>${hasCells(h) ? `<small>${cellDone(h, t)} من ${cellN(h)}</small>` : ""}</button>`).join("")}</div>` : ""}</div>`;
+  }
+  // تسجيل عادة من الرئيسية، وترجع true إن تمت
+  function tickHome(id, redraw) {
+    load();
+    const h = T.habits.find((x) => x.id === id), t = today();
+    if (!h) return false;
+    if (hasCells(h)) return cellsModal(h, t, redraw), null;
+    const was = !!val(h, t);
+    markDay(h, t, !was);
+    if (!was) tick(true);
+    save();
+    return !was;
   }
 
-  return { render, homeCard };
+  // خطة اللحاق تُحفظ في مستند المتابعة، وهو لصاحبه وحده، فلا يراها أحد في الغرفة
+  const plans = {
+    get(code) { load(); return T.catchup?.[code] || null; },
+    set(code, p) {
+      load();
+      T.catchup ||= {};
+      if (p) T.catchup[code] = p; else delete T.catchup[code];
+      save();
+    },
+    // من لا ورد عليه اليوم وأتمّ نصيبه من اللحاق، حُسب له يومه
+    effort(on) {
+      load();
+      const t = today();
+      if ((state.rooms || []).some((r) => r.recent && t in r.recent)) return;
+      if (on) (T.days[t] ||= {}).read = 1; else if (T.days[t]) delete T.days[t].read;
+      save();
+    },
+    // جهاز جديد: ننتظر نسخة الخادم ثم نعيد الرسم
+    ready: (cb) => { load(); firstPull().then((ok) => ok && cb()); },
+  };
+  // أيام القارئ الملتزمة هذا الأسبوع، لبطاقة آخر الأسبوع في الرئيسية
+  const weekDays = () => { load(); const t = today(), s = weekStart(t); return Array.from({ length: 7 }, (_, i) => S.addDays(s, i)).filter((d) => d <= t && committed(d)).length; };
+  return { render, homeCard, tickHome, plans, weekDays };
 }

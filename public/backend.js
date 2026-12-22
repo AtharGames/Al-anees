@@ -105,7 +105,7 @@ const data = async (ref) => {
   return s.exists() ? s.data() : null;
 };
 
-/* ============ الدخول بقوقل ============ */
+/* ============ الدخول بحساب Google ============ */
 // نوع الحساب: google أو email (بريد حقيقي) أو user (اسم مستخدم فقط)
 export function authKind() {
   const u = auth.currentUser;
@@ -136,12 +136,12 @@ export async function googleSignIn() {
       await signInWithRedirect(auth, pv);
       return { redirect: true };
     }
-    if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") throw new HttpError(499, "أُلغي الدخول بقوقل");
-    if (c === "auth/unauthorized-domain") throw new HttpError(403, "الدخول بقوقل غير مفعّل لهذا النطاق بعد");
+    if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") throw new HttpError(499, "أُلغي الدخول بحساب Google");
+    if (c === "auth/unauthorized-domain") throw new HttpError(403, "الدخول بحساب Google غير مفعّل لهذا النطاق بعد");
     if (c === "auth/account-exists-with-different-credential") throw new HttpError(409, "هذا البريد مسجّل بكلمة مرور، ادخل بالبريد وكلمة المرور");
     if (c === "auth/network-request-failed") throw new HttpError(503, "تعذّر الاتصال، تحقق من الإنترنت");
     console.error(er);
-    throw new HttpError(500, "تعذّر الدخول بقوقل، حاول مرة أخرى");
+    throw new HttpError(500, "تعذّر الدخول بحساب Google، حاول مرة أخرى");
   }
 }
 // العودة من الدخول بإعادة التوجيه (حين تُحجب النافذة المنبثقة)
@@ -287,17 +287,45 @@ function sanitizeDuties(d) {
   return { roles, weeks };
 }
 
+// ورد اليوم والمتأخر بتوقيت جهاز القارئ، لتعرضه الرئيسية دون فتح الغرفة
+function wirdOf(room, me, doneSet) {
+  const n = new Date(), p = (x) => String(x).padStart(2, "0");
+  const today = `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`;
+  let since = "";
+  if (me?.joinedAt) { const j = new Date(me.joinedAt); since = `${j.getFullYear()}-${p(j.getMonth() + 1)}-${p(j.getDate())}`; }
+  const slim = (d) => (d ? { date: d.date, from: d.from, to: d.to, label: d.label || "" } : null);
+  const i = room.schedule.findIndex((d) => d.date === today);
+  const late = room.schedule.filter((d) => d.date < today && d.date >= since && !doneSet.has(d.date));
+  return {
+    day: today,
+    entry: slim(room.schedule[i]),
+    index: i + 1,
+    next: slim(room.schedule.find((d) => d.date > today)),
+    late: late.length,
+    lateList: late.slice(0, 40).map(slim),
+  };
+}
+// صفحات أوراد هذا الأسبوع (من الأحد) المقروءة والمستحقة، ومثلها من الأسبوع الماضي حتى اليوم نفسه
+function weekOf(room, doneSet, today) {
+  const add = (d, n) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  const s = add(today, -new Date(today + "T12:00:00Z").getUTCDay());
+  const sum = (a, b, all) => room.schedule.filter((d) => d.date >= a && d.date <= b && (all || doneSet.has(d.date))).reduce((n, d) => n + d.to - d.from + 1, 0);
+  return { s, read: sum(s, today), due: sum(s, today, true), prev: sum(add(s, -7), add(today, -7)) };
+}
 function roomSummary(room, me, memberCount) {
   const total = totalPages(room);
   const doneSet = new Set(me?.done ?? []);
   const donePages = room.schedule.filter((d) => doneSet.has(d.date)).reduce((s, d) => s + (d.to - d.from + 1), 0);
   const t = Date.parse(todayUTC());
+  const wird = me ? wirdOf(room, me, doneSet) : null;
   return {
     code: room.code, name: room.name, book: room.book, coverV: room.cover || null, owner: room.owner,
     isAdmin: me ? room.owner === me.username || (room.admins || []).includes(me.username) : false,
     days: room.schedule.length, startDate: room.schedule[0]?.date, endDate: room.schedule[room.schedule.length - 1]?.date,
     totalPages: total, myPercent: total ? Math.round((donePages / total) * 100) : 0, memberCount, private: !!room.private,
     libId: room.book?.libId ?? null,
+    wird,
+    week: wird ? weekOf(room, doneSet, wird.day) : null,
     recent: Object.fromEntries(room.schedule.filter((d) => Math.abs(Date.parse(d.date) - t) <= 2 * 864e5).map((d) => [d.date, doneSet.has(d.date) ? 1 : 0])),
   };
 }
@@ -310,6 +338,7 @@ async function removeMember(code, target) {
   await b.commit();
 }
 
+const benefits = (items) => items.filter((n) => n.kind !== "q").length; // أسئلة المشرف لا تُعدّ في فوائده
 async function loadNotes(code) {
   const [ns, ls] = await Promise.all([getDocs(D.notesCol(code)), getDocs(D.likesCol(code))]);
   const likes = {};
@@ -545,7 +574,7 @@ async function route(path, M, inp) {
     }
     return { token: m.uid, user: publicUser(m.user), mustChange: !!m.user.mustChange };
   }
-  // إكمال الملف بعد الدخول بقوقل أو بالبريد لأول مرة
+  // إكمال الملف بعد الدخول بحساب Google أو بالبريد لأول مرة
   if (a === "auth" && b === "profile") {
     await authReady;
     const fu = auth.currentUser;
@@ -628,7 +657,7 @@ async function route(path, M, inp) {
   if (a === "me" && b === "password") {
     const next = String(inp.newPassword ?? "");
     if (next.length < 6) fail(400, "كلمة المرور الجديدة 6 خانات على الأقل");
-    if (authKind() === "google") fail(400, "حسابك مرتبط بقوقل فلا يحتاج كلمة مرور");
+    if (authKind() === "google") fail(400, "حسابك مرتبط بحساب Google فلا يحتاج كلمة مرور");
     try {
       if (!user.mustChange) await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email || (await emailOf(me)), String(inp.currentPassword ?? "")));
       await updatePassword(auth.currentUser, next);
@@ -746,8 +775,9 @@ async function route(path, M, inp) {
     const code = cleanCode(b);
     const room = unpackRoom(await loadRoom(code));
     if (room.private && room.owner !== me) fail(404, "لا توجد غرفة بهذا الرمز");
+    // عدد المشاركين لا تتيحه القواعد لغير الأعضاء، فلا نطلبه حتى لا يظهر خطأ 403
     let count = null;
-    try { count = await countOf(D.members(code)); } catch {}
+    if ((user?.rooms || []).includes(code)) try { count = await countOf(D.members(code)); } catch {}
     return { room: { ...roomSummary(room, null, count), locked: !!room.locked } };
   }
   if (a === "rooms" && b) {
@@ -866,13 +896,15 @@ async function route(path, M, inp) {
       const entry = room.schedule.find((x) => x.date === date);
       const rec = (await data(D.notes(code, me))) || { username: me, items: [] };
       if (rec.items.length >= 400) fail(400, "وصلت للحد الأعلى من الفوائد في هذه الغرفة");
-      const shared = !!inp.share && !!room.book?.libId;
-      const note = { id: `${uk(me)}.${randHex(4)}`, date, from: entry?.from ?? null, to: entry?.to ?? null, text, createdAt: Date.now(), shared };
+      // سؤال الورد للمشرف (kind: q)، والجواب عنه (re: معرّف السؤال): كلاهما في مستند صاحبه نفسه
+      const isQ = inp.kind === "q" && isAdmin, re = typeof inp.re === "string" ? inp.re.slice(0, 140) : "";
+      const shared = !!inp.share && !!room.book?.libId && !isQ && !re;
+      const note = { id: `${uk(me)}.${randHex(4)}`, date, from: entry?.from ?? null, to: entry?.to ?? null, text, createdAt: Date.now(), shared, ...(isQ ? { kind: "q" } : re ? { re } : {}) };
       if (shared) await addLibNote(room.book.libId, me, user.displayName, note, code);
       rec.displayName = user.displayName;
       rec.items.push(note);
       await setDoc(D.notes(code, me), rec);
-      await updateDoc(D.member(code, me), { notesCount: rec.items.length });
+      await updateDoc(D.member(code, me), { notesCount: benefits(rec.items) });
       return { note: { ...note, username: me, displayName: user.displayName, likes: [] } };
     }
     if (c === "notes" && d && !e && M === "DELETE") {
@@ -884,7 +916,7 @@ async function route(path, M, inp) {
       rec.items = rec.items.filter((n) => n.id !== d);
       await setDoc(D.notes(code, owner), rec);
       if (gone?.shared && room.book?.libId) await removeLibNote(room.book.libId, owner, d).catch(() => {});
-      if (owner === me) await updateDoc(D.member(code, me), { notesCount: rec.items.length }).catch(() => {});
+      if (owner === me) await updateDoc(D.member(code, me), { notesCount: benefits(rec.items) }).catch(() => {});
       return { ok: true };
     }
     if (c === "notes" && d && e === "share") {
