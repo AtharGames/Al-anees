@@ -1,8 +1,8 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { VERSES, QUOTES, CHEERS, pickDaily } from "./content.js";
-import * as S from "./schedule.js";
-import { createTracker } from "./track.js";
-import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=22";
+import * as S from "./schedule.js?v=22";
+import { createTracker } from "./track.js?v=22";
+import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=22";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -379,19 +379,29 @@ function ring(percent, label = "إنجازي", light = false, size = 112) {
 }
 
 function verseHTML(v) {
-  const line = (a, b) => `<span class="h">${esc(a)}</span><span class="sep">✦</span><span class="h">${esc(b)}</span>`;
-  return `<div class="verse">${line(v.a, v.b)}${v.a2 ? "<br>" + line(v.a2, v.b2) : ""}<cite>— ${esc(v.by)}</cite></div>`;
+  return `<div class="verse">${v.v.map(([a, b]) => `<p><span class="h">${esc(a)}</span><span class="h">${esc(b)}</span></p>`).join("")}<cite>${esc(v.by)}${v.src ? ` <small>(${esc(v.src)})</small>` : ""}</cite></div>`;
 }
-function inspireHTML(salt = 0) {
-  const v = pickDaily(VERSES, salt);
-  const q = pickDaily(QUOTES, salt + 3);
-  return `<div class="inspire">
-    <div class="card verse-card"><div class="card-title" style="justify-content:center"><span class="ic">${I.feather}</span><h3>بيت يرفع الهمة</h3></div>${verseHTML(v)}</div>
-    <div class="card quote-card"><div class="card-title"><span class="ic">${I.quote}</span><h3>من أقوال العلماء</h3></div>
-      <p class="quote">${esc(q.t)}</p>
-      <div class="quote-by">— ${esc(q.by)}${q.src ? `<span class="muted" style="font-weight:500">(${esc(q.src)})</span>` : ""}<span class="tag">${esc(q.tag)}</span></div></div>
-  </div>`;
+// قطع قصيرة عن الكتاب والعلم للمواضع الضيقة، كاملةً دون بتر
+const BOOK_VERSES = VERSES.filter((x) => (x.topic === "book" || x.topic === "ilm") && x.v.length <= 2);
+// موضوع لكل يوم: أبيات بتمامها وقول من الموضوع نفسه، وزر «غيرها» ينتقل إلى موضوع آخر
+function inspireHTML(shift = 0) {
+  const { topic, verse, quote: q } = dailyPair(shift);
+  return `<section class="inspire2 card" data-shift="${shift}">
+    <div class="in-h"><h3>${esc(TOPICS[topic])}</h3><button class="btn btn-ghost btn-sm" data-inspire>غيرها ${I.next}</button></div>
+    <div class="in-b">${verseHTML(verse)}
+    <div class="in-q"><p class="quote">${esc(q.t)}</p><div class="quote-by">${esc(q.by)}${q.src ? ` <span class="muted" style="font-weight:500">(${esc(q.src)})</span>` : ""}</div></div></div>
+  </section>`;
 }
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-inspire]"), box = b?.closest(".inspire2");
+  if (!box) return;
+  const t = document.createElement("template");
+  t.innerHTML = inspireHTML(Number(box.dataset.shift) + 1);
+  const el = t.content.firstElementChild;
+  el.classList.add("in-new");
+  box.replaceWith(el);
+  el.querySelector("[data-inspire]").focus({ preventScroll: true });
+});
 
 function topbar() {
   const u = state.user;
@@ -565,7 +575,7 @@ function router() {
 
 /* ================= الدخول والتسجيل ================= */
 function renderAuth(mode = "", reason = "") {
-  const v = pickDaily(VERSES);
+  const v = pickDaily(BOOK_VERSES);
   const pendingJoin = sessionStorage.getItem("anees.join");
   // الضيف القادم برابط دعوة جديد غالباً: نبدأ بالتسجيل، إلا إن سبق له الدخول من هذا الجهاز
   mode ||= pendingJoin && !LS.get("lastUser") ? "register" : "login";
@@ -580,7 +590,7 @@ function renderAuth(mode = "", reason = "") {
       <div class="features">
         <div class="feature"><b>${I.key}</b>غرف قراءة برمز خاص</div>
         <div class="feature"><b>${I.spark}</b>تقسيم ذكي للصفحات والفهرس</div>
-        <div class="feature"><b>${I.users}</b>معدل إنجاز كل مشارك</div>
+        <div class="feature"><b>${I.users}</b>متابعة تحفّز ولا تُحرج</div>
         <div class="feature"><b>${I.cal}</b>مراعاة الإجازات وأيام الراحة</div>
       </div>
     </section>
@@ -608,7 +618,7 @@ function renderAuth(mode = "", reason = "") {
         <div class="or-line"><span>أو</span></div>
         <button class="btn btn-ghost btn-block" data-act="guest" type="button">${I.library} ${state.guest ? "متابعة التصفح كضيف" : "تصفّح كضيف"}</button>
         <div class="muted tiny" style="text-align:center;margin-top:-6px">تطّلع على المكتبة والكتب وفهارسها، وتسجّل متى أردت إنشاء غرفة أو بدء قراءة</div>
-        <div class="verse" style="font-size:16px;text-align:center;opacity:.85">${esc(v.a)} <span class="sep">✦</span> ${esc(v.b)}</div>
+        <div class="auth-verse">${verseHTML(v)}</div>
       </div>
     </section>
   </div>`;
@@ -727,7 +737,7 @@ function navBar(active) {
 }
 
 function renderGuestHome() {
-  const v = pickDaily(VERSES), q = pickDaily(QUOTES);
+  const v = pickDaily(BOOK_VERSES), q = pickDaily(QUOTES);
   app.innerHTML = `${topbar()}<main class="wrap view with-nav">
     <section class="home-hero">
       <div class="date">${esc(fWeekday.format(new Date()))} • ${esc(hijri(S.todayISO(), true))}</div>
@@ -745,7 +755,7 @@ function renderGuestHome() {
       <div class="card"><b>${I.library} مكتبة الشاملة</b><p>آلاف الكتب بفهارسها وأغلفتها، وقارئ داخل الموقع.</p></div>
       <div class="card"><b>${I.spark} فوائد وأوسمة</b><p>دوّن فوائد وردك وشاركها، واكسب أوسمة الاستمرار.</p></div>
     </div>
-    <div class="card quote-card" style="margin-top:16px"><div class="verse" style="text-align:center">${esc(v.a)} <span class="sep">✦</span> ${esc(v.b)}</div></div>
+    <div class="card quote-card" style="margin-top:16px">${verseHTML(v)}</div>
     <div class="card quote-card" style="margin-top:12px"><p style="margin:0;font-family:var(--classic);font-size:17px;line-height:1.9">«${esc(q.t)}»</p><div class="muted tiny" style="margin-top:6px">— ${esc(q.by)}</div></div>
   </main>${footer()}${navBar("home")}`;
 }
@@ -868,6 +878,11 @@ async function renderHome() {
   actions.join = () => openJoin();
   actions.add = () => openAdd();
   actions.wird = (el) => tickWird(el.dataset.c);
+  actions.habtick = (el) => {
+    const on = tracker.tickHome(el.dataset.id);
+    draw(true);
+    if (on) toast("سُجّلت، زادك الله ثباتاً");
+  };
   actions.wread = async (el) => {
     setBusy(el, true);
     try {
@@ -3183,9 +3198,10 @@ function buildReport() {
     L.push(`✍️ *فائدة الأسبوع* (${weekNotes.length} فوائد هذا الأسبوع):`);
     L.push(`«${top.text.length > 220 ? top.text.slice(0, 220) + "…" : top.text}» — ${top.displayName}`);
   }
-  const v = pickDaily(VERSES, 5);
+  const v = pickDaily(BOOK_VERSES, 5);
   L.push("");
-  L.push(`«${v.a} … ${v.b}» — ${v.by}`);
+  v.v.forEach(([a, b]) => L.push(`${a} … ${b}`));
+  L.push(`— ${v.by}`);
   L.push("");
   L.push(`🔗 الغرفة: ${APP_URL}?join=${room.code}`);
   return L.join("\n");

@@ -73,8 +73,10 @@ function trackerDue(T, date, now, wd, sent) {
     if (day.rest && r.kind !== "custom") continue;
     let p = null;
     if (r.kind === "start") {
-      const q = TQ.filter((x) => x.ctx.includes("start"))[Math.floor(Date.parse(date) / 864e5) % TQ.filter((x) => x.ctx.includes("start")).length];
-      p = { title: "ابدأ يومك بنيّة", body: `${day.top ? `أولويتك: ${day.top}` : "اكتب أولوية اليوم التي لا تقبل التأجيل"}\n${q.t || q.a + " … " + q.b}`, tag: "anees-start" };
+      // الإشعار ضيق: بيت مفرد أو قول قصير، ولا يُقتطع بيت من قطعة
+      const pool = TQ.filter((x) => x.ctx.includes("start") && (x.v ? x.v.length === 1 : x.t.length <= 110));
+      const q = pool[Math.floor(Date.parse(date) / 864e5) % pool.length];
+      p = { title: "ابدأ يومك بنيّة", body: `${day.top ? `أولويتك: ${day.top}` : "اكتب أولوية اليوم التي لا تقبل التأجيل"}\n${q.t || q.v[0].join(" … ")}`, tag: "anees-start" };
     } else if (r.kind === "left") {
       if (!open.length && (!day.top || day.topDone)) continue; // أنجز كل شيء: لا داعي للتذكير
       p = { title: open.length ? `بقي لك ${open.length === 1 ? "عادة واحدة" : open.length === 2 ? "عادتان" : open.length + " عادات"} اليوم` : "أولوية اليوم تنتظرك", body: open.length ? open.map((h) => h.name).join("، ") : day.top, tag: "anees-left" };

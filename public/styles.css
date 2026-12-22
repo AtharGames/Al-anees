@@ -208,7 +208,6 @@ a { color: var(--strong-2); }
 .home-hero .date { color: var(--gold-2); font-weight: 700; font-size: 14px; }
 .home-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
 
-.inspire { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
 .verse-card { position: relative; overflow: hidden; text-align: center; padding: 26px 22px; }
 .verse-card::after { content: ""; position: absolute; inset: auto -40px -40px auto; width: 140px; height: 140px; background: var(--pattern); opacity: 0.35; border-radius: 50%; }
 .verse { font-family: var(--classic); font-size: 21px; line-height: 2.1; color: var(--strong); }
@@ -446,7 +445,6 @@ a { color: var(--strong-2); }
   .auth-hero .features { display: none; }
   .auth-side { padding: 22px 16px 40px; margin-top: -26px; }
   .auth-card { position: relative; z-index: 2; }
-  .inspire { grid-template-columns: 1fr; }
   .stats, .summary { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 560px) {
@@ -468,8 +466,6 @@ a { color: var(--strong-2); }
   .verse { font-size: 19px; }
   .preview .hn { display: none; }
   .preview th, .preview td { padding: 9px 8px; }
-  .verse .h { display: block; }
-  .verse .sep { display: none; }
   .tabs button { font-size: 13.5px; padding: 10px 8px; }
   .tabs button svg { display: none; }
 }
@@ -903,3 +899,32 @@ html.reading, html.reading body { overflow: hidden; }
 }
 .only-you + .leader { margin-top: 14px; }
 .alert.calm .day .p, .alert.calm .day .dnum b { color: var(--text); }
+
+/* ============ مختارات اليوم: قطعة كاملة وقول من موضوعها ============ */
+.inspire2 { margin-top: 18px; padding: 20px 22px 22px; position: relative; overflow: hidden; }
+.inspire2::after { content: ""; position: absolute; inset: auto auto -60px -60px; width: 190px; height: 190px; background: var(--pattern); opacity: 0.28; border-radius: 50%; pointer-events: none; }
+.in-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.in-h h3 { margin: 0; font-size: 17px; color: var(--strong); }
+.in-b { display: grid; gap: 18px; position: relative; z-index: 1; }
+.in-q { border-top: 1px solid var(--line); padding-top: 16px; }
+.in-q .quote { margin: 0 0 8px; }
+.in-new { animation: inNew 0.34s var(--e-out, ease-out); }
+@keyframes inNew { from { opacity: 0; transform: translateY(8px); } }
+/* البيت: شطران متقابلان على العريض، ومتتاليان بإزاحة على الجوال */
+.verse p { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; text-align: center; line-height: 2; }
+.verse .h { padding: 0; }
+.verse { text-align: center; }
+.verse cite small { font-weight: 500; }
+@media (max-width: 640px) {
+  .verse p { grid-template-columns: 1fr; line-height: 1.75; padding: 5px 0; }
+  .verse p + p { border-top: 1px dashed var(--line); }
+  .verse .h { display: block; text-align: right; }
+  .verse .h + .h { text-align: left; }
+  .in-b .verse { max-width: 330px; width: 100%; margin-inline: auto; }
+}
+@media (min-width: 861px) {
+  .in-b { grid-template-columns: 1.25fr 1fr; align-items: center; gap: 34px; }
+  .in-q { border-top: 0; padding: 4px 28px 4px 0; border-inline-start: 1px solid var(--line); padding-inline-start: 30px; }
+}
+.auth-verse { margin-top: 6px; }
+.auth-verse .verse { font-size: 16px; }

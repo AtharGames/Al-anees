@@ -1,9 +1,9 @@
 // عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
-const VERSION = "anees-v21";
-const SHELL = ["./", "app.js?v=21", "styles.css?v=21", "splash.css?v=21", "splash.js?v=21", "content.js", "schedule.js", "track.js", "track-content.js", "backend.js", "motion.css?v=21", "track.css?v=21", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
+const VERSION = "anees-v22";
+const SHELL = ["./", "app.js?v=22", "styles.css?v=22", "splash.css?v=22", "splash.js?v=22", "content.js?v=22", "schedule.js?v=22", "track.js?v=22", "track-content.js?v=22", "backend.js?v=22", "motion.css?v=22", "track.css?v=22", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {}));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).catch(() => {}));
   self.skipWaiting();
 });
 
@@ -32,7 +32,8 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin) return;
   // ملفات التطبيق: من الشبكة أولاً ليصل كل تحديث، ومن الذاكرة عند انقطاع الاتصال
   e.respondWith(
-    fetch(req)
+    // no-cache: يسأل الخادم عن النسخة الأحدث، فلا تختلط ملفات إصدارين
+    (req.mode === "navigate" ? fetch(req) : fetch(req.url, { cache: "no-cache", credentials: "same-origin" }))
       .then((res) => {
         if (res.ok) caches.open(VERSION).then((c) => c.put(req, res.clone()));
         return res;
