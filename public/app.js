@@ -397,7 +397,7 @@ function topbar() {
   const u = state.user;
   return `<header class="topbar"><div class="wrap">
     <a class="brand" href="#/"><img class="brand-mark" src="brand/mark.svg" alt="" /><span class="logo-mark">الأنِيس</span><small>رفيقك في القراءة</small></a>
-    ${u ? `<div class="row" style="gap:8px;flex-wrap:nowrap">${state.isSiteAdmin ? `<a class="btn btn-on-dark btn-sm" href="#/admin" title="لوحة مدير الموقع">🛡️ <span class="hide-sm">لوحة المدير</span></a>` : ""}<button class="user-chip" data-act="profile" aria-label="الحساب"><span>${esc(u.displayName.split(" ")[0])}</span>${avatar(u.displayName)}</button></div>` : state.guest ? `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="guest-badge">ضيف</span><button class="btn btn-gold btn-sm" data-act="signin">دخول / تسجيل</button></div>` : ""}
+    ${u ? `<div class="row" style="gap:8px;flex-wrap:nowrap">${state.isSiteAdmin ? `<a class="btn btn-on-dark btn-sm" href="#/admin" title="لوحة مدير الموقع">🛡️ <span class="hide-sm">لوحة المدير</span></a>` : ""}<button class="user-chip" data-act="profile" aria-label="الحساب"><span>${esc(firstName(u.displayName))}</span>${avatar(u.displayName)}</button></div>` : state.guest ? `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="guest-badge">ضيف</span><button class="btn btn-gold btn-sm" data-act="signin">دخول / تسجيل</button></div>` : ""}
   </div></header>`;
 }
 const footer = () => `<footer class="footer"><img src="brand/mark.svg" alt="" style="width:44px;height:44px;margin:0 auto 4px;display:block;background:#0c2a29;border-radius:12px;padding:4px" /><div class="logo-mark dark">الأنِيس</div><div style="margin-top:6px">«وخيرُ جليسٍ في الزمانِ كتابُ» — المتنبي</div></footer>`;
@@ -476,6 +476,12 @@ const GUEST_REASONS = {
   join: "سجّل حسابك لتنضم إلى الغرفة",
 };
 // إجراءات تحتاج حساباً: تظهر للضيف نافذة تدعوه للتسجيل
+// الاسم الأول، مع إبقاء الكنى والأسماء المركبة كاملة (أبو عمر، عبد الله)
+const firstName = (n) => {
+  const w = String(n || "").trim().split(/\s+/);
+  return /^(أبو|ابو|أم|ام|ابن|بن|عبد|أبا|آل)$/.test(w[0]) && w[1] ? `${w[0]} ${w[1]}` : w[0];
+};
+const booksWord = (n) => (n === 1 ? "كتاب واحد" : n === 2 ? "كتابان" : `${num(n)} ${n % 100 >= 3 && n % 100 <= 10 ? "كتب" : n % 100 >= 11 ? "كتاباً" : "كتاب"}`);
 const GUEST_BLOCK = { shelfset: "سجّل حسابك لتضيف الكتاب إلى كتبي", editlib: "سجّل حسابك لتعديل بيانات الكتاب", addbook: "سجّل حسابك لتضيف كتاباً", join: "سجّل حسابك لتنضم إلى غرفة برمز", newroom: "سجّل حسابك لتنشئ غرفة قراءة" };
 function askSignup(reason) {
   openModal(`<h2 style="display:flex;align-items:center;gap:8px">${I.key} يلزم حساب</h2>
@@ -502,7 +508,14 @@ const globalActions = {
   profile: () => openProfile(),
 };
 
-window.addEventListener("hashchange", router);
+// كل شاشة جديدة تبدأ من أعلاها
+let lastPath = "";
+window.addEventListener("hashchange", () => {
+  const p = location.hash.split("?")[0];
+  if (p !== lastPath) window.scrollTo(0, 0);
+  lastPath = p;
+  router();
+});
 const tracker = createTracker({
   $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app, WEEKDAYS,
   bcall: backend,
@@ -634,7 +647,7 @@ function authDone(r, isLogin) {
   if (r.needProfile) return completeProfile(r);
   saveAuth(r.token, r.user);
   if (r.mustChange) sessionStorage.setItem("anees.mustChange", "1");
-  toast(isLogin ? `مرحباً ${r.user.displayName.split(" ")[0]} 🌿` : "أهلاً بك في الأنِيس 🌿");
+  toast(isLogin ? `مرحباً ${firstName(r.user.displayName)} 🌿` : "أهلاً بك في الأنِيس 🌿");
   const after = sessionStorage.getItem("anees.after");
   sessionStorage.removeItem("anees.after");
   if (after && after !== location.hash) navigate(after);
@@ -830,7 +843,7 @@ async function renderHome() {
       <section class="home-hero desk">
         <div class="desk-top">
           <div><div class="date">${esc(fWeekday.format(new Date()))} ${esc(hijri(t, true))}<span class="greg"> • ${esc(fFull.format(new Date()))}</span></div>
-          <h1>${greet} يا ${esc(u.displayName.split(" ")[0])}</h1></div>
+          <h1>${greet} يا ${esc(firstName(u.displayName))}</h1></div>
           <button class="btn btn-on-dark btn-icon add-btn" data-act="add" aria-label="إضافة: قراءة فردية، غرفة جماعية، أو دخول برمز">${I.plus}</button>
         </div>
         ${rooms === null ? `<div class="desk-wait"><span class="spin"></span></div>` : deskWird(main, rest)}
@@ -3549,7 +3562,7 @@ async function renderLibrary() {
       <div class="section-title"><h2>⭐ كتب مختارة</h2></div>
       ${C ? `<div class="hscroll">${featured.map((b) => miniCard(b, lib)).join("")}</div>` : spinner}
       <div class="section-title"><h2>🖋️ أشهر المؤلفين</h2></div>
-      ${C ? `<div class="authors-grid">${famous.map((a) => `<a class="card author-card" href="#/library?author=${a.id}"><span class="av" style="background:linear-gradient(150deg,#1d524d,#0c2a29);color:var(--gold-2)">${esc(a.name.replace(/^(ابن|أبو)\s/, "")[0])}</span><b>${esc(a.name)}</b><small>${a.death ? `ت ${a.death}هـ · ` : ""}${a.count} كتاباً</small></a>`).join("")}</div>` : ""}
+      ${C ? `<div class="authors-grid">${famous.map((a) => `<a class="card author-card" href="#/library?author=${a.id}"><span class="av" style="background:linear-gradient(150deg,#1d524d,#0c2a29);color:var(--gold-2)">${esc(a.name.replace(/^(ابن|أبو)\s/, "")[0])}</span><b>${esc(a.name)}</b><small>${a.death ? `ت ${a.death}هـ · ` : ""}${booksWord(a.count)}</small></a>`).join("")}</div>` : ""}
       <div class="section-title"><h2>🗂️ التصنيفات</h2></div>
       ${C ? `<div class="cats-grid">${cats.map((c) => `<a class="cat-tile p${paletteFor(c.id)}" href="#/library?cat=${c.id}"><b>${esc(c.name)}</b><small>${num(c.count)} كتاب</small></a>`).join("")}</div>` : ""}
       ${libList.length ? `<div class="section-title"><h2>🏛️ كتب مكتبة الأنِيس</h2><span class="muted tiny">${libList.length}</span></div><div class="lib-grid">${[...libList].sort((a, b) => b.createdAt - a.createdAt).slice(0, 24).map(libCard).join("")}</div>` : ""}
@@ -3564,7 +3577,7 @@ async function renderLibrary() {
       const a = C.authors[qp.get("author")];
       if (!a) return `<div class="card empty"><p class="muted">المؤلف غير موجود</p></div>`;
       books = C.books.filter((b) => b.a === a.id);
-      head = `<div class="card author-head"><span class="av" style="width:58px;height:58px;font-size:24px;background:linear-gradient(150deg,#1d524d,#0c2a29);color:var(--gold-2)">${esc(a.name.replace(/^(ابن|أبو)\s/, "")[0])}</span><div><h2 style="margin:0">${esc(a.name)}</h2><div class="muted">${a.death ? `توفي سنة ${a.death}هـ · ` : ""}${books.length} كتاباً في الشاملة</div></div></div>`;
+      head = `<div class="card author-head"><span class="av" style="width:58px;height:58px;font-size:24px;background:linear-gradient(150deg,#1d524d,#0c2a29);color:var(--gold-2)">${esc(a.name.replace(/^(ابن|أبو)\s/, "")[0])}</span><div><h2 style="margin:0">${esc(a.name)}</h2><div class="muted">${a.death ? `توفي سنة ${a.death}هـ · ` : ""}${booksWord(books.length)} في الشاملة</div></div></div>`;
     } else {
       const c = C.cats[qp.get("cat")];
       if (!c) return `<div class="card empty"><p class="muted">التصنيف غير موجود</p></div>`;
@@ -3574,7 +3587,7 @@ async function renderLibrary() {
         .filter((x) => x.a)
         .sort((x, y) => (FAMOUS_SET.has(y.a.id) - FAMOUS_SET.has(x.a.id)) || y.n - x.n)
         .slice(0, 10);
-      head = `<div class="card cat-head p${paletteFor(c.id)}"><h2 style="margin:0">${esc(c.name)}</h2><div>${num(books.length)} كتاباً</div></div>
+      head = `<div class="card cat-head p${paletteFor(c.id)}"><h2 style="margin:0">${esc(c.name)}</h2><div>${booksWord(books.length)}</div></div>
         <div class="section-title"><h2>أشهر المؤلفين في هذا التصنيف</h2></div><div class="chips">${topAuthors.map((x) => `<a class="chip author-chip" href="#/library?author=${x.a.id}">${esc(x.a.name)} <small>${x.n}</small></a>`).join("")}</div>`;
     }
     const nq = normAr(q);
@@ -3590,7 +3603,7 @@ async function renderLibrary() {
     const C = CATALOG;
     app.innerHTML = `${topbar()}<main class="wrap view with-nav">
       <section class="home-hero"><div class="date">🏛️ المكتبة</div><h1>${view === "home" ? "مكتبة الأنِيس" : view === "author" ? "كتب المؤلف" : "تصفّح التصنيف"}</h1>
-        <div style="color:rgba(255,255,255,.75)">${C ? `${num(C.books.length)} كتاباً من الشاملة · ${num(Object.keys(C.authors).length)} مؤلفاً · ${Object.keys(C.cats).length} تصنيفاً` : "كتب الشاملة بفهارسها، وكتب أضافها القرّاء"}${libList.length ? ` · ${libList.length} في مكتبة الأنِيس` : ""}</div>
+        <div style="color:rgba(255,255,255,.75)">${C ? `${booksWord(C.books.length)} من الشاملة · ${num(Object.keys(C.authors).length)} مؤلفاً · ${Object.keys(C.cats).length} تصنيفاً` : "كتب الشاملة بفهارسها، وكتب أضافها القرّاء"}${libList.length ? ` · ${libList.length} في مكتبة الأنِيس` : ""}</div>
         <div class="home-actions">${view !== "home" ? `<a class="btn btn-on-dark" href="#/library">${I.back} المكتبة</a>` : ""}<button class="btn btn-gold" data-act="addbook">${I.plus} إضافة كتاب يدوياً</button></div></section>
       <div class="lib-search">
         <input class="input" id="libq" placeholder="${view === "author" ? "ابحث في كتب المؤلف…" : view === "cat" ? "ابحث في هذا التصنيف…" : state.libMode === "author" ? "اسم المؤلف، مثل: ابن القيم" : "عنوان الكتاب أو اسم المؤلف…"}" value="${esc(q)}">
