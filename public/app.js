@@ -1011,7 +1011,8 @@ async function renderHome() {
   actions.plan = (el) => openPlan(el.dataset.c, state.rooms.find((r) => r.code === el.dataset.c)?.wird.lateList || [], () => draw(true), () => readAll(el.dataset.c));
   actions.hideweek = () => { LS.set("weekHidden", weekStart(S.todayISO())); draw(true); };
   actions.habtick = (el) => {
-    const on = tracker.tickHome(el.dataset.id);
+    const on = tracker.tickHome(el.dataset.id, () => draw(true));
+    if (on === null) return;
     draw(true);
     if (on) toast("سُجّلت، زادك الله ثباتاً");
   };

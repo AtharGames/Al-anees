@@ -13,6 +13,8 @@ export const CONTEXTS = {
 export const TQ = BANK;
 export { TOPICS };
 
+// parts: خانات اليوم الواحد، لكل خانة علامتها. all: لا يُحتسب اليوم إلا بتمامها (كالصلوات المفروضة)
+export const PRAYERS = ["الفجر", "الظهر", "العصر", "المغرب", "العشاء"];
 // قائمة المهام الشائعة: يختار منها المستخدم ما يتابعه (key ثابت لمعرفة المضاف)
 export const HABIT_GROUPS = [
   { name: "القرآن", items: [
@@ -23,9 +25,9 @@ export const HABIT_GROUPS = [
     { key: "kahf", name: "سورة الكهف", icon: "🕌", freq: "weekly", times: 1, mini: "" },
   ] },
   { name: "العبادة والذكر", items: [
-    { key: "salah", name: "الصلاة في وقتها", icon: "🕋", mini: "" },
-    { key: "masjid", name: "الصلاة في المسجد", icon: "🕌", mini: "" },
-    { key: "rawatib", name: "السنن الرواتب", icon: "✨", mini: "سنة الفجر" },
+    { key: "salah", name: "الصلاة في وقتها", icon: "🕋", mini: "", parts: PRAYERS, all: true },
+    { key: "masjid", name: "الصلاة في المسجد", icon: "🕌", mini: "", parts: PRAYERS, all: true },
+    { key: "rawatib", name: "السنن الرواتب", icon: "✨", mini: "", parts: ["قبل الفجر", "قبل الظهر", "بعد الظهر", "بعد المغرب", "بعد العشاء"] },
     { key: "adhkar-am", slot: "am", name: "أذكار الصباح", icon: "🌅", mini: "آية الكرسي والمعوذات" },
     { key: "adhkar-pm", slot: "pm", name: "أذكار المساء", icon: "🌇", mini: "آية الكرسي والمعوذات" },
     { key: "witr", slot: "pm", name: "صلاة الوتر", icon: "🌙", mini: "ركعة واحدة" },

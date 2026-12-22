@@ -1,6 +1,6 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS } from "./track-content.js?v=22";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=22";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -26,6 +26,12 @@ export function createTracker(K) {
     T = LS.get(key()) || blank();
     T.settings = { grace: 2, minRatio: 0.5, linkReading: true, readKeeps: true, ...T.settings };
     T.seen ||= {}; T.fav ||= []; T.quotes ||= []; T.goals ||= [];
+    // الصلاة والرواتب المضافة قبل الخانات تأخذ خاناتها، وما سُجّل كاملاً يبقى كاملاً
+    for (const h of T.habits || []) {
+      if (h.parts !== undefined || h.qty || h.freq === "weekly") continue;
+      const x = HABIT_TEMPLATES.find((y) => y.parts && (h.tpl ? h.tpl === y.key : normN(h.name) === normN(y.name)));
+      if (x) { h.parts = [...x.parts]; h.all = !!x.all; }
+    }
   }
   function save() {
     T.rev = Math.max(Date.now(), (Number(T.rev) || 0) + 1); // يتقدم دائماً ولو اختلفت ساعات الأجهزة
@@ -404,10 +410,69 @@ export function createTracker(K) {
   }
   const RATE = ["", "متعب", "دون المأمول", "مقبول", "جيد", "ممتاز"];
   const cntOf = (h, d) => h.cnt?.[d] ?? (val(h, d) === 1 ? h.qty.n : 0);
+  /* ---- خانات اليوم: الصلوات الخمس والأكواب ونحوها، لكل خانة علامة ---- */
+  const CELLS_MAX = 10; // ما زاد مقداره على عشرة يبقى بزري الزيادة والإنقاص
+  const hasCells = (h) => !!h.parts?.length || (h.qty && h.qty.n > 1 && h.qty.n <= CELLS_MAX);
+  const fullMask = (h) => 2 ** h.parts.length - 1;
+  const maskOf = (h, d) => h.pt?.[d] ?? (val(h, d) === 1 ? fullMask(h) : 0); // كل بت خانة
+  const bits = (n) => { let c = 0; for (; n; n >>= 1) c += n & 1; return c; };
+  const cellN = (h) => (h.parts?.length ? h.parts.length : h.qty.n);
+  const cellDone = (h, d) => (h.parts?.length ? bits(maskOf(h, d)) : cntOf(h, d));
+  // تمام العادة في يوم أو مسحه، بمقدارها أو خاناتها
+  function markDay(h, d, on) {
+    h.log ||= {};
+    if (on) h.log[d] = 1; else delete h.log[d];
+    if (h.qty) { if (on) (h.cnt ||= {})[d] = h.qty.n; else if (h.cnt) delete h.cnt[d]; }
+    if (h.parts?.length) { if (on) (h.pt ||= {})[d] = fullMask(h); else if (h.pt) delete h.pt[d]; }
+  }
+  function setCell(h, d, i) {
+    h.log ||= {};
+    let c;
+    if (h.parts?.length) {
+      const m = maskOf(h, d) ^ (1 << i);
+      (h.pt ||= {})[d] = m;
+      if (!m) delete h.pt[d];
+      c = bits(m);
+    } else {
+      c = i < cntOf(h, d) ? i : i + 1; // كالأكواب: الضغط على خانة يملأ ما قبلها، وعلى ممتلئة يفرّغ من عندها
+      (h.cnt ||= {})[d] = c;
+      if (!c) delete h.cnt[d];
+    }
+    const n = cellN(h);
+    if (c >= n) h.log[d] = 1; else if (!h.all && c * 2 >= n) h.log[d] = 0.5; else delete h.log[d];
+    if (d < h.created && c) h.created = d;
+    save();
+    return c;
+  }
+  function cellsHTML(h, d) {
+    const n = cellN(h), m = h.parts?.length ? maskOf(h, d) : 2 ** cntOf(h, d) - 1;
+    return `<div class="cells" role="group" aria-label="${esc(h.name)}" style="--c:${n > 6 ? Math.ceil(n / 2) : n}">${Array.from({ length: n }, (_, i) => { const on = !!(m & (1 << i)), l = h.parts?.length ? h.parts[i] : i + 1; return `<button type="button" class="${on ? "on" : ""}" data-t="cell" data-id="${h.id}" data-i="${i}" data-d="${d}" aria-pressed="${on}" aria-label="${esc(h.parts?.length ? l : `${l} من ${n} ${h.qty.unit}`)}"><i>${I.check}</i><span>${esc(String(l))}</span></button>`; }).join("")}</div>`;
+  }
+  const cellNote = (h, d) => { const c = cellDone(h, d), n = cellN(h); return c >= n ? (h.parts?.length ? "تمّت كلها" : `${n} ${h.qty.unit}`) : `${c} من ${n}${h.parts?.length ? "" : ` ${h.qty.unit}`}`; };
+  // نافذة خانات يوم واحد: من الرئيسية، ولتصحيح يوم سابق
+  function cellsModal(h, d, after = () => {}) {
+    const body = () => `${cellsHTML(h, d)}<p class="muted tiny" style="margin:10px 0 0" aria-live="polite">${esc(cellNote(h, d))}</p>`;
+    openModal(`<h2>${esc(h.icon || "")} ${esc(h.name)}</h2><p class="muted tiny" style="margin:-4px 0 12px">${d === today() ? "علّم ما أتممته اليوم" : `${esc(K.WEEKDAYS[wd(d)])} ${esc(hijri(d))}`}</p><div id="cm">${body()}</div><button class="btn btn-primary btn-block" data-close style="margin-top:14px">تم</button>`, (m) => {
+      m.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-t=cell]");
+        if (!b) return;
+        const was = cellDone(h, d), c = setCell(h, d, +b.dataset.i);
+        if (c > was) tick(true);
+        $("#cm", m).innerHTML = body();
+        $(`[data-i="${b.dataset.i}"]`, m)?.focus({ preventScroll: true });
+        after();
+      });
+    });
+  }
   function habitRow(h, d) {
     const v = val(h, d), st = hStreak(h);
     const note = h.qty ? "" : v === 0.5 ? `الحد الأدنى: ${esc(h.mini)}` : !v && h.remind ? `🔔 ${esc(fmtTime(h.remind))}` : "";
     const run = st > 1 ? `${nDays(st)} متتالية` : "";
+    if (hasCells(h))
+      return `<div class="hrow celled ${v === 1 ? "done" : ""}" data-key="h:${h.id}">
+        <button class="hchk" data-t="hab" data-id="${h.id}" aria-pressed="${v === 1}" aria-label="${esc(h.name)}، كلها">${I.check}</button>
+        <div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b><small>${esc(cellNote(h, d))}${run ? `، ${run}` : ""}</small></div>
+        ${cellsHTML(h, d)}</div>`;
     if (h.qty) {
       const c = cntOf(h, d);
       return `<div class="hrow qty ${v === 1 ? "done" : ""}" data-key="h:${h.id}">
@@ -446,16 +511,16 @@ export function createTracker(K) {
     const body = () => {
       const hs = dailyOn(d), rd = readingOn(d);
       return `${rd?.due ? `<div class="hrow auto ${rd.done ? "done" : ""}"><span class="hchk auto-chk">${I.check}</span><div class="hname"><b>📚 ورد القراءة</b><small>يُسجَّل من صفحة الكتاب أو الغرفة</small></div></div>` : ""}
-      ${hs.length ? hs.map((h) => `<div class="hrow ${val(h, d) ? "done" : ""}"><button class="hchk" data-fx="${h.id}" aria-pressed="${!!val(h, d)}" aria-label="${esc(h.name)}">${I.check}</button><div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b></div></div>`).join("") : rd?.due ? "" : `<p class="muted">لا عادات مسجلة لهذا اليوم.</p>`}
+      ${hs.length ? hs.map((h) => { const c = hasCells(h), on = c ? val(h, d) === 1 : !!val(h, d); return `<div class="hrow ${c ? "celled" : ""} ${on ? "done" : ""}"><button class="hchk" data-fx="${h.id}" aria-pressed="${on}" aria-label="${esc(h.name)}">${I.check}</button><div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b>${c ? `<small>${esc(cellNote(h, d))}</small>` : ""}</div>${c ? cellsHTML(h, d) : ""}</div>`; }).join("") : rd?.due ? "" : `<p class="muted">لا عادات مسجلة لهذا اليوم.</p>`}
       <label class="rest-tg"><span class="switch"><input type="checkbox" id="fx-rest" ${day(d).rest ? "checked" : ""}><i></i></span><span>كان يوم راحة</span></label>`;
     };
     openModal(`<h2>${esc(K.WEEKDAYS[wd(d)])} ${esc(hijri(d))}</h2><p class="muted tiny" style="margin:-4px 0 10px">نسيت التسجيل؟ علّم ما أنجزته في هذا اليوم.</p><div id="fx">${body()}</div><button class="btn btn-primary btn-block" data-close style="margin-top:14px">تم</button>`, (m) => {
       m.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-fx]");
+        const cell = e.target.closest("[data-t=cell]"), b = cell || e.target.closest("[data-fx]");
         if (!b) return;
-        const h = T.habits.find((y) => y.id === b.dataset.fx);
-        h.log ||= {};
-        if (h.log[d]) { delete h.log[d]; if (h.cnt) delete h.cnt[d]; } else { h.log[d] = 1; tick(true); }
+        const h = T.habits.find((y) => y.id === (cell ? b.dataset.id : b.dataset.fx));
+        if (cell) { const was = cellDone(h, d); if (setCell(h, d, +b.dataset.i) > was) tick(true); }
+        else { const on = hasCells(h) ? val(h, d) !== 1 : !val(h, d); markDay(h, d, on); if (on) tick(true); }
         save(); $("#fx", m).innerHTML = body(); paint();
       });
       m.addEventListener("change", (e) => { if (e.target.id === "fx-rest") { dayW(d).rest = e.target.checked; save(); paint(); } });
@@ -523,10 +588,17 @@ export function createTracker(K) {
     const when = h.freq === "weekly" ? `${h.times || 1} في الأسبوع، وهذا الأسبوع ${weekCount(h, t)}` : sched.length === 7 ? "كل يوم" : sched.map((d) => K.WEEKDAYS[d]).join("، ");
     return `<div class="hcard" data-key="h:${h.id}">
       <div class="row between" style="flex-wrap:nowrap"><b class="hc-name">${esc(h.icon || "")} ${esc(h.name)}</b><button class="btn btn-ghost btn-sm" data-t="habinfo" data-id="${h.id}">التفاصيل</button></div>
-      <div class="muted tiny">${when}${h.qty ? `، ${h.qty.n} ${esc(h.qty.unit)}` : ""}${h.remind ? `، 🔔 ${esc(fmtTime(h.remind))}` : ""}</div>
+      <div class="muted tiny">${when}${h.parts?.length ? `، ${h.parts.length} خانات` : h.qty ? `، ${h.qty.n} ${esc(h.qty.unit)}` : ""}${h.remind ? `، 🔔 ${esc(fmtTime(h.remind))}` : ""}</div>
       <div class="h7">${last.map((d) => { const off = h.freq !== "weekly" && !sched.includes(wd(d)), v = val(h, d); return `<button data-t="hfix" data-id="${h.id}" data-d="${d}" class="${v === 1 ? "on" : v ? "half" : off || d < h.created ? "off" : ""} ${d === t ? "is-today" : ""}" aria-pressed="${!!v}" aria-label="${esc(h.name)}، ${esc(K.WEEKDAYS[wd(d)])}"><i>${v ? I.check : ""}</i><small>${SHORT[wd(d)]}</small></button>`; }).join("")}</div>
       ${h.freq === "weekly" ? "" : `<div class="hc-meta"><span>${run > 1 ? `${nDays(run)} متتالية` : "ابدأ سلسلتها اليوم"}</span><span>التزام الشهر <b>${st.rate}%</b></span></div>`}
     </div>`;
+  }
+  // أي الخانات أثبت؟ (كأن يثبت على العشاء ويفوته الفجر) في آخر ثلاثين يوماً
+  function partStats(h) {
+    if (!h.parts?.length) return "";
+    const t = today(), days = Array.from({ length: 30 }, (_, i) => S.addDays(t, -i)).filter((d) => d >= h.created && onDay(h, d) && !day(d).rest && (d < t || maskOf(h, d)));
+    if (days.length < 3) return "";
+    return `<div class="pt-stats">${h.parts.map((p, i) => { const n = days.filter((d) => maskOf(h, d) & (1 << i)).length; return `<div><span>${esc(p)}</span><span class="bar thin"><i style="width:${Math.round((n / days.length) * 100)}%"></i></span><small>${n} من ${days.length}</small></div>`; }).join("")}</div>`;
   }
   function habitInfo(h) {
     const t = today(), st = hStats(h), run = hStreak(h);
@@ -536,7 +608,7 @@ export function createTracker(K) {
     openModal(`<h2>${esc(h.icon || "")} ${esc(h.name)}</h2>
       <div class="hi-stats">${h.freq === "weekly" ? "" : `<div><b>${run}</b><small>السلسلة الآن</small></div><div><b>${st.best}</b><small>أطول سلسلة</small></div>`}<div><b>${st.total}</b><small>مرة أنجزتها</small></div>${h.freq === "weekly" ? `<div><b>${weekCount(h, t)}/${h.times || 1}</b><small>هذا الأسبوع</small></div>` : `<div><b>${st.rate}%</b><small>التزام الشهر</small></div>`}</div>
       <div class="cal"><div class="cal-h">${SHORT.map((d) => `<small>${d}</small>`).join("")}</div><div class="cal-g">${cells.map((d) => { const v = val(h, d); return `<i class="${v === 1 ? "on" : v ? "half" : d > t ? "fut" : !onDay(h, d) && h.freq !== "weekly" ? "off" : d < h.created ? "off" : ""} ${d === t ? "is-today" : ""}">${S.fromISO(d).getDate()}</i>`; }).join("")}</div></div>
-      ${h.mini ? `<p class="muted tiny">الحد الأدنى في اليوم المتعب: ${esc(h.mini)}</p>` : ""}${g ? `<p class="muted tiny">تخدم هدف: ${esc(g.title)}</p>` : ""}
+      ${partStats(h)}${h.mini ? `<p class="muted tiny">الحد الأدنى في اليوم المتعب: ${esc(h.mini)}</p>` : ""}${g ? `<p class="muted tiny">تخدم هدف: ${esc(g.title)}</p>` : ""}
       <div class="row" style="gap:8px;margin-top:14px"><button class="btn btn-ghost" data-close>إغلاق</button><span style="flex:1"></span><button class="btn btn-primary" id="hi-edit">تعديل</button></div>`, (m, close) => { $("#hi-edit", m).onclick = () => { close(); habitForm(h); }; });
   }
   /* ---- قائمة المهام الشائعة: اختيار متعدد ---- */
@@ -558,7 +630,7 @@ export function createTracker(K) {
   function addTpl(k) {
     const x = HABIT_TEMPLATES.find((y) => y.key === k);
     if (!x || hasTpl(x)) return false;
-    T.habits.push({ id: uid(), created: today(), log: {}, tpl: x.key, name: x.name, icon: x.icon, freq: x.freq || "daily", wdays: [0, 1, 2, 3, 4, 5, 6], times: x.times || 1, mini: x.mini || "", slot: x.slot || "day", qty: x.qty ? { ...x.qty } : null, goalId: null, remind: "" });
+    T.habits.push({ id: uid(), created: today(), log: {}, tpl: x.key, name: x.name, icon: x.icon, freq: x.freq || "daily", wdays: [0, 1, 2, 3, 4, 5, 6], times: x.times || 1, mini: x.mini || "", slot: x.slot || "day", qty: x.qty ? { ...x.qty } : null, parts: x.parts ? [...x.parts] : null, all: !!x.all, goalId: null, remind: "" });
     return true;
   }
   function addPicked(root) {
@@ -594,6 +666,9 @@ export function createTracker(K) {
         <div id="slot-f" class="blk" ${x.freq === "weekly" ? "hidden" : ""}><span class="muted tiny">وقتها</span><div class="seg">${Object.entries(SLOTS).map(([k, l]) => `<button type="button" data-sl="${k}" class="${(x.slot || "day") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
         <div><label class="rest-tg" style="margin-top:0"><span class="switch"><input type="checkbox" id="q-on" ${x.qty ? "checked" : ""}><i></i></span><span>لها مقدار أعدّه <small class="muted">(مثل 8 أكواب أو 10 صفحات)</small></span></label>
         <div class="row" id="q-f" style="gap:8px;margin-top:8px" ${x.qty ? "" : "hidden"}><input class="input" type="number" name="qn" min="1" max="1000" value="${x.qty?.n || 10}" aria-label="المقدار" style="width:110px"><input class="input" name="qu" maxlength="16" value="${esc(x.qty?.unit || "")}" placeholder="صفحات" aria-label="الوحدة" style="flex:1"></div></div>
+        <div id="p-box" ${x.freq === "weekly" ? "hidden" : ""}><label class="rest-tg" style="margin-top:0"><span class="switch"><input type="checkbox" id="p-on" ${x.parts?.length ? "checked" : ""}><i></i></span><span>لها خانات في اليوم <small class="muted">(مثل الصلوات الخمس، لكل خانة علامة)</small></span></label>
+        <div id="p-f" style="margin-top:8px" ${x.parts?.length ? "" : "hidden"}><input class="input" name="parts" maxlength="160" value="${esc((x.parts?.length ? x.parts : []).join("، "))}" placeholder="الصباح، الظهر، المساء" aria-label="أسماء الخانات بينها فاصلة"><div class="row" style="gap:12px;margin-top:6px"><button type="button" class="link-btn" id="p-five">الصلوات الخمس</button><span class="muted tiny">افصل بين الأسماء بفاصلة، حتى 10 خانات</span></div>
+        <label class="rest-tg"><span class="switch"><input type="checkbox" id="p-all" ${x.all ? "checked" : ""}><i></i></span><span>لا تُحتسب إلا بتمامها <small class="muted">(وإلا كفى نصفها)</small></span></label></div></div>
         <label class="field"><span>🔔 تذكير في وقتها <small class="muted">(اختياري، يصل إشعاراً إن لم تُنجزها)</small></span><input class="input" type="time" name="remind" step="900" value="${esc(x.remind || "")}" style="max-width:180px"></label>
         <label class="field"><span>الحد الأدنى <small class="muted">(نسخة صغيرة لليوم المتعب تحفظ السلسلة)</small></span><input class="input" name="mini" maxlength="60" value="${esc(x.mini)}" placeholder="مثال: صفحة واحدة"></label>
         ${T.goals.length ? `<label class="field"><span>تخدم هدفاً</span><select class="input" name="goalId"><option value="">بلا</option>${T.goals.filter((g) => !g.done).map((g) => `<option value="${g.id}" ${x.goalId === g.id ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select></label>` : ""}
@@ -601,13 +676,16 @@ export function createTracker(K) {
       </form>`, (m, close) => {
       let fq = x.freq, sl = x.slot || "day";
       $$("[data-sl]", m).forEach((b) => (b.onclick = () => { sl = b.dataset.sl; $$("[data-sl]", m).forEach((y) => y.classList.toggle("on", y === b)); }));
-      $("#q-on", m).onchange = (e) => ($("#q-f", m).hidden = !e.target.checked);
+      const only = (a, b) => (e) => { $(`#${a}-f`, m).hidden = !e.target.checked; if (e.target.checked) { $(`#${b}-on`, m).checked = false; $(`#${b}-f`, m).hidden = true; } };
+      $("#q-on", m).onchange = only("q", "p");
+      $("#p-on", m).onchange = only("p", "q");
+      $("#p-five", m).onclick = () => { $("[name=parts]", m).value = PRAYERS.join("، "); $("#p-all", m).checked = true; };
       $$("[data-fq]", m).forEach((b) => (b.onclick = () => {
         fq = b.dataset.fq;
         $$("[data-fq]", m).forEach((y) => y.classList.toggle("on", y === b));
         $("#fq-daily", m).hidden = fq === "weekly";
         $("#fq-weekly", m).hidden = fq !== "weekly";
-        $("#slot-f", m).hidden = fq === "weekly";
+        $("#slot-f", m).hidden = $("#p-box", m).hidden = fq === "weekly";
       }));
       $("#h-arch", m) && ($("#h-arch", m).onclick = () => { h.archivedAt = today(); save(); close(); paint(); toast("أُرشفت العادة، وسجلها محفوظ"); });
       $("#hf", m).onsubmit = (e) => {
@@ -615,8 +693,12 @@ export function createTracker(K) {
         const fd = new FormData(e.target);
         const wdays = fd.getAll("wd").map(Number);
         if (fq !== "weekly" && !wdays.length) return toast("اختر يوماً واحداً على الأقل", true);
+        const parts = fq !== "weekly" && $("#p-on", m).checked ? [...new Set(String(fd.get("parts") || "").split(/[،,\n]/).map((p) => p.trim().slice(0, 14)).filter(Boolean))].slice(0, CELLS_MAX) : [];
+        if (fq !== "weekly" && $("#p-on", m).checked && parts.length < 2) return toast("اكتب خانتين على الأقل بينهما فاصلة", true);
         const o = h || { id: uid(), created: today(), log: {} };
-        Object.assign(o, { name: String(fd.get("name")).trim(), icon: String(fd.get("icon") || "").trim(), freq: fq, wdays, times: Math.min(7, Math.max(1, Number(fd.get("times")) || 1)), mini: String(fd.get("mini") || "").trim(), slot: sl, qty: $("#q-on", m).checked && Number(fd.get("qn")) > 0 ? { n: Math.min(1000, Math.round(Number(fd.get("qn")))), unit: String(fd.get("qu") || "").trim() || "مرة" } : null, goalId: fd.get("goalId") || null, remind: String(fd.get("remind") || "") });
+        // تغيّر ترتيب الخانات أو أسماؤها: تنتقل العلامات مع أسمائها
+        if (o.pt && o.parts?.length) for (const d of Object.keys(o.pt)) { const old = o.pt[d], nm = parts.reduce((n, p, i) => { const j = o.parts.indexOf(p); return j >= 0 && old & (1 << j) ? n | (1 << i) : n; }, 0); if (o.log?.[d] === 1 && parts.length) delete o.pt[d]; else if (nm) { o.pt[d] = nm; if (nm === 2 ** parts.length - 1) (o.log ||= {})[d] = 1; } else delete o.pt[d]; }
+        Object.assign(o, { name: String(fd.get("name")).trim(), icon: String(fd.get("icon") || "").trim(), freq: fq, wdays, times: Math.min(7, Math.max(1, Number(fd.get("times")) || 1)), mini: String(fd.get("mini") || "").trim(), slot: sl, qty: $("#q-on", m).checked && Number(fd.get("qn")) > 0 ? { n: Math.min(1000, Math.round(Number(fd.get("qn")))), unit: String(fd.get("qu") || "").trim() || "مرة" } : null, parts: parts.length ? parts : null, all: parts.length ? $("#p-all", m).checked : false, goalId: fd.get("goalId") || null, remind: String(fd.get("remind") || "") });
         if (!h) T.habits.push(o);
         save();
         close();
@@ -948,8 +1030,9 @@ export function createTracker(K) {
     const t = today(), prev = dayScore(t);
     h.log ||= {};
     const was = h.log[t];
-    if (was && !mini && !(h.qty && was === 0.5)) { delete h.log[t]; if (h.cnt) delete h.cnt[t]; }
-    else { h.log[t] = mini ? 0.5 : 1; if (h.qty) (h.cnt ||= {})[t] = h.qty.n; }
+    if (was && !mini && !((h.qty || h.parts?.length) && was === 0.5)) markDay(h, t, false);
+    else if (mini) h.log[t] = 0.5;
+    else markDay(h, t, true);
     save();
     const on = !!h.log[t];
     tick(on);
@@ -976,10 +1059,12 @@ export function createTracker(K) {
   }
   function toggleDay(id, d) {
     const h = T.habits.find((x) => x.id === id);
-    if (d === today()) return toggleHabit(id);
+    if (d === today()) return hasCells(h) ? cellsModal(h, d, () => paint()) : toggleHabit(id);
     if (!canFix(d)) return;
-    h.log ||= {};
-    if (h.log[d]) { delete h.log[d]; if (h.cnt) delete h.cnt[d]; } else { h.log[d] = 1; if (d < h.created) h.created = d; tick(true); }
+    if (hasCells(h)) return cellsModal(h, d, () => paint());
+    const on = !val(h, d);
+    markDay(h, d, on);
+    if (on) { if (d < h.created) h.created = d; tick(true); }
     save();
     paint();
   }
@@ -995,6 +1080,14 @@ export function createTracker(K) {
       case "mini": return toggleHabit(id, true);
       case "inc": return stepHabit(id, 1);
       case "dec": return stepHabit(id, -1);
+      case "cell": {
+        const h = T.habits.find((y) => y.id === id), prev = dayScore(t), was = val(h, t), c0 = cellDone(h, t), c = setCell(h, t, +b.dataset.i), full = val(h, t) === 1 && was !== 1;
+        if (c > c0) { tick(true); if (navigator.vibrate) navigator.vibrate(12); }
+        paint(false, full ? "h:" + id : null);
+        $(`[data-key="h:${id}"] [data-i="${b.dataset.i}"]`)?.focus({ preventScroll: true });
+        if (full) afterDone(prev);
+        return;
+      }
       case "fixday": return fixDay(b.dataset.d);
       case "hfix": return toggleDay(id, b.dataset.d);
       case "habinfo": return habitInfo(T.habits.find((h) => h.id === id));
@@ -1110,16 +1203,17 @@ export function createTracker(K) {
       <a class="th-top" href="#/track"><div class="th-flame ${info.cur ? "lit" : ""}">${I.fire}<b>${info.cur}</b></div>
       <div class="th-txt"><b>${hs.length ? (n === hs.length ? "أتممت عادات اليوم" : `عادات اليوم ${n} من ${hs.length}`) : "المتابعة والعادات"}</b><small>${info.back ? `بقي ${nDays(info.back.need)} وتعود سلسلتك` : hs.length ? (day(t).top ? esc(day(t).top) : info.cur ? `سلسلتك ${nDays(info.cur)}` : "سلسلتك تبدأ اليوم") : "ابدأ بعادة واحدة صغيرة"}</small></div>
       <span class="th-go">${I.next}</span></a>
-      ${show.length ? `<div class="th-habits">${show.map((h) => `<button class="${val(h, t) ? "on" : ""}" data-act="habtick" data-id="${h.id}" aria-pressed="${!!val(h, t)}">${val(h, t) ? I.check : `<i>${esc(h.icon || "•")}</i>`}<span>${esc(h.name)}</span></button>`).join("")}</div>` : ""}</div>`;
+      ${show.length ? `<div class="th-habits">${show.map((h) => `<button class="${val(h, t) ? "on" : ""}" data-act="habtick" data-id="${h.id}" aria-pressed="${!!val(h, t)}">${val(h, t) === 1 || (val(h, t) && !hasCells(h)) ? I.check : `<i>${esc(h.icon || "•")}</i>`}<span>${esc(h.name)}</span>${hasCells(h) ? `<small>${cellDone(h, t)} من ${cellN(h)}</small>` : ""}</button>`).join("")}</div>` : ""}</div>`;
   }
   // تسجيل عادة من الرئيسية، وترجع true إن تمت
-  function tickHome(id) {
+  function tickHome(id, redraw) {
     load();
     const h = T.habits.find((x) => x.id === id), t = today();
     if (!h) return false;
-    h.log ||= {};
-    const was = !!h.log[t];
-    if (was) { delete h.log[t]; if (h.cnt) delete h.cnt[t]; } else { h.log[t] = 1; if (h.qty) (h.cnt ||= {})[t] = h.qty.n; tick(true); }
+    if (hasCells(h)) return cellsModal(h, t, redraw), null;
+    const was = !!val(h, t);
+    markDay(h, t, !was);
+    if (!was) tick(true);
     save();
     return !was;
   }

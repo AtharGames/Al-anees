@@ -393,3 +393,16 @@
 .wstrip { margin-bottom: 2px; }
 .tq-day { padding: 20px; }
 .blk > .muted { display: block; margin-bottom: 6px; }
+
+/* ---------- خانات اليوم: الصلوات والأكواب ---------- */
+.hrow.celled { flex-wrap: wrap; row-gap: 8px; }
+.hrow.celled .cells { flex: 0 0 100%; }
+.cells { display: grid; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); gap: 6px; }
+.cells button { display: grid; justify-items: center; gap: 4px; min-height: 60px; padding: 8px 2px 6px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--field); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 700; line-height: 1.25; cursor: pointer; transition: background 0.25s var(--e-out), border-color 0.25s; }
+.cells button i { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--line); color: transparent; transition: background 0.25s var(--e-out), border-color 0.25s, color 0.2s; }
+.cells button i svg { width: 14px; height: 14px; }
+.cells button:active { transform: scale(0.95); }
+.cells button.on { background: var(--done-bg); border-color: var(--green); }
+.cells button.on i { background: var(--green); border-color: var(--green); color: #fff; }
+.th-habits button small { font-size: 11px; color: var(--muted); }
+.pt-stats { display: grid; gap: 8px; margin: 14px 0; } .pt-stats > div { display: grid; grid-template-columns: 84px 1fr 72px; align-items: center; gap: 10px; font-size: 13.5px; } .pt-stats small { color: var(--muted); text-align: end; }
