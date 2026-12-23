@@ -1,6 +1,6 @@
 // عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
-const VERSION = "anees-v23";
-const SHELL = ["./", "app.js?v=23", "styles.css?v=23", "splash.css?v=23", "splash.js?v=23", "content.js?v=23", "schedule.js?v=23", "track.js?v=23", "track-content.js?v=23", "backend.js?v=23", "motion.css?v=23", "track.css?v=23", "intro.js?v=23", "intro.css?v=23", "reading.js?v=23", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
+const VERSION = "anees-v24";
+const SHELL = ["./", "app.js?v=24", "styles.css?v=24", "splash.css?v=24", "splash.js?v=24", "content.js?v=24", "schedule.js?v=24", "track.js?v=24", "track-content.js?v=24", "backend.js?v=24", "motion.css?v=24", "track.css?v=24", "intro.js?v=24", "intro.css?v=24", "reading.js?v=24", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).catch(() => {}));
