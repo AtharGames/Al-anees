@@ -1,7 +1,9 @@
 // الشرح المتحرك: مشاهد قصيرة مرسومة تشرح فكرة الموقع عند أول دخول، وفكرة المتابعة عند أول فتح لها
 // تتقدم وحدها، وتقف بزر الإيقاف أو باللمس المطوّل، ويمكن تخطيها وإعادتها من الحساب
 const T = (x, y, s, size = 15, cls = "", extra = "") => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" class="${cls}" ${extra}>${s}</text>`;
-const at = (d, more = "") => `style="--d:${d}s;${more}"`;
+// مع الصوت يتمدد توقيت المشهد (stretch) ليوافق كلام الراوي: تظهر «من صفحة» حين ينطق بها
+let stretch = 1;
+const at = (d, more = "") => `style="--d:${+(d * stretch).toFixed(2)}s;${more}"`;
 const CHECK = (x, y, r, d, fill = "#1f9d6b") => `<g class="pop" ${at(d)}><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/><path d="M${x - r * 0.42} ${y + r * 0.02} l${r * 0.3} ${r * 0.32} l${r * 0.56} ${-r * 0.62}" fill="none" stroke="#fff" stroke-width="${r * 0.2}" stroke-linecap="round" stroke-linejoin="round" class="draw" ${at(d + 0.12)}/></g>`;
 const spark = (x, y, d) => `<path class="spk" ${at(d)} d="M${x} ${y - 7} l1.8 5.2 l5.2 1.8 l-5.2 1.8 l-1.8 5.2 l-1.8 -5.2 l-5.2 -1.8 l5.2 -1.8 Z" fill="#f0cf85"/>`;
 const TAP = (x, y, d) => `<g class="tap" ${at(d)}><circle cx="${x}" cy="${y}" r="17" fill="rgba(255,255,255,.28)" stroke="#fff" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="7" fill="#fff"/></g>`;
@@ -73,62 +75,104 @@ const t4 = () => {
     <rect class="pop" ${at(1.7)} x="221" y="66" width="98" height="148" rx="20" fill="none" stroke="#1f9d6b" stroke-width="4"/>${TAP(270, 150, 1.2)}${CHECK(314, 70, 14, 1.85)}${spark(330, 110, 2)}${spark(214, 60, 2.1)}${spark(226, 228, 2.2)}`;
 };
 
+// كل مشهد: الرسم، العنوان، السطر، مدته صامتاً، مدة الصوت بالثواني، تمديد الحركة مع الصوت
 const STORIES = {
   site: {
-    label: "فكرة الأنِيس", key: "introSeen",
+    label: "فكرة الأنِيس", key: "introSeen", hello: "تعرّف على الأنِيس", time: "خمسة مشاهد في أقل من دقيقة",
     scenes: [
-      [s1, "اختر كتابك، ونقسّمه لك أوراداً", "آلاف الكتب بفهارسها، وكل كتاب موزّع على أيامك.", 6.2],
-      [s2, "وِرد كل يوم أمامك", "تفتح فتجد صفحاتك، وتسجّلها بضغطة واحدة.", 5.2],
-      [s3, "ومع صحبتك أقرب إلى الختم", "غرفة برمز خاص، تجمع صفحاتكم نحو هدف واحد.", 6],
-      [s4, "فاتك يوم؟ العودة سهلة", "نوزّع ما فاتك على أيام خفيفة، بخطة خاصة بك.", 6],
-      [s5, "وِرد بعد وِرد، حتى تختم", "ابدأ اليوم ولو بصفحات قليلة.", 0],
+      [s1, "اختر كتابك، ونقسّمه لك أوراداً", "آلاف الكتب بفهارسها، وكل كتاب موزّع على أيامك.", 6.2, 7.7, 1.95],
+      [s2, "وِرد كل يوم أمامك", "تفتح فتجد صفحاتك، وتسجّلها بضغطة واحدة.", 5.2, 9.3, 3.7],
+      [s3, "ومع صحبتك أقرب إلى الختم", "غرفة برمز خاص، تجمع صفحاتكم نحو هدف واحد.", 6, 7, 1.6],
+      [s4, "فاتك يوم؟ العودة سهلة", "نوزّع ما فاتك على أيام خفيفة، بخطة خاصة بك.", 6, 7.8, 1.55],
+      [s5, "وِرد بعد وِرد، حتى تختم", "ابدأ اليوم ولو بصفحات قليلة.", 0, 6.4, 1.6],
     ],
   },
   track: {
-    label: "فكرة المتابعة", key: "trackIntro",
+    label: "فكرة المتابعة", key: "trackIntro", hello: "تعرّف على المتابعة", time: "أربعة مشاهد في نصف دقيقة",
     scenes: [
-      [t1, "علّم ما أتممته، خانةً خانة", "الصلوات الخمس وأكواب الماء، لكل واحدة علامتها.", 6],
-      [t2, "سلسلة ترحمك إن تعثّرت", "يوما سماح كل شهر، ومن عاد بعد انقطاع قصير عادت سلسلته.", 6],
-      [t3, "أهداف تتحدث وحدها", "اربط الهدف بكتابك أو بعادتك، ويتقدم معك.", 5.4],
-      [t4, "ابدأ بعادة واحدة صغيرة", "اختر باقة جاهزة، أو أضف عادتك.", 0],
+      [t1, "علّم ما أتممته، خانةً خانة", "الصلوات الخمس وأكواب الماء، لكل واحدة علامتها.", 6, 7.2, 1.8],
+      [t2, "سلسلة ترحمك إن تعثّرت", "يوما سماح كل شهر، ومن عاد بعد انقطاع قصير عادت سلسلته.", 6, 7.7, 2.1],
+      [t3, "أهداف تتحدث وحدها", "اربط الهدف بكتابك أو بعادتك، ويتقدم معك.", 5.4, 5.8, 1.5],
+      [t4, "ابدأ بعادة واحدة صغيرة", "اختر باقة جاهزة، أو أضف عادتك.", 0, 6.7, 1.9],
     ],
   },
 };
 
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+const SPEAKER = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><g class="v1"><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4"/></g><path class="v0" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
+
 export function createIntro({ $, LS, sfx, reducedMotion }) {
   let open = null;
+  /* ---------- التعليق الصوتي ---------- */
+  // عنصر واحد يُعاد استعماله: المتصفح يسمح له بالكلام بعد أول لمسة، ثم يبقى مسموحاً
+  const player = new Audio(), clips = {};
+  player.preload = "auto";
+  const voiceOn = () => LS.get("introVoice", LS.get("sound", true));
+  const clip = (kind, i) => (clips[kind + i] ||= fetch(`audio/${kind}-${i + 1}.mp3?v=1`).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => URL.createObjectURL(b)).catch(() => { delete clips[kind + i]; return null; }));
+  const within = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(ok, ms, null))]);
+  const unlock = () => { player.src = SILENT; player.play().catch(() => {}); };
   const seen = (kind) => !!LS.get(STORIES[kind].key);
   /** يعرض الشرح، ويرجع حين يُغلق. cta نص زر النهاية */
   function show(kind, { cta = "ابدأ", onDone = () => {} } = {}) {
     if (open) return;
-    const { label, key, scenes } = STORIES[kind], calm = reducedMotion();
+    const { label, key, scenes, hello, time } = STORIES[kind], calm = reducedMotion();
+    let voice = voiceOn(), seq = 0;
+    if (voice) scenes.forEach((_, k) => clip(kind, k));
     LS.set(key, true);
     const el = document.createElement("div"), back = document.activeElement;
     el.className = `intro${calm ? " calm" : ""}`;
     el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", label);
     el.innerHTML = `<div class="in-top"><div class="in-bars" aria-hidden="true">${scenes.map(() => "<i><b></b></i>").join("")}</div>
-        <div class="in-row"><span>${label}</span><div>${calm ? "" : `<button type="button" class="in-btn" data-in="pause" aria-label="إيقاف مؤقت" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path class="p1" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/><path class="p2" d="M8 5l11 7-11 7z"/></svg></button>`}<button type="button" class="in-btn" data-in="skip">تخطَّ</button></div></div></div>
+        <div class="in-row"><span>${label}</span><div><button type="button" class="in-btn in-voice" data-in="voice" aria-label="صوت الشرح"></button>${calm ? "" : `<button type="button" class="in-btn" data-in="pause" aria-label="إيقاف مؤقت" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path class="p1" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/><path class="p2" d="M8 5l11 7-11 7z"/></svg></button>`}<button type="button" class="in-btn" data-in="skip">تخطَّ</button></div></div></div>
       <div class="in-stage"></div>
-      <div class="in-foot"><button type="button" class="btn btn-gold btn-block" data-in="next"></button><button type="button" class="in-btn" data-in="prev">السابق</button></div>`;
+      <div class="in-foot"><button type="button" class="btn btn-gold btn-block" data-in="next"></button><button type="button" class="in-btn" data-in="prev">السابق</button><small class="in-credit">الصوت مولَّد عبر ElevenLabs.io</small></div>`;
     document.body.appendChild(el);
     document.documentElement.classList.add("intro-on");
     let i = -1, timer = 0, left = 0, t0 = 0, paused = false;
     const bars = [...el.querySelectorAll(".in-bars i")], stage = $(".in-stage", el), next = $('[data-in="next"]', el), prev = $('[data-in="prev"]', el);
+    const vb = $(".in-voice", el), paintVoice = () => { vb.innerHTML = SPEAKER; vb.classList.toggle("off", !voice); vb.setAttribute("aria-pressed", String(voice)); el.classList.toggle("with-voice", voice); };
+    paintVoice();
+    // المتصفح لا يسمح بالصوت قبل أول لمسة، فتُعرض بداية فيها زر التشغيل
+    function poster() {
+      clearTimeout(timer); seq++; i = -1; stretch = 1;
+      el.classList.add("hello");
+      stage.innerHTML = `<div class="in-scene"><img src="brand/mark.svg" alt="" class="in-mark"><h2>${hello}</h2><p style="--d:.2s">${time}</p><div class="in-start"><button type="button" class="btn btn-gold btn-block" data-in="start">${SPEAKER} شغّل الشرح بالصوت</button><button type="button" class="in-btn" data-in="mute">بلا صوت</button></div></div>`;
+      bars.forEach((b) => (b.className = ""));
+    }
+    async function speak(n) {
+      const me = seq, url = await within(clip(kind, n), 2500);
+      if (me !== seq || !voice) return;
+      if (!url) return; // تعذّر التحميل: يكمل المشهد صامتاً بمدته
+      player.src = url;
+      try {
+        if (paused) return;
+        await player.play();
+        if (me !== seq) return;
+        if (scenes[n][3]) run((scenes[n][4] - player.currentTime + 0.9) * 1000);
+      } catch (e) { if (me === seq && e.name === "NotAllowedError") poster(); }
+    }
     const run = (ms) => { clearTimeout(timer); left = ms; t0 = performance.now(); if (ms > 0 && !calm) timer = setTimeout(() => go(i + 1), ms); };
     function go(n) {
       if (n >= scenes.length) return end(true);
       if (n < 0) return;
       i = n;
-      const [draw, title, sub, dur] = scenes[i];
+      seq++;
+      player.pause();
+      el.classList.remove("hello");
+      const [draw, title, sub, quiet, spoken, k] = scenes[i], dur = quiet && voice ? spoken + 0.9 : quiet;
+      stretch = voice && !calm ? k : 1;
+      el.style.setProperty("--k", stretch);
+      const word = (d) => `style="--d:${d}s"`;
       let w = 0;
-      stage.innerHTML = `<div class="in-scene"><svg viewBox="0 0 340 284" aria-hidden="true">${draw()}</svg><h2>${title.split(" ").map((x) => `<span ${at(0.12 + w++ * 0.09)}>${x}</span>`).join(" ")}</h2><p ${at(0.25 + w * 0.09)}>${sub}</p></div>`;
+      stage.innerHTML = `<div class="in-scene"><svg viewBox="0 0 340 284" aria-hidden="true">${draw()}</svg><h2>${title.split(" ").map((x) => `<span ${word(0.12 + w++ * 0.09)}>${x}</span>`).join(" ")}</h2><p ${word(0.25 + w * 0.09)}>${sub}</p></div>`;
       bars.forEach((b, k) => { b.className = k < i ? "full" : k === i ? "now" : ""; b.style.setProperty("--t", `${dur || 0.6}s`); });
       const last = i === scenes.length - 1;
       next.textContent = last ? cta : "التالي";
       prev.hidden = !i;
-      if (i) sfx.flip();
+      if (i && !voice) sfx.flip();
       setPause(false);
       run(dur * 1000);
+      if (voice) speak(i);
     }
     function setPause(p) {
       if (calm || p === paused) return;
@@ -136,10 +180,18 @@ export function createIntro({ $, LS, sfx, reducedMotion }) {
       el.classList.toggle("paused", p);
       const b = $('[data-in="pause"]', el);
       b.setAttribute("aria-pressed", String(p)); b.setAttribute("aria-label", p ? "متابعة" : "إيقاف مؤقت");
-      if (p) { clearTimeout(timer); left -= performance.now() - t0; } else if (left > 0) run(left);
+      if (p) { clearTimeout(timer); left -= performance.now() - t0; player.pause(); }
+      else { if (left > 0) run(left); if (voice && i >= 0 && player.src.startsWith("blob:") && !player.ended) player.play().catch(() => {}); }
     }
+    // التطبيق في الخلفية: يسكت الراوي ويقف المشهد
+    const onHide = () => { if (document.hidden && i >= 0) { player.pause(); setPause(true); } };
+    document.addEventListener("visibilitychange", onHide);
+    function setVoice(v) { voice = v; LS.set("introVoice", v); paintVoice(); if (!v) player.pause(); }
     function end(done) {
       clearTimeout(timer);
+      seq++;
+      player.pause();
+      document.removeEventListener("visibilitychange", onHide);
       document.removeEventListener("keydown", onKey);
       document.documentElement.classList.remove("intro-on");
       el.classList.add("out");
@@ -150,26 +202,32 @@ export function createIntro({ $, LS, sfx, reducedMotion }) {
     }
     const onKey = (e) => {
       if (e.key === "Escape") end(false);
+      else if (i < 0 && e.key.startsWith("Arrow")) return;
       else if (e.key === "ArrowLeft") go(i + 1);
       else if (e.key === "ArrowRight") go(i - 1);
       else if (e.key === "Tab") { // يبقى التركيز داخل الشرح
-        const f = [...el.querySelectorAll("button:not([hidden])")], a = f.indexOf(document.activeElement);
+        const f = [...el.querySelectorAll("button:not([hidden])")].filter((x) => getComputedStyle(x).visibility !== "hidden"), a = f.indexOf(document.activeElement);
         e.preventDefault(); f[(a + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
       }
     };
     document.addEventListener("keydown", onKey);
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-in]")?.dataset.in;
-      if (b === "skip") end(false);
+      if (b === "start") { unlock(); setVoice(true); go(0); }
+      else if (b === "mute") { setVoice(false); go(0); }
+      else if (b === "voice") { const at0 = Math.max(0, i); if (!voice) unlock(); setVoice(!voice); if (i >= 0 || !voice) go(at0); }
+      else if (b === "skip") end(false);
       else if (b === "next") go(i + 1);
       else if (b === "prev") go(i - 1);
       else if (b === "pause") setPause(!paused);
     });
     let held = false;
-    stage.addEventListener("pointerdown", () => { held = !paused; if (held) setPause(true); });
+    stage.addEventListener("pointerdown", () => { held = !paused && i >= 0; if (held) setPause(true); });
     for (const ev of ["pointerup", "pointercancel", "pointerleave"]) stage.addEventListener(ev, () => { if (held) { held = false; setPause(false); } });
     open = { end };
-    go(0);
+    const act = navigator.userActivation;
+    if (voice && act?.isActive) unlock();
+    if (voice && act && !act.hasBeenActive) poster(); else go(0);
     el.tabIndex = -1;
     el.focus({ preventScroll: true });
   }

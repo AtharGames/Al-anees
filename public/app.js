@@ -1,10 +1,10 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=23";
-import * as S from "./schedule.js?v=23";
-import { createTracker } from "./track.js?v=23";
-import { createIntro } from "./intro.js?v=23";
-import { createReading } from "./reading.js?v=23";
-import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=23";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=24";
+import * as S from "./schedule.js?v=24";
+import { createTracker } from "./track.js?v=24";
+import { createIntro } from "./intro.js?v=24";
+import { createReading } from "./reading.js?v=24";
+import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=24";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -806,7 +806,7 @@ function renderGuestHome() {
       <div class="home-actions">
         <a class="btn btn-gold" href="#/library">${I.library} تصفّح المكتبة</a>
         <button class="btn btn-on-dark" data-act="signin">${I.key} دخول / تسجيل</button>
-        <button class="btn btn-on-dark" data-act="intro">شاهد الفكرة في نصف دقيقة</button>
+        <button class="btn btn-on-dark" data-act="intro">شاهد الفكرة في أقل من دقيقة</button>
       </div>
     </section>
     <div class="section-title"><h2>ماذا تجد في الأنِيس؟</h2></div>
