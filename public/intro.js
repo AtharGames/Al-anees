@@ -125,7 +125,7 @@ export function createIntro({ $, LS, sfx, reducedMotion }) {
     el.innerHTML = `<div class="in-top"><div class="in-bars" aria-hidden="true">${scenes.map(() => "<i><b></b></i>").join("")}</div>
         <div class="in-row"><span>${label}</span><div><button type="button" class="in-btn in-voice" data-in="voice" aria-label="صوت الشرح"></button>${calm ? "" : `<button type="button" class="in-btn" data-in="pause" aria-label="إيقاف مؤقت" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path class="p1" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/><path class="p2" d="M8 5l11 7-11 7z"/></svg></button>`}<button type="button" class="in-btn" data-in="skip">تخطَّ</button></div></div></div>
       <div class="in-stage"></div>
-      <div class="in-foot"><button type="button" class="btn btn-gold btn-block" data-in="next"></button><button type="button" class="in-btn" data-in="prev">السابق</button><small class="in-credit">الصوت مولَّد عبر ElevenLabs.io</small></div>`;
+      <div class="in-foot"><button type="button" class="btn btn-gold btn-block" data-in="next"></button><button type="button" class="in-btn" data-in="prev">السابق</button></div>`;
     document.body.appendChild(el);
     document.documentElement.classList.add("intro-on");
     let i = -1, timer = 0, left = 0, t0 = 0, paused = false;

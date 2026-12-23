@@ -74,7 +74,6 @@ html.intro-on, html.intro-on body { overflow: hidden; }
 
 /* ---------- الصوت وبداية الشرح ---------- */
 .in-voice .v0, .in-voice.off .v1, .in-start .v0 { display: none; } .in-voice.off .v0 { display: block; } .in-voice.off { opacity: 0.65; }
-.in-credit { font-size: 11.5px; color: rgba(247, 236, 210, 0.6); visibility: hidden; } .with-voice .in-credit { visibility: visible; }
 .in-mark { width: min(34vw, 150px); height: auto; animation: inPop 0.7s var(--e-land) both; } .hello .in-scene h2 { animation: inUp 0.5s 0.1s var(--e-out) both; }
 .in-start { width: 100%; max-width: 360px; margin-top: 28px; display: grid; justify-items: center; gap: 4px; animation: inUp 0.5s 0.3s var(--e-out) both; } .in-start .btn { min-height: 58px; font-size: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .hello .in-bars, .hello .in-foot .btn, .hello .in-foot [data-in="prev"], .hello [data-in="pause"], .hello .in-voice { visibility: hidden !important; }
