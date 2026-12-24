@@ -1,6 +1,7 @@
 // صفحة «التذكيرات والرسائل»: كل ما يصل القارئ في مكان واحد. تُحفظ في settings.notify داخل وثيقة المتابعة، فهي خاصة بصاحبها
-import { notifyPrefs, notifyPaused, notifyOff, habitTimes, quotePool, quoteOf, quoteLine, readDue, trackDue, finishPayload } from "./notify-rules.js?v=26";
-import { BANK, TOPICS } from "./content.js?v=26";
+import { notifyPrefs, notifyPaused, notifyOff, habitTimes, quotePool, quoteOf, quoteLine, readDue, trackDue, finishPayload } from "./notify-rules.js?v=27";
+import { ic, habitPic } from "./art.js?v=27";
+import { BANK, TOPICS } from "./content.js?v=27";
 
 const RKINDS = { start: "بداية اليوم", left: "ما بقي من اليوم", review: "مراجعة المساء", custom: "رسالة خاصة" };
 const RPRESETS = [["start", "06:00"], ["left", "21:00"], ["review", "22:30"]];
@@ -34,8 +35,8 @@ export function createNotify(K) {
     unsupported: `<div class="alert calm" style="margin:0">هذا المتصفح لا يدعم الإشعارات. تظهر لك التذكيرات داخل الموقع وهو مفتوح.</div>`,
     denied: `<div class="alert" style="margin:0">الإشعارات محظورة لهذا الموقع. اسمح بها من إعدادات المتصفح ثم عد إلى هنا.</div>`,
     server: `<div class="alert calm" style="margin:0">تعذّر الوصول إلى خادم التذكيرات الآن. ما تضبطه هنا يُحفظ.</div>`,
-    off: `<div class="rem-off"><span>فعّل الإشعارات على هذا الجهاز لتصلك التذكيرات والموقع مغلق</span><button class="btn btn-gold btn-sm" data-t="on">🔔 تفعيل</button></div>`,
-    on: `<div class="rem-on"><span>✓ الإشعارات مفعّلة على هذا الجهاز<small class="muted" style="display:block">تصل غالباً خلال عشر دقائق من وقتها</small></span><button class="btn btn-ghost btn-sm" data-t="test">تجربة</button></div>`,
+    off: `<div class="rem-off"><span>فعّل الإشعارات على هذا الجهاز لتصلك التذكيرات والموقع مغلق</span><button class="btn btn-gold btn-sm" data-t="on">${ic("bell", 16)} تفعيل</button></div>`,
+    on: `<div class="rem-on"><span>${ic("circle-check", 17)} الإشعارات مفعّلة على هذا الجهاز<small class="muted" style="display:block">تصل غالباً خلال عشر دقائق من وقتها</small></span><button class="btn btn-ghost btn-sm" data-t="test">تجربة</button></div>`,
   })[dev] || `<div class="muted tiny">جارٍ التحقق من الإشعارات…</div>`;
 
   /* ---------- أجزاء الصفحة ---------- */
@@ -67,7 +68,7 @@ export function createNotify(K) {
       ${rooms.length > 1 ? `<div class="pref nt-col"><span><b>من أي الغرف؟</b><small>الغرفة غير المحددة لا تذكّرك</small></span><div class="nt-rooms">${rooms.map((r) => `<label class="pref"><span><b>${esc(r.name)}</b><small>${esc(r.book?.title || "")}</small></span><span class="switch"><input type="checkbox" data-n="room" value="${esc(r.code)}" ${R.off.includes(r.code) ? "" : "checked"}><i></i></span></label>`).join("")}</div></div>` : ""}` : ""}
       ${sw("week.on", N.week.on, "حصاد الأسبوع", "رسالة واحدة: كم صفحة قرأت وكم مرة أنجزت عاداتك")}
       ${N.week.on ? line("موعده", "", `<span class="nt-pair">${sel("week.day", N.week.day, WEEKDAYS.map((d, i) => [i, d]), "يوم الحصاد")}${time("week.time", N.week.time, "وقت الحصاد")}</span>`) : ""}
-      <button class="btn btn-ghost btn-sm" data-t="ics">📅 أضف تذكير الورد إلى تقويم جوالك</button>`);
+      <button class="btn btn-ghost btn-sm" data-t="ics">${ic("calendar-plus", 17)} أضف تذكير الورد إلى تقويم جوالك</button>`);
   }
   function habits() {
     const act = T.habits.filter((h) => !h.archivedAt), n = act.reduce((s, h) => s + habitTimes(h).length, 0);
@@ -75,7 +76,7 @@ export function createNotify(K) {
       ${sw("habits", N.habits, "تذكير العادات في أوقاتها", "لا يصل عن عادة أنجزتها، ولا في يوم الراحة")}
       ${!N.habits ? "" : act.length ? act.map((h) => {
         const ts = habitTimes(h), key = "h-" + h.id;
-        return `<details class="nt-hab" data-k="${key}" ${open.has(key) ? "open" : ""}><summary><span>${esc(h.icon || "•")} ${esc(h.name)}</span><small>${ts.length === 1 ? fmtTime(ts[0].t) : alertsWord(ts.length)}</small></summary>
+        return `<details class="nt-hab" data-k="${key}" ${open.has(key) ? "open" : ""}><summary><span class="nt-hn">${habitPic(h, 34)}${esc(h.name)}</span><small>${ts.length === 1 ? fmtTime(ts[0].t) : alertsWord(ts.length)}</small></summary>
           ${h.parts?.length ? `${h.parts.map((p, i) => { const x = ts.find((y) => y.p === i); return `<div class="nt-part"><span>${esc(p)}</span>${x ? `<span class="nt-pair">${`<input class="input nt-time" type="time" data-ht="${h.id}" data-p="${i}" value="${esc(x.t)}" aria-label="وقت ${esc(p)}">`}<button class="x" data-t="hdel" data-id="${h.id}" data-p="${i}" aria-label="حذف تنبيه ${esc(p)}">×</button></span>` : `<button class="btn btn-ghost btn-sm" data-t="hadd" data-id="${h.id}" data-p="${i}">${I.plus} تنبيه</button>`}</div>`; }).join("")}
             ${ts.length < h.parts.length ? `<button class="btn btn-soft btn-sm" data-t="hall" data-id="${h.id}">نبّهني للخانات كلها</button>` : ""}<small class="muted nt-note">الأوقات تقريبية فعدّلها حسب مدينتك، وهي ثابتة لا تتبع تغيّر الأذان.</small>`
             : `${ts.map((x, i) => `<div class="nt-part"><span>${ts.length > 1 ? `التنبيه ${i + 1}` : "الوقت"}</span><span class="nt-pair"><input class="input nt-time" type="time" data-ht="${h.id}" data-i="${i}" value="${esc(x.t)}" aria-label="وقت تنبيه ${esc(h.name)}"><button class="x" data-t="hdel" data-id="${h.id}" data-i="${i}" aria-label="حذف التنبيه">×</button></span></div>`).join("")}
@@ -149,8 +150,8 @@ export function createNotify(K) {
     read();
     const id = b.dataset.id, h = id && habit(id), p = Number(b.dataset.p ?? -1);
     switch (b.dataset.t) {
-      case "on": b.disabled = true; return push.enable().then(() => { dev = "on"; toast("🔔 فُعّلت الإشعارات على هذا الجهاز"); sfx.tick(); }).catch((er) => toast(er.message, true, 4500)).finally(paint);
-      case "test": return push.test().then(() => toast("أُرسل إشعار تجريبي ✓")).catch((er) => toast(er.message, true));
+      case "on": b.disabled = true; return push.enable().then(() => { dev = "on"; toast("فُعّلت الإشعارات على هذا الجهاز"); sfx.tick(); }).catch((er) => toast(er.message, true, 4500)).finally(paint);
+      case "test": return push.test().then(() => toast("أُرسل إشعار تجريبي")).catch((er) => toast(er.message, true));
       case "resume": save({ pause: 0 }); toast("عادت التذكيرات"); break;
       case "again": setIn("read", { again: N.read.time < "21:30" ? "22:00" : "23:30" }); break;
       case "noagain": setIn("read", { again: "" }); break;

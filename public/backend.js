@@ -709,7 +709,7 @@ async function route(path, M, inp) {
       // لا خادم يرسل فوراً: نعرض إشعاراً محلياً يثبت أن الجهاز يستقبلها
       const reg = await navigator.serviceWorker?.getRegistration();
       if (!reg || Notification.permission !== "granted") fail(400, "اسمح بالإشعارات على هذا الجهاز أولاً");
-      await reg.showNotification("الأنِيس", { body: "الإشعارات تعمل على هذا الجهاز ✓ وستصلك التذكيرات في مواعيدها", icon: "icons/icon-192.png", tag: "anees-test" });
+      await reg.showNotification("الأنِيس", { body: "الإشعارات تعمل على هذا الجهاز، وستصلك التذكيرات في مواعيدها", icon: "icons/icon-192.png", tag: "anees-test" });
       return { sent: 1 };
     }
   }

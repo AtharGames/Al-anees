@@ -1,8 +1,9 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=26";
-import { habitTimes, notifyPrefs } from "./notify-rules.js?v=26";
-import { fmtTime, alertsWord } from "./notify.js?v=26";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=27";
+import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=27";
+import { habitTimes, notifyPrefs } from "./notify-rules.js?v=27";
+import { fmtTime, alertsWord } from "./notify.js?v=27";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -370,7 +371,7 @@ export function createTracker(K) {
     return `
     ${info.back ? `<div class="trk-card trk-back"><b>${info.back.need === BACK ? "سلسلتك محفوظة لك" : `بقي ${nDays(info.back.need)} وتعود سلسلتك`}</b><p class="muted">التزم ${nDays(BACK)} متتالية وتعود إليك ${nDays(info.back.run)}. ابدأ اليوم بالحد الأدنى.</p>${quoteHTML(pickQuote("stumble", t, true))}</div>` : ""}
     ${info.restored ? `<div class="trk-card trk-risk"><b>عادت سلسلتك، ثبّتك الله</b></div>` : ""}
-    ${info.atRisk ? `<div class="trk-card trk-risk"><b>🕊️ استعملنا لك يوم سماح أمس</b><p class="muted" style="margin:4px 0 0">أكمل يومك هذا لتبقى سلسلتك قائمة. ${info.graceLeft ? `بقي لك هذا الشهر ${info.graceLeft === 1 ? "يوم سماح واحد" : `${info.graceLeft} أيام سماح`}.` : "وهو آخر أيام السماح هذا الشهر."}</p></div>` : ""}
+    ${info.atRisk ? `<div class="trk-card trk-risk"><b>${ic("leaf")} استعملنا لك يوم سماح أمس</b><p class="muted" style="margin:4px 0 0">أكمل يومك هذا لتبقى سلسلتك قائمة. ${info.graceLeft ? `بقي لك هذا الشهر ${info.graceLeft === 1 ? "يوم سماح واحد" : `${info.graceLeft} أيام سماح`}.` : "وهو آخر أيام السماح هذا الشهر."}</p></div>` : ""}
     <section class="trk-card trk-hero">
       <div class="trk-hero-top">
         <div><div class="muted tiny">${esc(fWeekday.format(new Date()))} ${esc(hijri(t, true))}</div>
@@ -383,10 +384,10 @@ export function createTracker(K) {
 
     <section class="trk-card">
       <div class="trk-title"><h3>عادات اليوم</h3><a class="tiny" href="#/track/habits">إدارة العادات</a></div>
-      ${rd?.due ? `<div class="hrow auto ${rd.done ? "done" : ""}"><span class="hchk auto-chk" aria-hidden="true">${I.check}</span><div class="hname"><b>📚 ورد القراءة</b><small>${rd.done ? "أتممته، ويومك محفوظ" : `يُحتسب وحده حين تتم وردك${rd.n > 1 ? ` في ${rd.n} قراءات` : ""}`}</small></div>${rd.done ? "" : `<a class="btn btn-ghost btn-sm" href="#/">افتح</a>`}</div>` : ""}
+      ${rd?.due ? `<div class="hrow auto ${rd.done ? "done" : ""}"><span class="hchk auto-chk" aria-hidden="true">${I.check}</span>${pic("books", 44)}<div class="hname"><b>ورد القراءة</b><small>${rd.done ? "أتممته، ويومك محفوظ" : `يُحتسب وحده حين تتم وردك${rd.n > 1 ? ` في ${rd.n} قراءات` : ""}`}</small></div>${rd.done ? "" : `<a class="btn btn-ghost btn-sm" href="#/">افتح</a>`}</div>` : ""}
       ${groups.map(([k, l, list]) => `${groups.length > 1 ? `<h4 class="slot">${l}</h4>` : ""}${list.map((h) => habitRow(h, t)).join("")}`).join("")}
       ${!hs.length ? `<div class="trk-empty"><p>${rd?.due ? "أضف عادة أو اثنتين بجانب وردك." : "ابدأ بعادة واحدة صغيرة، فالقليل الدائم خير من الكثير المنقطع."}</p>${packsHTML(2)}<button class="btn btn-ghost btn-sm" data-t="pickopen">${I.plus} اختر من القائمة</button></div>` : ""}
-      ${weeklyAll().length ? `<h4 class="slot">هذا الأسبوع</h4><div class="weekly-today">${weeklyAll().map((h) => { const n = weekCount(h, t), of = h.times || 1; return `<button class="wk-chip ${val(h, t) ? "on" : ""}" data-t="hab" data-id="${h.id}" data-key="h:${h.id}" aria-pressed="${!!val(h, t)}"><span>${esc(h.icon || "•")} ${esc(h.name)}</span><small>${n >= of ? "تمّ هذا الأسبوع ✓" : `${n} من ${of}`}</small></button>`; }).join("")}</div>` : ""}
+      ${weeklyAll().length ? `<h4 class="slot">هذا الأسبوع</h4><div class="weekly-today">${weeklyAll().map((h) => { const n = weekCount(h, t), of = h.times || 1; return `<button class="wk-chip ${val(h, t) ? "on" : ""}" data-t="hab" data-id="${h.id}" data-key="h:${h.id}" aria-pressed="${!!val(h, t)}">${habitPic(h, 40)}<span>${esc(h.name)}</span><small>${n >= of ? "تمّ هذا الأسبوع" : `${n} من ${of}`}</small></button>`; }).join("")}</div>` : ""}
     </section>
 
     ${goals.length ? `<section class="trk-card"><div class="trk-title"><h3>أهدافي</h3><a class="tiny" href="#/track/goals">كل الأهداف</a></div>
@@ -456,7 +457,7 @@ export function createTracker(K) {
   // نافذة خانات يوم واحد: من الرئيسية، ولتصحيح يوم سابق
   function cellsModal(h, d, after = () => {}) {
     const body = () => `${cellsHTML(h, d)}<p class="muted tiny" style="margin:10px 0 0" aria-live="polite">${esc(cellNote(h, d))}</p>`;
-    openModal(`<h2>${esc(h.icon || "")} ${esc(h.name)}</h2><p class="muted tiny" style="margin:-4px 0 12px">${d === today() ? "علّم ما أتممته اليوم" : `${esc(K.WEEKDAYS[wd(d)])} ${esc(hijri(d))}`}</p><div id="cm">${body()}</div><button class="btn btn-primary btn-block" data-close style="margin-top:14px">تم</button>`, (m) => {
+    openModal(`<h2 class="h-pic">${habitPic(h, 52)}<span>${esc(h.name)}</span></h2><p class="muted tiny" style="margin:0 0 12px">${d === today() ? "علّم ما أتممته اليوم" : `${esc(K.WEEKDAYS[wd(d)])} ${esc(hijri(d))}`}</p><div id="cm">${body()}</div><button class="btn btn-primary btn-block" data-close style="margin-top:14px">تم</button>`, (m) => {
       m.addEventListener("click", (e) => {
         const b = e.target.closest("[data-t=cell]");
         if (!b) return;
@@ -470,23 +471,23 @@ export function createTracker(K) {
   }
   function habitRow(h, d) {
     const v = val(h, d), st = hStreak(h);
-    const note = h.qty ? "" : v === 0.5 ? `الحد الأدنى: ${esc(h.mini)}` : !v && habitTimes(h).length === 1 ? `🔔 ${esc(fmtTime(habitTimes(h)[0].t))}` : "";
+    const note = h.qty ? "" : v === 0.5 ? `الحد الأدنى: ${esc(h.mini)}` : !v && habitTimes(h).length === 1 ? `${ic("bell", 13)} ${esc(fmtTime(habitTimes(h)[0].t))}` : "";
     const run = st > 1 ? `${nDays(st)} متتالية` : "";
     if (hasCells(h))
       return `<div class="hrow celled ${v === 1 ? "done" : ""}" data-key="h:${h.id}">
         <button class="hchk" data-t="hab" data-id="${h.id}" aria-pressed="${v === 1}" aria-label="${esc(h.name)}، كلها">${I.check}</button>
-        <div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b><small>${esc(cellNote(h, d))}${run ? `، ${run}` : ""}</small></div>
+        ${habitPic(h, 44)}<div class="hname"><b>${esc(h.name)}</b><small>${esc(cellNote(h, d))}${run ? `، ${run}` : ""}</small></div>
         ${cellsHTML(h, d)}</div>`;
     if (h.qty) {
       const c = cntOf(h, d);
       return `<div class="hrow qty ${v === 1 ? "done" : ""}" data-key="h:${h.id}">
         <button class="hchk" data-t="hab" data-id="${h.id}" aria-pressed="${v === 1}" aria-label="${esc(h.name)}">${I.check}</button>
-        <div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b><span class="bar thin"><i style="width:${Math.min(100, Math.round((c / h.qty.n) * 100))}%"></i></span><small>${c} من ${h.qty.n} ${esc(h.qty.unit)}${run ? `، ${run}` : ""}</small></div>
+        ${habitPic(h, 44)}<div class="hname"><b>${esc(h.name)}</b><span class="bar thin"><i style="width:${Math.min(100, Math.round((c / h.qty.n) * 100))}%"></i></span><small>${c} من ${h.qty.n} ${esc(h.qty.unit)}${run ? `، ${run}` : ""}</small></div>
         <div class="step"><button data-t="dec" data-id="${h.id}" aria-label="إنقاص" ${c ? "" : "disabled"}>−</button><button data-t="inc" data-id="${h.id}" aria-label="زيادة">+</button></div></div>`;
     }
     return `<div class="hrow ${v ? "done" : ""} ${v === 0.5 ? "half" : ""}" data-key="h:${h.id}">
       <button class="hchk" data-t="hab" data-id="${h.id}" aria-pressed="${!!v}" aria-label="${esc(h.name)}">${I.check}</button>
-      <div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b><small>${[note, run].filter(Boolean).join("، ") || (h.goalId ? `يخدم: ${esc(T.goals.find((g) => g.id === h.goalId)?.title || "")}` : "")}</small></div>
+      ${habitPic(h, 44)}<div class="hname"><b>${esc(h.name)}</b><small>${[note, run].filter(Boolean).join("، ") || (h.goalId ? `يخدم: ${esc(T.goals.find((g) => g.id === h.goalId)?.title || "")}` : "")}</small></div>
       ${h.mini && !v ? `<button class="btn btn-soft btn-sm mini-btn" data-t="mini" data-id="${h.id}" title="${esc(h.mini)}">الحد الأدنى</button>` : ""}
     </div>`;
   }
@@ -514,8 +515,8 @@ export function createTracker(K) {
     if (d === today()) return toast("سجّل عادات اليوم من القائمة");
     const body = () => {
       const hs = dailyOn(d), rd = readingOn(d);
-      return `${rd?.due ? `<div class="hrow auto ${rd.done ? "done" : ""}"><span class="hchk auto-chk">${I.check}</span><div class="hname"><b>📚 ورد القراءة</b><small>يُسجَّل من صفحة الكتاب أو الغرفة</small></div></div>` : ""}
-      ${hs.length ? hs.map((h) => { const c = hasCells(h), on = c ? val(h, d) === 1 : !!val(h, d); return `<div class="hrow ${c ? "celled" : ""} ${on ? "done" : ""}"><button class="hchk" data-fx="${h.id}" aria-pressed="${on}" aria-label="${esc(h.name)}">${I.check}</button><div class="hname"><b>${esc(h.icon || "")} ${esc(h.name)}</b>${c ? `<small>${esc(cellNote(h, d))}</small>` : ""}</div>${c ? cellsHTML(h, d) : ""}</div>`; }).join("") : rd?.due ? "" : `<p class="muted">لا عادات مسجلة لهذا اليوم.</p>`}
+      return `${rd?.due ? `<div class="hrow auto ${rd.done ? "done" : ""}"><span class="hchk auto-chk">${I.check}</span>${pic("books", 44)}<div class="hname"><b>ورد القراءة</b><small>يُسجَّل من صفحة الكتاب أو الغرفة</small></div></div>` : ""}
+      ${hs.length ? hs.map((h) => { const c = hasCells(h), on = c ? val(h, d) === 1 : !!val(h, d); return `<div class="hrow ${c ? "celled" : ""} ${on ? "done" : ""}"><button class="hchk" data-fx="${h.id}" aria-pressed="${on}" aria-label="${esc(h.name)}">${I.check}</button>${habitPic(h, 44)}<div class="hname"><b>${esc(h.name)}</b>${c ? `<small>${esc(cellNote(h, d))}</small>` : ""}</div>${c ? cellsHTML(h, d) : ""}</div>`; }).join("") : rd?.due ? "" : `<p class="muted">لا عادات مسجلة لهذا اليوم.</p>`}
       <label class="rest-tg"><span class="switch"><input type="checkbox" id="fx-rest" ${day(d).rest ? "checked" : ""}><i></i></span><span>كان يوم راحة</span></label>`;
     };
     openModal(`<h2>${esc(K.WEEKDAYS[wd(d)])} ${esc(hijri(d))}</h2><p class="muted tiny" style="margin:-4px 0 10px">نسيت التسجيل؟ علّم ما أنجزته في هذا اليوم.</p><div id="fx">${body()}</div><button class="btn btn-primary btn-block" data-close style="margin-top:14px">تم</button>`, (m) => {
@@ -556,7 +557,7 @@ export function createTracker(K) {
     const on = days.filter((d) => committed(d)).length;
     const bestH = dailyOnAll().map((h) => [h, days.filter((d) => val(h, d)).length]).sort((a, b) => b[1] - a[1])[0];
     const x = day(t);
-    return `<section class="trk-card review"><div class="trk-title"><h3>🗓️ مراجعة الأسبوع</h3><span class="muted tiny">${on} من 7 أيام ملتزمة</span></div>
+    return `<section class="trk-card review"><div class="trk-title"><h3>${ic("calendar-days", 20)} مراجعة الأسبوع</h3><span class="muted tiny">${on} من 7 أيام ملتزمة</span></div>
       ${bestH && bestH[1] ? `<p class="muted" style="margin:0 0 8px">أثبت عادة هذا الأسبوع: <b>${esc(bestH[0].name)}</b> (${bestH[1]} أيام)</p>` : ""}
       <textarea class="input" id="review-in" rows="2" maxlength="400" placeholder="ما الذي نجح هذا الأسبوع؟ وما خطوة واحدة تحسّنها في القادم؟">${esc(x.review || "")}</textarea></section>`;
   }
@@ -576,16 +577,16 @@ export function createTracker(K) {
       ${pickerHTML()}
     </section>
     ${remindersCard()}
-    ${arch.length ? `<details class="trk-card fold"><summary><b>عادات مؤرشفة</b><span class="muted tiny">${arch.length}</span></summary>${arch.map((h) => `<div class="row between arch"><span>${esc(h.icon || "")} ${esc(h.name)}</span><button class="btn btn-ghost btn-sm" data-t="unarch" data-id="${h.id}">استعادة</button></div>`).join("")}</details>` : ""}`;
+    ${arch.length ? `<details class="trk-card fold"><summary><b>عادات مؤرشفة</b><span class="muted tiny">${arch.length}</span></summary>${arch.map((h) => `<div class="row between arch"><span class="nt-hn">${habitPic(h, 32)}${esc(h.name)}</span><button class="btn btn-ghost btn-sm" data-t="unarch" data-id="${h.id}">استعادة</button></div>`).join("")}</details>` : ""}`;
   }
   function packsHTML(n = PACKS.length) {
-    return `<div class="packs">${PACKS.slice(0, n).map((p, i) => { const items = p.keys.map((k) => HABIT_TEMPLATES.find((x) => x.key === k)); const all = items.every(hasTpl); return `<button class="pack" data-t="pack" data-i="${i}" ${all ? "disabled" : ""}><b>${esc(p.name)}</b><small>${esc(p.hint)}</small><span>${items.map((x) => `${x.icon} ${esc(x.name)}`).join("، ")}</span></button>`; }).join("")}</div>`;
+    return `<div class="packs">${PACKS.slice(0, n).map((p, i) => { const items = p.keys.map((k) => HABIT_TEMPLATES.find((x) => x.key === k)); const all = items.every(hasTpl); return `<button class="pack" data-t="pack" data-i="${i}" ${all ? "disabled" : ""}><b>${esc(p.name)}</b><small>${esc(p.hint)}</small><span class="pk-pics">${items.slice(0, 5).map((x) => pic(x.icon, 38)).join("")}</span><span>${items.map((x) => esc(x.name)).join("، ")}</span></button>`; }).join("")}</div>`;
   }
   function addPack(i) {
     const keys = PACKS[i].keys;
     const n = keys.filter(addTpl).length;
     save(); sfx.card(); paint(true);
-    toast(n ? `أُضيفت باقة «${PACKS[i].name}»، ابدأ بها اليوم 🌱` : "هذه العادات عندك من قبل");
+    toast(n ? `أُضيفت باقة «${PACKS[i].name}»، ابدأ بها اليوم` : "هذه العادات عندك من قبل");
   }
   function habitCard(h) {
     const t = today(), st = hStats(h), run = hStreak(h);
@@ -593,8 +594,7 @@ export function createTracker(K) {
     const sched = h.wdays || [0, 1, 2, 3, 4, 5, 6];
     const when = h.freq === "weekly" ? `${h.times || 1} في الأسبوع، وهذا الأسبوع ${weekCount(h, t)}` : sched.length === 7 ? "كل يوم" : sched.map((d) => K.WEEKDAYS[d]).join("، ");
     return `<div class="hcard" data-key="h:${h.id}">
-      <div class="row between" style="flex-wrap:nowrap"><b class="hc-name">${esc(h.icon || "")} ${esc(h.name)}</b><button class="btn btn-ghost btn-sm" data-t="habinfo" data-id="${h.id}">التفاصيل</button></div>
-      <div class="muted tiny">${when}${h.parts?.length ? `، ${h.parts.length} خانات` : h.qty ? `، ${h.qty.n} ${esc(h.qty.unit)}` : ""}${remindText(h)}</div>
+      <div class="row between" style="flex-wrap:nowrap"><div class="hc-name">${habitPic(h, 46)}<span><b>${esc(h.name)}</b><small>${when}${h.parts?.length ? `، ${h.parts.length} خانات` : h.qty ? `، ${h.qty.n} ${esc(h.qty.unit)}` : ""}${remindText(h)}</small></span></div><button class="btn btn-ghost btn-sm" data-t="habinfo" data-id="${h.id}">التفاصيل</button></div>
       <div class="h7">${last.map((d) => { const off = h.freq !== "weekly" && !sched.includes(wd(d)), v = val(h, d); return `<button data-t="hfix" data-id="${h.id}" data-d="${d}" class="${v === 1 ? "on" : v ? "half" : off || d < h.created ? "off" : ""} ${d === t ? "is-today" : ""}" aria-pressed="${!!v}" aria-label="${esc(h.name)}، ${esc(K.WEEKDAYS[wd(d)])}"><i>${v ? I.check : ""}</i><small>${SHORT[wd(d)]}</small></button>`; }).join("")}</div>
       ${h.freq === "weekly" ? "" : `<div class="hc-meta"><span>${run > 1 ? `${nDays(run)} متتالية` : "ابدأ سلسلتها اليوم"}</span><span>التزام الشهر <b>${st.rate}%</b></span></div>`}
     </div>`;
@@ -611,7 +611,7 @@ export function createTracker(K) {
     const start = S.addDays(weekStart(t), -28);
     const cells = Array.from({ length: 35 }, (_, i) => S.addDays(start, i));
     const g = T.goals.find((x) => x.id === h.goalId);
-    openModal(`<h2>${esc(h.icon || "")} ${esc(h.name)}</h2>
+    openModal(`<h2 class="h-pic">${habitPic(h, 56)}<span>${esc(h.name)}</span></h2>
       <div class="hi-stats">${h.freq === "weekly" ? "" : `<div><b>${run}</b><small>السلسلة الآن</small></div><div><b>${st.best}</b><small>أطول سلسلة</small></div>`}<div><b>${st.total}</b><small>مرة أنجزتها</small></div>${h.freq === "weekly" ? `<div><b>${weekCount(h, t)}/${h.times || 1}</b><small>هذا الأسبوع</small></div>` : `<div><b>${st.rate}%</b><small>التزام الشهر</small></div>`}</div>
       <div class="cal"><div class="cal-h">${SHORT.map((d) => `<small>${d}</small>`).join("")}</div><div class="cal-g">${cells.map((d) => { const v = val(h, d); return `<i class="${v === 1 ? "on" : v ? "half" : d > t ? "fut" : !onDay(h, d) && h.freq !== "weekly" ? "off" : d < h.created ? "off" : ""} ${d === t ? "is-today" : ""}">${S.fromISO(d).getDate()}</i>`; }).join("")}</div></div>
       ${partStats(h)}${h.mini ? `<p class="muted tiny">الحد الأدنى في اليوم المتعب: ${esc(h.mini)}</p>` : ""}${g ? `<p class="muted tiny">تخدم هدف: ${esc(g.title)}</p>` : ""}
@@ -623,7 +623,7 @@ export function createTracker(K) {
   function pickerHTML() {
     return `<div class="pick-list">${HABIT_GROUPS.map((g, gi) => `<details class="pick-grp" ${gi ? "" : "open"}><summary>${esc(g.name)}<small>${g.items.length}</small></summary><div class="pick-chips">${g.items.map((x) => {
       const on = hasTpl(x);
-      return `<label class="pick ${on ? "added" : ""}"><input type="checkbox" name="tpl" value="${x.key}" ${on ? "disabled" : ""}><span><i>${x.icon}</i>${esc(x.name)}${x.freq === "weekly" ? `<small>${x.times}× أسبوعياً</small>` : ""}${on ? `<b class="pk-ok">✓</b>` : ""}</span></label>`;
+      return `<label class="pick ${on ? "added" : ""}"><input type="checkbox" name="tpl" value="${x.key}" ${on ? "disabled" : ""}><span>${pic(x.icon, 46)}<em>${esc(x.name)}</em>${x.freq === "weekly" ? `<small>${x.times}× أسبوعياً</small>` : ""}<b class="pk-ok">${I.check}</b></span></label>`;
     }).join("")}</div></details>`).join("")}</div>
       <div class="pick-bar"><button class="btn btn-primary" data-t="pickadd" disabled>${I.plus} أضف المحدد</button><button class="btn btn-ghost btn-sm" data-t="newhab">عادة خاصة</button></div>`;
   }
@@ -645,7 +645,7 @@ export function createTracker(K) {
     keys.forEach(addTpl);
     save();
     sfx.card();
-    toast(keys.length === 2 ? "أُضيفت عادتان، ابدأ بهما اليوم 🌱" : keys.length > 2 ? `أُضيفت ${keys.length} ${keys.length > 10 ? "عادة" : "عادات"}، ابدأ بها اليوم 🌱` : "أُضيفت العادة، ابدأ بها اليوم 🌱");
+    toast(keys.length === 2 ? "أُضيفت عادتان، ابدأ بهما اليوم" : keys.length > 2 ? `أُضيفت ${keys.length} ${keys.length > 10 ? "عادة" : "عادات"}، ابدأ بها اليوم` : "أُضيفت العادة، ابدأ بها اليوم");
     return keys.length;
   }
   function pickerModal() {
@@ -664,8 +664,9 @@ export function createTracker(K) {
     const x = h || { name: tpl?.name || "", icon: tpl?.icon || "", freq: tpl?.freq || "daily", times: tpl?.times || 3, wdays: [0, 1, 2, 3, 4, 5, 6], mini: tpl?.mini || "", goalId: null };
     openModal(`<h2>${h ? "تعديل العادة" : "عادة جديدة"}</h2>
       <form class="stack" id="hf">
-        <div class="row" style="gap:8px;flex-wrap:nowrap"><label class="field" style="width:76px"><span>رمز</span><input class="input" name="icon" maxlength="4" value="${esc(x.icon)}" placeholder="📖" style="text-align:center"></label>
+        <div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="pic-btn" id="pic-btn" aria-label="تغيير أيقونة العادة" aria-expanded="false">${habitPic(x, 58)}<i>${ic("pencil", 13)}</i></button><input type="hidden" name="icon" value="${esc(picOf(x) || "")}">
         <label class="field" style="flex:1"><span>اسم العادة</span><input class="input" name="name" required maxlength="60" value="${esc(x.name)}" placeholder="مثال: ورد القرآن"></label></div>
+        <div class="pic-grid" id="pic-grid" hidden>${Object.entries(PICS).map(([k, l]) => `<button type="button" data-pic="${k}" class="${picOf(x) === k ? "on" : ""}" aria-label="${esc(l)}" title="${esc(l)}">${pic(k, 56)}</button>`).join("")}</div>
         <div class="seg"><button type="button" class="${x.freq !== "weekly" ? "on" : ""}" data-fq="daily">يومية</button><button type="button" class="${x.freq === "weekly" ? "on" : ""}" data-fq="weekly">أسبوعية</button></div>
         <div id="fq-daily" ${x.freq === "weekly" ? "hidden" : ""}><span class="muted tiny">أيامها</span><div class="wd-pick">${K.WEEKDAYS.map((n, i) => `<label><input type="checkbox" name="wd" value="${i}" ${(x.wdays || []).includes(i) ? "checked" : ""}><span>${SHORT[i]}</span></label>`).join("")}</div></div>
         <label class="field" id="fq-weekly" ${x.freq === "weekly" ? "" : "hidden"}><span>كم مرة في الأسبوع؟</span><input class="input" type="number" name="times" min="1" max="7" value="${x.times || 1}"></label>
@@ -675,12 +676,18 @@ export function createTracker(K) {
         <div id="p-box" ${x.freq === "weekly" ? "hidden" : ""}><label class="rest-tg" style="margin-top:0"><span class="switch"><input type="checkbox" id="p-on" ${x.parts?.length ? "checked" : ""}><i></i></span><span>لها خانات في اليوم <small class="muted">(مثل الصلوات الخمس، لكل خانة علامة)</small></span></label>
         <div id="p-f" style="margin-top:8px" ${x.parts?.length ? "" : "hidden"}><input class="input" name="parts" maxlength="160" value="${esc((x.parts?.length ? x.parts : []).join("، "))}" placeholder="الصباح، الظهر، المساء" aria-label="أسماء الخانات بينها فاصلة"><div class="row" style="gap:12px;margin-top:6px"><button type="button" class="link-btn" id="p-five">الصلوات الخمس</button><span class="muted tiny">افصل بين الأسماء بفاصلة، حتى 10 خانات</span></div>
         <label class="rest-tg"><span class="switch"><input type="checkbox" id="p-all" ${x.all ? "checked" : ""}><i></i></span><span>لا تُحتسب إلا بتمامها <small class="muted">(وإلا كفى نصفها)</small></span></label></div></div>
-        ${habitTimes(x).length > 1 || habitTimes(x).some((y) => y.p >= 0) ? `<p class="muted tiny" style="margin:0">🔔 مضبوط لها ${alertsWord(habitTimes(x).length)}، تعدّلها من <a href="#/notify" data-close>التذكيرات والرسائل</a>.</p>` : `<label class="field"><span>🔔 تذكير في وقتها <small class="muted">(اختياري، يصل إن لم تُنجزها)</small></span><input class="input" type="time" name="remind" value="${esc(habitTimes(x)[0]?.t || "")}" style="max-width:180px"></label>`}
+        ${habitTimes(x).length > 1 || habitTimes(x).some((y) => y.p >= 0) ? `<p class="muted tiny" style="margin:0">${ic("bell", 15)} مضبوط لها ${alertsWord(habitTimes(x).length)}، تعدّلها من <a href="#/notify" data-close>التذكيرات والرسائل</a>.</p>` : `<label class="field"><span>${ic("bell", 15)} تذكير في وقتها <small class="muted">(اختياري، يصل إن لم تُنجزها)</small></span><input class="input" type="time" name="remind" value="${esc(habitTimes(x)[0]?.t || "")}" style="max-width:180px"></label>`}
         <label class="field"><span>الحد الأدنى <small class="muted">(نسخة صغيرة لليوم المتعب تحفظ السلسلة)</small></span><input class="input" name="mini" maxlength="60" value="${esc(x.mini)}" placeholder="مثال: صفحة واحدة"></label>
         ${T.goals.length ? `<label class="field"><span>تخدم هدفاً</span><select class="input" name="goalId"><option value="">بلا</option>${T.goals.filter((g) => !g.done).map((g) => `<option value="${g.id}" ${x.goalId === g.id ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select></label>` : ""}
         <div class="row" style="gap:8px">${h ? `<button type="button" class="btn btn-danger btn-sm" id="h-arch">أرشفة</button>` : ""}<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">${h ? "حفظ" : "إضافة"}</button></div>
       </form>`, (m, close) => {
-      let fq = x.freq, sl = x.slot || "day";
+      let fq = x.freq, sl = x.slot || "day", chosen = !!h || !!tpl;
+      // الأيقونة: تُقترح من اسم العادة حتى يختار بنفسه
+      const icon = $("[name=icon]", m), grid = $("#pic-grid", m), btn = $("#pic-btn", m);
+      const showPic = (o) => { btn.firstElementChild.outerHTML = habitPic(o, 58); $$("[data-pic]", grid).forEach((b) => b.classList.toggle("on", b.dataset.pic === picOf(o))); };
+      btn.onclick = () => { grid.hidden = !grid.hidden; btn.setAttribute("aria-expanded", String(!grid.hidden)); };
+      grid.onclick = (e) => { const b = e.target.closest("[data-pic]"); if (!b) return; chosen = true; icon.value = b.dataset.pic; showPic({ icon: b.dataset.pic }); grid.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.focus(); };
+      $("[name=name]", m).addEventListener("input", (e) => { if (!chosen) { const o = { name: e.target.value }; icon.value = picOf(o) || ""; showPic(o); } });
       $$("[data-sl]", m).forEach((b) => (b.onclick = () => { sl = b.dataset.sl; $$("[data-sl]", m).forEach((y) => y.classList.toggle("on", y === b)); }));
       const only = (a, b) => (e) => { $(`#${a}-f`, m).hidden = !e.target.checked; if (e.target.checked) { $(`#${b}-on`, m).checked = false; $(`#${b}-f`, m).hidden = true; } };
       $("#q-on", m).onchange = only("q", "p");
@@ -713,7 +720,7 @@ export function createTracker(K) {
         close();
         paint(true, "h:" + o.id);
         if (!h) sfx.card();
-        toast(h ? "حُفظت العادة" : "أُضيفت العادة، ابدأ بها اليوم 🌱");
+        toast(h ? "حُفظت العادة" : "أُضيفت العادة، ابدأ بها اليوم");
       };
     });
   }
@@ -721,8 +728,8 @@ export function createTracker(K) {
 
   /* ============ التذكيرات ============ */
   // تُضبط كلها في صفحة واحدة (notify.js)، وهنا مدخلها
-  const remindersCard = () => `<a class="trk-card nt-entry" href="#/notify"><span><b>🔔 التذكيرات والرسائل</b><small>${esc(K.notifySummary())}</small></span><i>${I.next}</i></a>`;
-  const remindText = (h) => { const l = habitTimes(h); return l.length ? `، 🔔 ${l.length === 1 ? esc(fmtTime(l[0].t)) : alertsWord(l.length)}` : ""; };
+  const remindersCard = () => `<a class="trk-card nt-entry" href="#/notify"><span><b>${ic("bell")} التذكيرات والرسائل</b><small>${esc(K.notifySummary())}</small></span><i>${I.next}</i></a>`;
+  const remindText = (h) => { const l = habitTimes(h); return l.length ? `، ${ic("bell", 13)} ${l.length === 1 ? esc(fmtTime(l[0].t)) : alertsWord(l.length)}` : ""; };
 
   /* ============ الأهداف ============ */
   // كيف يُقاس الهدف: خطوات، أو كتاب يتحدث من القراءة، أو تكرار عادة، أو عدد
@@ -776,8 +783,8 @@ export function createTracker(K) {
       ${left != null && !g.done ? `<div class="tiny muted">${left < 0 ? "مضى موعده، والباب مفتوح: عدّل الموعد من «تعديل»" : left === 0 ? "موعده اليوم" : `بقي على موعده ${nDays(left)}`}</div>` : ""}
       ${k === "num" && !g.done ? `<div class="g-num"><button class="btn btn-soft btn-sm" data-t="gdec" data-id="${g.id}" aria-label="إنقاص" ${g.link.v ? "" : "disabled"}>−</button><b>${g.link.v || 0}</b><button class="btn btn-soft btn-sm" data-t="ginc" data-id="${g.id}" aria-label="زيادة">+ ${esc(g.link.unit || "")}</button></div>` : ""}
       ${st.map((x) => `<div class="task ${x.done ? "done" : ""}" data-key="s:${x.id}"><button class="hchk sm" data-t="step" data-g="${g.id}" data-id="${x.id}" aria-pressed="${!!x.done}" aria-label="${esc(x.t)}">${I.check}</button><span>${esc(x.t)}</span></div>`).join("")}
-      ${hs.length ? `<div class="g-habits">${hs.map((h) => `<span class="${val(h, today()) ? "on" : ""}">${esc(h.icon || "•")} ${esc(h.name)}</span>`).join("")}</div>` : ""}
-      ${!g.done && p.full ? `<button class="btn btn-gold btn-sm" data-t="goaldone" data-id="${g.id}">حققت الهدف 🎯</button>` : ""}
+      ${hs.length ? `<div class="g-habits">${hs.map((h) => `<span class="${val(h, today()) ? "on" : ""}">${habitPic(h, 24)} ${esc(h.name)}</span>`).join("")}</div>` : ""}
+      ${!g.done && p.full ? `<button class="btn btn-gold btn-sm" data-t="goaldone" data-id="${g.id}">حققت الهدف</button>` : ""}
     </div>`;
   }
   function goalForm(g = null, term = "short", type = "steps") {
@@ -795,7 +802,7 @@ export function createTracker(K) {
         <details class="fold-in" ${x.why || x.due || (g && habs.some((h) => h.goalId === g.id)) ? "open" : ""}><summary>المزيد: النية والموعد والعادات الداعمة</summary><div class="stack">
           <label class="field"><span>النية والدافع</span><input class="input" name="why" maxlength="160" value="${esc(x.why)}" placeholder="لماذا هذا الهدف مهم لك؟"></label>
           <label class="field"><span>الموعد المستهدف</span><input class="input" type="date" name="due" value="${esc(x.due || "")}"></label>
-          ${habs.length ? `<div><span class="muted tiny">عادات تخدمه</span><div class="hab-pick">${habs.map((h) => `<label><input type="checkbox" name="hab" value="${h.id}" ${g && h.goalId === g.id ? "checked" : ""}><span>${esc(h.icon || "")} ${esc(h.name)}</span></label>`).join("")}</div></div>` : ""}</div></details>
+          ${habs.length ? `<div><span class="muted tiny">عادات تخدمه</span><div class="hab-pick">${habs.map((h) => `<label><input type="checkbox" name="hab" value="${h.id}" ${g && h.goalId === g.id ? "checked" : ""}><span class="hp">${habitPic(h, 26)}${esc(h.name)}</span></label>`).join("")}</div></div>` : ""}</div></details>
         <div class="row" style="gap:8px">${g ? `<button type="button" class="btn btn-danger btn-sm" id="g-del" aria-label="حذف الهدف">${I.trash}</button>` : ""}<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">${g ? "حفظ" : "إضافة"}</button></div>
       </form>`, (m, close) => {
       let tm = x.term, gt = gType(x);
@@ -852,7 +859,7 @@ export function createTracker(K) {
       const s = chStats();
       const ph = PHASES[s.phase];
       ch = `<section class="trk-card ch">
-        <div class="trk-title"><h3>🏔️ ${esc(c.title || "تحدي التسعين يوماً")}</h3><span class="muted tiny">بدأ ${esc(c.start)}</span></div>
+        <div class="trk-title"><h3>${ic("mountain", 20)} ${esc(c.title || "تحدي التسعين يوماً")}</h3><span class="muted tiny">بدأ ${esc(c.start)}</span></div>
         <div class="ch-top"><div><b class="big-n" data-count="${s.finished ? 90 : s.idx + 1}">0</b><small> من 90</small></div><div><b class="big-n" data-count="${s.done}">0</b><small> يوماً منجزاً</small></div><div><b class="big-n" data-count="${s.best}">0</b><small> أطول تتابع</small></div></div>
         <div class="phases">${PHASES.map((p, i) => { const seg = s.cells.slice(i * 30, i * 30 + 30), dn = seg.filter((x) => x.k === "on").length; return `<div class="phase ${i === s.phase ? "cur" : i < s.phase ? "past" : ""}"><b>${i + 1}. ${p.name}</b><div class="bar"><i style="width:${Math.round((dn / 30) * 100)}%"></i></div><small>${dn}/30</small></div>`; }).join("")}</div>
         <p class="ph-hint">${s.finished ? "أتممت التسعين! ما بنيته الآن صار جزءاً منك، فاختر ما تبنيه فوقه." : esc(ph.hint)}</p>
@@ -870,7 +877,7 @@ export function createTracker(K) {
     return `${info.back ? `<div class="trk-card trk-back"><b>سلسلتك السابقة (${nDays(info.back.run)}) محفوظة</b><p class="muted">${info.back.need === BACK ? `التزم ${nDays(BACK)} متتالية وتعود إليك.` : `بقي ${nDays(info.back.need)} وتعود إليك.`}</p></div>` : ""}
     <section class="trk-card streak-big">
       <div class="sb-flame ${info.cur ? "lit" : ""}">${I.fire}</div>
-      <div><b class="sb-n" data-count="${info.cur}">0</b><div class="sb-l">${runWord(info.cur)}${info.todayDone ? " • اليوم محسوب ✓" : " • أكمل اليوم ليُحتسب"}</div></div>
+      <div><b class="sb-n" data-count="${info.cur}">0</b><div class="sb-l">${runWord(info.cur)}${info.todayDone ? " • اليوم محسوب" : " • أكمل اليوم ليُحتسب"}</div></div>
       <div class="sb-meta"><span>أفضل سلسلة <b>${info.best}</b></span><span>السماح المتبقي <b>${info.graceLeft}/${T.settings.grace}</b></span><span>الهدف التالي <b>${next}</b></span></div>
       <div class="bar"><i style="width:${Math.min(100, Math.round((info.cur / next) * 100))}%"></i></div>
       <details class="rules"><summary>كيف تُحسب السلسلة؟</summary>
@@ -901,7 +908,7 @@ export function createTracker(K) {
         <label class="field"><span>اسم التحدي</span><input class="input" name="title" maxlength="60" value="${esc(c.title)}"></label>
         <label class="field"><span>يبدأ في</span><input class="input" type="date" name="start" value="${esc(c.start)}"></label>
         <div><span class="muted tiny">العادات الجذرية (يُحتسب اليوم إذا أنجزتها كلها، ويكفي الحد الأدنى)</span>
-        ${hs.length ? `<div class="hab-pick">${hs.map((h) => `<label><input type="checkbox" name="hab" value="${h.id}" ${c.habitIds.includes(h.id) ? "checked" : ""}><span>${esc(h.icon || "")} ${esc(h.name)}</span></label>`).join("")}</div>` : `<p class="muted tiny">لا عادات يومية بعد، فسيُحتسب يومك الملتزم العام. يمكنك إضافة عادات لاحقاً.</p>`}</div>
+        ${hs.length ? `<div class="hab-pick">${hs.map((h) => `<label><input type="checkbox" name="hab" value="${h.id}" ${c.habitIds.includes(h.id) ? "checked" : ""}><span class="hp">${habitPic(h, 26)}${esc(h.name)}</span></label>`).join("")}</div>` : `<p class="muted tiny">لا عادات يومية بعد، فسيُحتسب يومك الملتزم العام. يمكنك إضافة عادات لاحقاً.</p>`}</div>
         <div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-gold">${edit ? "حفظ" : "ابدأ"}</button></div>
       </form>`, (m, close) => {
       $("#cf", m).onsubmit = (e) => {
@@ -931,7 +938,7 @@ export function createTracker(K) {
   function qOut() {
     const list = quoteList();
     return list.length ? `<p class="muted tiny q-n">${textsWord(list.length)}</p><div class="q-list">${list.slice(0, qMax).map((q) => { const off = T.hideQ.includes(q.id), fav = T.fav.includes(q.id); return `<div class="trk-card q-item" data-key="q:${q.id}">${quoteHTML(q)}
-        <div class="q-acts"><span class="q-tags">${q.topic ? `<span>${esc(TOPICS[q.topic])}</span>` : (q.ctx || []).map((c) => `<span>${esc(CONTEXTS[c] || c)}</span>`).join("")}</span><button data-t="copyq" data-id="${q.id}">نسخ</button>${navigator.share ? `<button data-t="shareq" data-id="${q.id}">مشاركة</button>` : ""}${q.mine ? `<button data-t="editq" data-id="${q.id}">تعديل</button>` : ""}<button data-t="hideq" data-id="${q.id}">${off ? "إعادة إظهاره" : "إيقاف"}</button>${q.mine ? `<button class="del" data-t="delq" data-id="${q.id}">حذف</button>` : ""}<button class="fav ${fav ? "on" : ""}" data-t="fav" data-id="${q.id}" aria-label="مفضلة" aria-pressed="${fav}">★</button></div></div>`; }).join("")}</div>${list.length > qMax ? `<button class="btn btn-soft btn-block" data-t="qmore">اعرض المزيد (${list.length - qMax})</button>` : ""}`
+        <div class="q-acts"><span class="q-tags">${q.topic ? `<span>${esc(TOPICS[q.topic])}</span>` : (q.ctx || []).map((c) => `<span>${esc(CONTEXTS[c] || c)}</span>`).join("")}</span><button data-t="copyq" data-id="${q.id}">نسخ</button>${navigator.share ? `<button data-t="shareq" data-id="${q.id}">مشاركة</button>` : ""}${q.mine ? `<button data-t="editq" data-id="${q.id}">تعديل</button>` : ""}<button data-t="hideq" data-id="${q.id}">${off ? "إعادة إظهاره" : "إيقاف"}</button>${q.mine ? `<button class="del" data-t="delq" data-id="${q.id}">حذف</button>` : ""}<button class="fav ${fav ? "on" : ""}" data-t="fav" data-id="${q.id}" aria-label="مفضلة" aria-pressed="${fav}">${ic("star", 22)}</button></div></div>`; }).join("")}</div>${list.length > qMax ? `<button class="btn btn-soft btn-block" data-t="qmore">اعرض المزيد (${list.length - qMax})</button>` : ""}`
       : `<div class="trk-card trk-empty"><p>${qFind ? "لا نص يطابق بحثك." : qFilter === "fav" ? "اضغط النجمة على ما يعجبك ليظهر هنا." : qFilter === "mine" ? "أضف بيتاً أو قولاً تحبه، ويظهر لك مع المختارات." : "لا نصوص هنا بعد."}</p></div>`;
   }
   function pQuotes() {
@@ -1168,7 +1175,7 @@ export function createTracker(K) {
       <a class="th-top" href="#/track"><div class="th-flame ${info.cur ? "lit" : ""}">${I.fire}<b>${info.cur}</b></div>
       <div class="th-txt"><b>${hs.length ? (n === hs.length ? "أتممت عادات اليوم" : `عادات اليوم ${n} من ${hs.length}`) : "المتابعة والعادات"}</b><small>${info.back ? `بقي ${nDays(info.back.need)} وتعود سلسلتك` : hs.length ? (day(t).top ? esc(day(t).top) : info.cur ? `سلسلتك ${nDays(info.cur)}` : "سلسلتك تبدأ اليوم") : "ابدأ بعادة واحدة صغيرة"}</small></div>
       <span class="th-go">${I.next}</span></a>
-      ${show.length ? `<div class="th-habits">${show.map((h) => `<button class="${val(h, t) ? "on" : ""}" data-act="habtick" data-id="${h.id}" aria-pressed="${!!val(h, t)}">${val(h, t) === 1 || (val(h, t) && !hasCells(h)) ? I.check : `<i>${esc(h.icon || "•")}</i>`}<span>${esc(h.name)}</span>${hasCells(h) ? `<small>${cellDone(h, t)} من ${cellN(h)}</small>` : ""}</button>`).join("")}</div>` : ""}</div>`;
+      ${show.length ? `<div class="th-habits">${show.map((h) => `<button class="${val(h, t) ? "on" : ""}" data-act="habtick" data-id="${h.id}" aria-pressed="${!!val(h, t)}"><span class="th-pic">${habitPic(h, 72)}<i>${I.check}</i>${hasCells(h) && val(h, t) !== 1 ? `<small>${cellDone(h, t)}/${cellN(h)}</small>` : ""}</span><span>${esc(h.name)}</span></button>`).join("")}</div>` : ""}</div>`;
   }
   // تسجيل عادة من الرئيسية، وترجع true إن تمت
   function tickHome(id, redraw) {
