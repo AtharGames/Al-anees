@@ -102,7 +102,7 @@ export function trackDue(T, N, L, sent, bank) {
       if (part ? isOpen(h) && !partDone(h, x.p) : isOpen(h) && !log(h, date)) due.push({ h, part });
     }
     const name = (x) => (x.part ? x.part + "، " + x.h.name : x.h.name);
-    if (due.length === 1) { const h = due[0].h; out.push({ title: (h.icon ? h.icon + " " : "") + (due[0].part ? due[0].part + ": " + h.name : "حان وقت: " + h.name), body: due[0].part ? "علّم خانتها حين تنجزها" : h.mini ? "ولو بالحد الأدنى: " + h.mini : "«أحبُّ الأعمال إلى الله أدومُها وإن قلّ» متفق عليه", url: "#/track", tag: "anees-habit-" + h.id }); }
+    if (due.length === 1) { const h = due[0].h; out.push({ title: due[0].part ? due[0].part + ": " + h.name : "حان وقت: " + h.name, body: due[0].part ? "علّم خانتها حين تنجزها" : h.mini ? "ولو بالحد الأدنى: " + h.mini : "«أحبُّ الأعمال إلى الله أدومُها وإن قلّ» متفق عليه", url: "#/track", tag: "anees-habit-" + h.id }); }
     else if (due.length) out.push({ title: "حان وقت عاداتك", body: due.map(name).join("، "), url: "#/track", tag: "anees-habits" });
   }
   for (const r of (T.settings && T.settings.reminders) || []) {

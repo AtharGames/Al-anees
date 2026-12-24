@@ -1,6 +1,6 @@
 // عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
-const VERSION = "anees-v26";
-const SHELL = ["./", "app.js?v=26", "styles.css?v=26", "splash.css?v=26", "splash.js?v=26", "content.js?v=26", "schedule.js?v=26", "track.js?v=26", "track-content.js?v=26", "notify.js?v=26", "notify-rules.js?v=26", "backend.js?v=26", "motion.css?v=26", "track.css?v=26", "intro.js?v=26", "intro.css?v=26", "reading.js?v=26", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "brand/logo.svg", "brand/word.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
+const VERSION = "anees-v27";
+const SHELL = ["./", "app.js?v=27", "styles.css?v=27", "splash.css?v=27", "splash.js?v=27", "content.js?v=27", "art.js?v=27", "schedule.js?v=27", "track.js?v=27", "track-content.js?v=27", "notify.js?v=27", "notify-rules.js?v=27", "backend.js?v=27", "motion.css?v=27", "track.css?v=27", "intro.js?v=27", "intro.css?v=27", "reading.js?v=27", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "brand/logo.svg", "brand/word.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).catch(() => {}));
@@ -30,6 +30,11 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.origin !== location.origin) return;
+  // صور العادات لا تتغير إلا برقم جديد في رابطها: من الذاكرة أولاً
+  if (/\/pics\//.test(url.pathname)) {
+    e.respondWith(caches.open(VERSION).then(async (c) => { const hit = await c.match(req); if (hit) return hit; const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res; }));
+    return;
+  }
   // ملفات التطبيق: من الشبكة أولاً ليصل كل تحديث، ومن الذاكرة عند انقطاع الاتصال
   e.respondWith(
     // no-cache: يسأل الخادم عن النسخة الأحدث، فلا تختلط ملفات إصدارين

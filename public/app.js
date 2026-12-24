@@ -1,11 +1,12 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=26";
-import * as S from "./schedule.js?v=26";
-import { createTracker } from "./track.js?v=26";
-import { createNotify } from "./notify.js?v=26";
-import { createIntro } from "./intro.js?v=26";
-import { createReading } from "./reading.js?v=26";
-import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=26";
+import { ic, pic, medal } from "./art.js?v=27";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=27";
+import * as S from "./schedule.js?v=27";
+import { createTracker } from "./track.js?v=27";
+import { createNotify } from "./notify.js?v=27";
+import { createIntro } from "./intro.js?v=27";
+import { createReading } from "./reading.js?v=27";
+import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=27";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -411,7 +412,7 @@ function topbar() {
   const u = state.user;
   return `<header class="topbar"><div class="wrap">
     <a class="brand" href="#/"><img class="brand-mark" src="brand/mark.svg" alt="" /><img class="brand-word" src="brand/word.svg" alt="الأنِيس" /><small>رفيقك في القراءة</small></a>
-    ${u ? `<div class="row" style="gap:8px;flex-wrap:nowrap">${state.isSiteAdmin ? `<a class="btn btn-on-dark btn-sm" href="#/admin" title="لوحة مدير الموقع">🛡️ <span class="hide-sm">لوحة المدير</span></a>` : ""}<button class="user-chip" data-act="profile" aria-label="الحساب"><span>${esc(firstName(u.displayName))}</span>${avatar(u.displayName)}</button></div>` : state.guest ? `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="guest-badge">ضيف</span><button class="btn btn-gold btn-sm" data-act="signin">دخول / تسجيل</button></div>` : ""}
+    ${u ? `<div class="row" style="gap:8px;flex-wrap:nowrap">${state.isSiteAdmin ? `<a class="btn btn-on-dark btn-sm" href="#/admin" title="لوحة مدير الموقع">${ic("shield-check")} <span class="hide-sm">لوحة المدير</span></a>` : ""}<button class="user-chip" data-act="profile" aria-label="الحساب"><span>${esc(firstName(u.displayName))}</span>${avatar(u.displayName)}</button></div>` : state.guest ? `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="guest-badge">ضيف</span><button class="btn btn-gold btn-sm" data-act="signin">دخول / تسجيل</button></div>` : ""}
   </div></header>`;
 }
 const footer = () => `<footer class="footer"><img src="icons/icon-192.png" alt="الأنِيس" class="foot-logo" loading="lazy" /><div style="margin-top:6px">«وخيرُ جليسٍ في الزمانِ كتابُ» — المتنبي</div></footer>`;
@@ -518,7 +519,7 @@ const globalActions = {
   guest: () => {
     state.guest = true;
     LS.set("guest", true);
-    toast("أهلاً بك ضيفاً — تصفّح المكتبة كما تشاء 🌿");
+    toast("أهلاً بك ضيفاً — تصفّح المكتبة كما تشاء");
     navigate("#/library");
   },
   profile: () => openProfile(),
@@ -694,7 +695,7 @@ function authDone(r, isLogin) {
   if (r.needProfile) return completeProfile(r);
   saveAuth(r.token, r.user);
   if (r.mustChange) sessionStorage.setItem("anees.mustChange", "1");
-  toast(isLogin ? `مرحباً ${firstName(r.user.displayName)} 🌿` : "أهلاً بك في الأنِيس 🌿");
+  toast(isLogin ? `مرحباً ${firstName(r.user.displayName)}` : "أهلاً بك في الأنِيس");
   const after = sessionStorage.getItem("anees.after");
   sessionStorage.removeItem("anees.after");
   if (after && after !== location.hash) navigate(after);
@@ -741,7 +742,7 @@ function forgotPassword(pre = "") {
         try {
           await api("auth/reset", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
           close();
-          toast("إن كان البريد مسجّلاً فسيصلك الرابط خلال دقائق 📩", false, 4500);
+          toast("إن كان البريد مسجّلاً فسيصلك الرابط خلال دقائق", false, 4500);
         } catch (err) {
           toast(err.message, true);
           setBusy(btn, false);
@@ -979,7 +980,7 @@ async function renderHome() {
     if (!was) {
       sfx.stamp();
       confetti(r.myPercent === 100 ? 220 : 50);
-      toast(r.myPercent === 100 ? "🏆 ختمت الكتاب، بارك الله لك فيه" : CHEERS[Math.floor(Math.random() * CHEERS.length)], false, 3200);
+      toast(r.myPercent === 100 ? "ختمت الكتاب، بارك الله لك فيه" : CHEERS[Math.floor(Math.random() * CHEERS.length)], false, 3200);
     }
     try {
       const x = await api(`rooms/${code}/progress`, { method: "POST", body: { date: e.date, done: !was } });
@@ -1176,7 +1177,7 @@ function openJoin(prefill = "") {
         try {
           const r = await api("rooms/join", { method: "POST", body: { code: inp.value } });
           close();
-          toast(`انضممت إلى «${r.name}» 🎉`);
+          toast(`انضممت إلى «${r.name}»`);
           location.hash = `#/room/${r.code}`;
         } catch (e) {
           toast(e.message, true);
@@ -1256,7 +1257,7 @@ function drawRoom(first) {
         <h1>${esc(room.name)}</h1>
         <div class="bk">${esc(room.book.title)}</div>
         ${room.book.author ? `<div class="au">${esc(room.book.author)}</div>` : ""}
-        ${room.private ? `<div class="code-chip" style="letter-spacing:0;direction:rtl">📖 قراءة فردية</div>` : `<div class="code-chip">${esc(room.code)}<button data-act="copycode">نسخ</button></div>`}
+        ${room.private ? `<div class="code-chip" style="letter-spacing:0;direction:rtl">${ic("book-open", 16)} قراءة فردية</div>` : `<div class="code-chip">${esc(room.code)}<button data-act="copycode">نسخ</button></div>`}
         <div class="ring-mobile" style="margin-top:12px;gap:10px;align-items:center"><div class="bar" style="width:140px;background:rgba(255,255,255,.12)"><i style="width:${st.percent}%"></i></div><b style="color:var(--gold-2)">${st.percent}%</b></div>
       </div>
       ${ring(st.percent)}
@@ -1268,7 +1269,7 @@ function drawRoom(first) {
       .join("")}</nav>
     <div class="tab-body" id="tb">${
       me.isMember === false
-        ? `<div class="alert info" style="margin:0 0 16px;align-items:center"><span style="font-size:22px">🛡️</span><div style="flex:1">تشاهد هذه الغرفة بصلاحية <b>مدير الموقع</b> — لست عضواً فيها.</div><button class="btn btn-primary btn-sm" data-act="joinself">انضم للغرفة</button></div>`
+        ? `<div class="alert info" style="margin:0 0 16px;align-items:center">${ic("shield-check", 24)}<div style="flex:1">تشاهد هذه الغرفة بصلاحية <b>مدير الموقع</b> — لست عضواً فيها.</div><button class="btn btn-primary btn-sm" data-act="joinself">انضم للغرفة</button></div>`
         : ""
     }${tabBody()}</div>
   </main>${navBar("rooms")}`;
@@ -1315,7 +1316,7 @@ function drawRoom(first) {
         const r = await api(`rooms/${room.code}/notes/${encodeURIComponent(n.id)}/share`, { method: "POST", body: { share: !n.shared } });
         n.shared = r.shared;
         drawRoom(false);
-        toast(n.shared ? "🌐 ظهرت الفائدة في صفحة الكتاب بالمكتبة" : "🔒 أصبحت الفائدة خاصة");
+        toast(n.shared ? "ظهرت الفائدة في صفحة الكتاب بالمكتبة" : "أصبحت الفائدة خاصة");
       } catch (e) {
         toast(e.message, true);
       }
@@ -1391,7 +1392,7 @@ function tabToday() {
           <div class="today-label">ورد اليوم • ${esc(fWeekday.format(D(t)))} ${esc(hijri(t))}</div>
           ${spreadHTML(entry, isDone)}
           ${entry.label ? `<div class="chap-wrap"><span class="chap">${I.book} ${esc(entry.label)}</span></div>` : ""}
-          ${room.book.shamela ? `<div class="chap-wrap row" style="gap:8px;margin-top:10px">${readerBtn(entry.date, "btn btn-gold btn-sm")}<a class="btn btn-soft btn-sm" href="${esc(shamelaLink(room.book.shamela, entry.from))}" target="_blank" rel="noopener">📚 ${readerOn() ? "الشاملة" : "افتح ورد اليوم في الشاملة"} ↗</a></div>` : ""}
+          ${room.book.shamela ? `<div class="chap-wrap row" style="gap:8px;margin-top:10px">${readerBtn(entry.date, "btn btn-gold btn-sm")}<a class="btn btn-soft btn-sm" href="${esc(shamelaLink(room.book.shamela, entry.from))}" target="_blank" rel="noopener">${ic("library", 17)} ${readerOn() ? "الشاملة" : "افتح ورد اليوم في الشاملة"} ${ic("external-link", 14)}</a></div>` : ""}
         </div>
         <button class="check-big ${isDone ? "done" : ""}" data-act="tick" data-d="${entry.date}" aria-pressed="${isDone}">
           ${I.checkBig}<span>${isDone ? "تمّ بحمد الله" : "أتممتُ الورد"}</span></button>
@@ -1405,17 +1406,17 @@ function tabToday() {
       <div class="today-label">لم تبدأ القراءة بعد</div>
       <div class="pages"><span>تبدأ بعد</span><b>${n}</b><span>${n === 1 ? "يوم" : n === 2 ? "يومين" : n <= 10 ? "أيام" : "يوماً"}</span></div>
       <div class="muted">${esc(fWeekday.format(D(first.date)))} ${esc(fDayMonth.format(D(first.date)))} — أول ورد: من صفحة ${first.from} إلى ${first.to}</div>
-      </div><div style="font-size:60px">📖</div></div></div>`;
+      </div>${pic("books", 76, "round")}</div></div>`;
   } else if (t > last.date) {
     main = `<div class="card today-card"><div class="today-top"><div>
       <div class="today-label">انتهى جدول القراءة</div><h2 style="margin:6px 0">بقي عليك ${pagesWord(st.total - st.donePages)}</h2>
-      <div class="muted">أكمل الأوراد المتبقية لتختم الكتاب</div></div><div style="font-size:56px">⏳</div></div></div>`;
+      <div class="muted">أكمل الأوراد المتبقية لتختم الكتاب</div></div>${pic("hourglass", 76, "round")}</div></div>`;
   } else {
     const nx = sched.find((d) => d.date > t);
     main = `<div class="card today-card"><div class="today-top"><div>
-      <div class="today-label">${esc(fWeekday.format(D(t)))} ${esc(hijri(t))}</div><h2 style="margin:6px 0">اليوم يوم راحة 🌿</h2>
+      <div class="today-label">${esc(fWeekday.format(D(t)))} ${esc(hijri(t))}</div><h2 style="margin:6px 0">اليوم يوم راحة</h2>
       <div class="muted">${nx ? `الورد القادم ${esc(fWeekday.format(D(nx.date)))}: من صفحة ${nx.from} إلى ${nx.to}` : ""}</div>
-      ${late.length ? `<div class="tiny" style="margin-top:6px;color:var(--gold-ink);font-weight:700">فرصة هادئة لما سبق من أوراد</div>` : ""}</div><div style="font-size:56px">☕</div></div></div>`;
+      ${late.length ? `<div class="tiny" style="margin-top:6px;color:var(--gold-ink);font-weight:700">فرصة هادئة لما سبق من أوراد</div>` : ""}</div>${pic("dallah", 76, "round")}</div></div>`;
   }
 
   const plan = st.percent < 100 ? planView(room.code, late) : null;
@@ -1512,7 +1513,7 @@ function dayRow(d, done, t) {
     <div class="dnum"><b>${dt.getDate()}</b><span>${esc(fWeekday.format(dt))}</span></div>
     <div class="dinfo"><div class="p">ص ${d.from} – ${d.to} <span class="muted tiny" style="font-weight:500">(${d.to - d.from + 1})</span></div>
       <div class="hij">${esc(hijri(d.date))}${d.date === t ? " • اليوم" : cls.includes("prior") ? " • " + beforeWord() : ""}</div>
-      ${d.label ? `<div class="l">${esc(d.label)}</div>` : ""}${state.room?.book?.shamela ? `<div class="row" style="gap:6px">${readerBtn(d.date)}<a class="sh-link" href="${esc(shamelaLink(state.room.book.shamela, d.from))}" target="_blank" rel="noopener">الشاملة ↗</a></div>` : ""}</div>
+      ${d.label ? `<div class="l">${esc(d.label)}</div>` : ""}${state.room?.book?.shamela ? `<div class="row" style="gap:6px">${readerBtn(d.date)}<a class="sh-link" href="${esc(shamelaLink(state.room.book.shamela, d.from))}" target="_blank" rel="noopener">الشاملة ${ic("external-link", 14)}</a></div>` : ""}</div>
     <button class="tick ${isDone ? "on" : ""}" data-act="tick" data-d="${d.date}" aria-label="تم ورد ${esc(d.date)}" aria-pressed="${isDone}">${I.check}</button>
   </div>`;
 }
@@ -1540,7 +1541,7 @@ function tabSchedule() {
         <button class="${f === "left" ? "on" : ""}" data-act="filter" data-f="left">المتبقي</button>
         <button class="${f === "late" ? "on" : ""}" data-act="filter" data-f="late">المتأخر${lateCount ? ` (${lateCount})` : ""}</button>
       </div>
-      <span class="muted tiny">اضغط ✓ عند إتمام الورد</span></div>
+      <span class="muted tiny">اضغط ${ic("circle-check", 15)} عند إتمام الورد</span></div>
     ${
       list.length
         ? groups
@@ -1551,7 +1552,7 @@ function tabSchedule() {
                   .join("")}</div>`,
             )
             .join("")
-        : `<div class="card empty"><div style="font-size:44px">🎉</div><h3>لا شيء هنا</h3><p class="muted">${f === "late" ? "لا يوجد عليك أي ورد متأخر" : "أتممت كل الأوراد"}</p></div>`
+        : `<div class="card empty">${pic("leaves", 72, "round")}<h3>لا شيء هنا</h3><p class="muted">${f === "late" ? "لا يوجد عليك أي ورد متأخر" : "أتممت كل الأوراد"}</p></div>`
     }`;
 }
 
@@ -1595,9 +1596,9 @@ function tabMembers() {
         <div class="muted tiny">قرأتم معاً ${num(groupPages)} صفحة</div>
         <div class="row" style="margin-top:10px;gap:8px">
           ${entry && me.isAdmin ? `<span class="badge ok">أتمّ ورد اليوم ${doneToday} من ${rows.length}</span>` : doneToday ? `<span class="badge ok">${doneToday === 1 ? "واحد أتمّ" : doneToday === 2 ? "اثنان أتمّا" : `${doneToday} أتمّوا`} ورد اليوم</span>` : ""}
-          ${finished ? `<span class="badge" style="background:var(--gold);color:var(--ink)">🏆 ${finished} ختموا</span>` : ""}
+          ${finished ? `<span class="badge" style="background:var(--gold);color:var(--ink)">${ic("trophy", 13)} ${finished} ختموا</span>` : ""}
         </div></div>
-      <div class="row">${me.isAdmin ? `<button class="btn btn-soft btn-sm" data-act="report">📋 تقرير الأسبوع</button>` : ""}<button class="btn btn-gold btn-sm" data-act="share">${I.share} دعوة</button></div>
+      <div class="row">${me.isAdmin ? `<button class="btn btn-soft btn-sm" data-act="report">${ic("clipboard-list", 17)} تقرير الأسبوع</button>` : ""}<button class="btn btn-gold btn-sm" data-act="share">${I.share} دعوة</button></div>
     </div>
     ${me.isAdmin ? adminMembers(rows, entry) : peerMembers(rows, entry)}
     <p class="muted tiny" style="text-align:center;margin-top:14px">اضغط <a href="#" data-act="badges">الأوسمة</a> لمعرفة شروط كل وسام</p>`;
@@ -1611,7 +1612,7 @@ function peerMembers(rows, entry) {
   const others = rows.filter((r) => r !== mine).sort(byName);
   return `${mine ? `<div class="leader" style="margin-top:14px">${memberCard(mine, entry)}</div>` : ""}
     ${others.length ? `<div class="card peers" style="margin-top:12px"><b>رفقتك في القراءة</b>${others
-      .map((r) => `<div class="peer">${avatar(r.displayName)}<span class="nm">${esc(r.displayName)} ${roleBadge(r.username)}</span>${r.st.percent === 100 ? `<span class="badge ok">🏆 ختم الكتاب</span>` : entry && r.done.includes(entry.date) ? `<span class="badge ok">✓ ورد اليوم</span>` : ""}</div>`)
+      .map((r) => `<div class="peer">${avatar(r.displayName)}<span class="nm">${esc(r.displayName)} ${roleBadge(r.username)}</span>${r.st.percent === 100 ? `<span class="badge ok">${ic("trophy", 13)} ختم الكتاب</span>` : entry && r.done.includes(entry.date) ? `<span class="badge ok">${ic("check", 13)} ورد اليوم</span>` : ""}</div>`)
       .join("")}</div>` : ""}`;
 }
 // ما يراه المشرف وحده: من لم يُسجّل بعد أولاً، ثم البقية
@@ -1668,10 +1669,10 @@ function memberCard(r, entry) {
           <div class="nm">${esc(r.displayName)} ${isMe ? `<span class="badge soft">أنت</span>` : ""}${roleBadge(r.username)}</div>
           <div class="bar green" style="margin-top:8px"><i style="width:${r.st.percent}%"></i></div>
           <div class="sub"><span>${num(r.st.donePages)} / ${num(r.st.total)} صفحة</span><span>${r.st.doneDays} ورد</span>
-            ${todayDone ? `<span class="badge ok">✓ ورد اليوم</span>` : ""}
+            ${todayDone ? `<span class="badge ok">${ic("check", 13)} ورد اليوم</span>` : ""}
             ${r.st.behind ? `<span class="badge soft">${r.st.behind === 1 ? "ورد سابق" : wirdsNom(r.st.behind)}</span>` : ""}
             ${r.st.streak > 2 ? `<span style="color:var(--gold-ink)">${I.fire} ${r.st.streak}</span>` : ""}</div>
-          ${r.badges.length ? `<div class="medals">${r.badges.map((b) => `<span title="${esc(b.name + " — " + b.desc)}">${b.icon}</span>`).join("")}</div>` : ""}
+          ${r.badges.length ? `<div class="medals">${r.badges.map((b) => `<span title="${esc(b.name + " — " + b.desc)}">${badgeArt(b, 26)}</span>`).join("")}</div>` : ""}
         </div>
         <div class="row" style="gap:6px;flex-direction:column;align-items:flex-end"><div class="pct">${r.st.percent}%</div>
           ${me.isAdmin && !isMe && r.st.behind ? `<button class="btn btn-gold btn-sm" style="padding:4px 14px" data-act="msg" data-k="kind" data-u="${esc(r.username)}">راسله</button>` : ""}
@@ -1681,8 +1682,8 @@ function memberCard(r, entry) {
 
 function bookLinksHTML(room) {
   const links = [];
-  if (room.book.libId) links.push(`<a class="btn btn-soft btn-sm" href="#/library/${esc(room.book.libId)}">🏛️ صفحة الكتاب في المكتبة</a>`);
-  if (room.book.shamela) links.push(`<a class="btn btn-soft btn-sm" href="${esc(room.book.shamela.url || `https://shamela.ws/book/${room.book.shamela.id}`)}" target="_blank" rel="noopener">📚 الكتاب في الشاملة ↗</a>`);
+  if (room.book.libId) links.push(`<a class="btn btn-soft btn-sm" href="#/library/${esc(room.book.libId)}">${ic("landmark", 17)} صفحة الكتاب في المكتبة</a>`);
+  if (room.book.shamela) links.push(`<a class="btn btn-soft btn-sm" href="${esc(room.book.shamela.url || `https://shamela.ws/book/${room.book.shamela.id}`)}" target="_blank" rel="noopener">${ic("library", 17)} الكتاب في الشاملة ${ic("external-link", 14)}</a>`);
   return links.length ? `<div class="row" style="margin-top:12px">${links.join("")}</div>` : "";
 }
 
@@ -1701,7 +1702,7 @@ function personalTab() {
         <div><b>الختم:</b> ${esc(fWeekday.format(D(sched[sched.length - 1].date)))} ${esc(fFull.format(D(sched[sched.length - 1].date)))} <span class="muted tiny">(${esc(hijri(sched[sched.length - 1].date, true))})</span></div>
         <div><b>متوسط الورد:</b> ${Math.round(total / sched.length)} صفحة</div>
       </div>
-      <div class="grid-2" style="margin-top:16px"><a class="btn btn-primary" href="#/room/${esc(room.code)}/edit">✏️ تعديل الخطة</a><button class="btn btn-danger" data-act="del">${I.trash} حذف القراءة</button></div>
+      <div class="grid-2" style="margin-top:16px"><a class="btn btn-primary" href="#/room/${esc(room.code)}/edit">${ic("pencil", 17)} تعديل الخطة</a><button class="btn btn-danger" data-act="del">${I.trash} حذف القراءة</button></div>
     </div>`;
 }
 
@@ -1716,21 +1717,21 @@ function tabRoom() {
   const nameOfUser = (u) => state.members.find((m) => m.username === u)?.displayName || u;
   const admins = (room.admins || []).map(nameOfUser);
   return `<div class="card stack">
-      <div class="card-title"><span class="ic">${I.key}</span><div><h3>رمز الغرفة</h3><div class="muted tiny">${room.locked ? "⛔ الانضمام موقوف حالياً" : "شاركه مع من تريد أن يقرأ معك"}</div></div></div>
+      <div class="card-title"><span class="ic">${I.key}</span><div><h3>رمز الغرفة</h3><div class="muted tiny">${room.locked ? "الانضمام موقوف حالياً" : "شاركه مع من تريد أن يقرأ معك"}</div></div></div>
       <div class="code-show">${esc(room.code)}</div>
       <div class="grid-2"><button class="btn btn-primary" data-act="share">${I.share} مشاركة رابط الدعوة</button><button class="btn btn-ghost" data-act="copycode">${I.copy} نسخ الرمز</button></div>
     </div>
     ${
       me.isAdmin
         ? `<div class="card" style="margin-top:16px">
-      <div class="card-title"><span class="ic">🛠️</span><div><h3>أدوات المشرف</h3><div class="muted tiny">${me.isCreator ? "أنت منشئ الغرفة" : me.isSiteAdmin ? "صلاحيتك: مدير الموقع" : "أنت مشرف في هذه الغرفة"}</div></div></div>
+      <div class="card-title"><span class="ic">${ic("wrench", 20)}</span><div><h3>أدوات المشرف</h3><div class="muted tiny">${me.isCreator ? "أنت منشئ الغرفة" : me.isSiteAdmin ? "صلاحيتك: مدير الموقع" : "أنت مشرف في هذه الغرفة"}</div></div></div>
       <div class="tools">
-        <button class="tool" data-act="report"><b>📋</b><span>تقرير أسبوعي للواتساب</span></button>
-        <button class="tool" data-act="duties"><b>🗓️</b><span>المسؤولون الأسبوعيون</span></button>
-        <button class="tool" data-act="csv"><b>📊</b><span>تصدير الإنجاز Excel</span></button>
-        <a class="tool" href="#/room/${esc(room.code)}/edit"><b>✏️</b><span>تعديل الكتاب والخطة</span></a>
-        <button class="tool" data-act="gotoTab" data-t="members"><b>👥</b><span>إدارة الأعضاء</span></button>
-        <button class="tool" data-act="lock" data-v="${room.locked ? "0" : "1"}"><b>${room.locked ? "🔓" : "🔒"}</b><span>${room.locked ? "فتح الانضمام بالرمز" : "إيقاف الانضمام بالرمز"}</span></button>
+        <button class="tool" data-act="report"><b>${ic("clipboard-list", 24)}</b><span>تقرير أسبوعي للواتساب</span></button>
+        <button class="tool" data-act="duties"><b>${ic("calendar-days", 24)}</b><span>المسؤولون الأسبوعيون</span></button>
+        <button class="tool" data-act="csv"><b>${ic("file-spreadsheet", 24)}</b><span>تصدير الإنجاز Excel</span></button>
+        <a class="tool" href="#/room/${esc(room.code)}/edit"><b>${ic("pencil", 24)}</b><span>تعديل الكتاب والخطة</span></a>
+        <button class="tool" data-act="gotoTab" data-t="members"><b>${ic("users", 24)}</b><span>إدارة الأعضاء</span></button>
+        <button class="tool" data-act="lock" data-v="${room.locked ? "0" : "1"}"><b>${ic(room.locked ? "lock-open" : "lock", 24)}</b><span>${room.locked ? "فتح الانضمام بالرمز" : "إيقاف الانضمام بالرمز"}</span></button>
       </div>
       <div class="muted tiny" style="margin-top:12px">المشرفون: ${esc([nameOfUser(room.owner) + " (المنشئ)", ...admins].join("، "))}${me.isOwner ? " — امنح الإشراف من «إدارة ⋯» بجانب اسم العضو" : ""}</div>
       ${
@@ -1781,7 +1782,7 @@ async function toggleDay(date) {
   if (!was) {
     sfx.stamp();
     confetti(after === 100 ? 260 : 120);
-    toast(after === 100 ? "🏆 ختمت الكتاب! بارك الله في همتك" : CHEERS[Math.floor(Math.random() * CHEERS.length)], false, 3200);
+    toast(after === 100 ? "ختمت الكتاب! بارك الله في همتك" : CHEERS[Math.floor(Math.random() * CHEERS.length)], false, 3200);
   }
   try {
     const r = await api(`rooms/${state.room.code}/progress`, { method: "POST", body: { date, done: !was } });
@@ -1983,15 +1984,15 @@ function bookSourceHTML() {
   const linked = d.book.shamela || d.book.libId;
   if (linked) {
     return `<div class="card linked-book"><div class="row" style="flex-wrap:nowrap;gap:14px">
-      <span class="ic" style="width:42px;height:42px;border-radius:12px;background:var(--gold-soft);display:grid;place-items:center;font-size:20px">${d.book.shamela ? "📚" : "🏛️"}</span>
+      <span class="ic" style="width:42px;height:42px;border-radius:12px;background:var(--gold-soft);display:grid;place-items:center;color:var(--gold-ink)">${ic(d.book.shamela ? "library" : "landmark", 22)}</span>
       <div style="flex:1;min-width:0"><b>${esc(d.book.title)}</b><div class="muted tiny">${esc(d.book.author || "")}${d.book.shamela ? " • من المكتبة الشاملة" : " • من المكتبة العامة"} • ص ${esc(d.plan.startPage)}–${esc(d.plan.endPage)} • ${d.plan.chapters.length} عنواناً في الفهرس</div>
-      ${d.book.shamela ? `<a class="tiny" href="${esc(d.book.shamela.url || `https://shamela.ws/book/${d.book.shamela.id}`)}" target="_blank" rel="noopener">فتح الكتاب في الشاملة ↗</a>` : ""}</div>
+      ${d.book.shamela ? `<a class="tiny" href="${esc(d.book.shamela.url || `https://shamela.ws/book/${d.book.shamela.id}`)}" target="_blank" rel="noopener">فتح الكتاب في الشاملة ${ic("external-link", 13)}</a>` : ""}</div>
       ${W.code ? "" : `<button class="btn btn-ghost btn-sm" data-act="unlink">تغيير</button>`}</div></div>`;
   }
   const tabs = [
-    ["shamela", "📚 من الشاملة"],
-    ["library", "🏛️ من المكتبة العامة"],
-    ["manual", "✍️ إدخال يدوي"],
+    ["shamela", `${ic("library", 16)} من الشاملة`],
+    ["library", `${ic("landmark", 16)} من المكتبة العامة`],
+    ["manual", `${ic("pen-line", 16)} إدخال يدوي`],
   ];
   const res = W.results;
   return `<div class="card stack">
@@ -2007,7 +2008,7 @@ function bookSourceHTML() {
                : res.length
                  ? `<div class="results">${res
                      .map(
-                       (r, i) => `<button class="result" data-act="pick" data-i="${i}">${W.src === "library" ? coverHTML({ code: "", book: { title: r.title }, coverV: null, ...r, libCover: r.coverV ? r.id : null }) : `<span class="r-ic">📖</span>`}
+                       (r, i) => `<button class="result" data-act="pick" data-i="${i}">${W.src === "library" ? coverHTML({ code: "", book: { title: r.title }, coverV: null, ...r, libCover: r.coverV ? r.id : null }) : `<span class="r-ic">${ic("book-open", 20)}</span>`}
                      <span style="flex:1;min-width:0;text-align:right"><b>${esc(r.title)}</b><small>${esc(r.author || "")}${r.pages ? ` • ${num(r.pages)} صفحة` : ""}${r.readers ? ` • ${r.readers} قارئ` : ""}</small></span>${I.next}</button>`,
                      )
                      .join("")}</div>`
@@ -2089,7 +2090,7 @@ async function pickShamela(id) {
       title: bk.title, author: bk.author, startPage: bk.startPage, endPage: bk.endPage, toc: bk.toc, libId: r.libId, coverV: r.coverV,
       shamela: { id: bk.id, url: bk.url, pageMode: bk.pageMode, map: bk.map },
     });
-    toast(bk.pageMode === "printed" ? `جُلب «${bk.title}» بفهرسه من الشاملة ✓` : `جُلب «${bk.title}» — الترقيم حسب صفحات الشاملة لأنه متعدد الأجزاء`, false, 4000);
+    toast(bk.pageMode === "printed" ? `جُلب «${bk.title}» بفهرسه من الشاملة` : `جُلب «${bk.title}» — الترقيم حسب صفحات الشاملة لأنه متعدد الأجزاء`, false, 4000);
   } catch (e) {
     toast(e.message, true);
   }
@@ -2196,7 +2197,7 @@ function step3() {
       <div class="row tiny"><button class="btn btn-sm btn-soft" data-act="wdpreset" data-v="0,1,2,3,4">الأحد – الخميس</button><button class="btn btn-sm btn-soft" data-act="wdpreset" data-v="0,1,2,3,4,5,6">كل الأيام</button><button class="btn btn-sm btn-soft" data-act="wdpreset" data-v="5,6">نهاية الأسبوع</button></div>
     </div>
     <div class="card stack" style="margin-top:16px">
-      <div class="row between"><div class="card-title" style="margin:0"><span class="ic">🌴</span><div><h3>الإجازات</h3><div class="muted tiny">حدّد الإجازات، وفعّل «نقرأ فيها» إن أردت أن تدخل في القراءة يومياً</div></div></div>
+      <div class="row between"><div class="card-title" style="margin:0"><span class="ic">${ic("tree-palm", 20)}</span><div><h3>الإجازات</h3><div class="muted tiny">حدّد الإجازات، وفعّل «نقرأ فيها» إن أردت أن تدخل في القراءة يومياً</div></div></div>
       <button class="btn btn-soft btn-sm" data-act="addhol">${I.plus} إجازة</button></div>
       ${
         p.holidays.length
@@ -2289,16 +2290,16 @@ function openReader(date) {
   host.setAttribute("aria-label", "القارئ");
   host.innerHTML = `
     <header class="rd-top">
-      <button class="rd-icon" data-r="close" aria-label="إغلاق القارئ">✕</button>
+      <button class="rd-icon" data-r="close" aria-label="إغلاق القارئ">${ic("x", 20)}</button>
       <div class="rd-title"><b>${esc(room.book.title)}</b><small id="rdSub"></small></div>
       <button class="rd-icon" data-r="size" aria-label="حجم الخط">أ<small>أ</small></button>
     </header>
     <div class="rd-progress"><i id="rdBar"></i></div>
     <div class="rd-scroll" id="rdScroll"><article class="rd-page" id="rdPage"></article></div>
     <footer class="rd-nav">
-      <button class="btn btn-ghost" data-r="prev">→ السابقة</button>
+      <button class="btn btn-ghost" data-r="prev">${I.back} السابقة</button>
       <span class="rd-pno" id="rdPno"></span>
-      <button class="btn btn-primary" data-r="next" id="rdNext">التالية ←</button>
+      <button class="btn btn-primary" data-r="next" id="rdNext">التالية ${I.next}</button>
     </footer>`;
   document.body.appendChild(host);
   document.documentElement.classList.add("reading");
@@ -2315,7 +2316,7 @@ function openReader(date) {
     const isLast = pid >= pidTo;
     const doneAlready = mine?.done?.includes(date);
     const nb = $("#rdNext", host);
-    nb.innerHTML = isLast && idx <= total ? (doneAlready ? "✓ تمّ الورد" : `${I.check} أتممت الورد`) : "التالية ←";
+    nb.innerHTML = isLast && idx <= total ? (doneAlready ? `${I.check} تمّ الورد` : `${I.check} أتممت الورد`) : `التالية ${I.next}`;
     nb.className = "btn " + (isLast && idx <= total ? "btn-gold" : "btn-primary");
     $('[data-r="prev"]', host).disabled = pid <= 1;
     page.classList.remove("turn-next", "turn-prev");
@@ -2341,7 +2342,7 @@ function openReader(date) {
       rdFetch(sh.id, pid + 1).catch(() => {});
     } catch (e) {
       page.innerHTML = `<div class="rd-empty">${esc(e.message)}<br><button class="btn btn-soft btn-sm" data-r="retry" style="margin-top:12px">إعادة المحاولة</button>
-        <a class="btn btn-ghost btn-sm" style="margin-top:12px" href="${esc(shamelaLink(sh, entry.from))}" target="_blank" rel="noopener">افتح في الشاملة ↗</a></div>`;
+        <a class="btn btn-ghost btn-sm" style="margin-top:12px" href="${esc(shamelaLink(sh, entry.from))}" target="_blank" rel="noopener">افتح في الشاملة ${ic("external-link", 14)}</a></div>`;
     }
   }
   const close = () => {
@@ -2449,7 +2450,7 @@ function step4() {
   const usedChapters = p.useChapters && p.chapters.length;
   const t = S.todayISO();
   return `<div class="row between" style="margin-bottom:14px"><span class="ai-badge">${I.spark} تقسيم ذكي${usedChapters ? " حسب الفهرس" : ""}</span>
-      <div class="row">${W.d.book.shamela ? `<button class="btn btn-soft btn-sm" data-act="shsec" ${W.secBusy ? "disabled" : ""}>${W.secBusy ? `<span class="spin"></span> عناوين الشاملة…` : "📚 عناوين الموضوعات من الشاملة"}</button>` : ""}<button class="btn btn-soft btn-sm" data-act="regen">أعد التقسيم</button></div></div>
+      <div class="row">${W.d.book.shamela ? `<button class="btn btn-soft btn-sm" data-act="shsec" ${W.secBusy ? "disabled" : ""}>${W.secBusy ? `<span class="spin"></span> عناوين الشاملة…` : `${ic("library", 17)} عناوين الموضوعات من الشاملة`}</button>` : ""}<button class="btn btn-soft btn-sm" data-act="regen">أعد التقسيم</button></div></div>
     ${W.labelsFromShamela ? `<div class="alert ok" style="margin:0 0 12px">${I.check}<div>عناوين الموضوعات لكل يوم مأخوذة من الشاملة، ولكل ورد رابط يفتح صفحته فيها.</div></div>` : ""}
     ${W.warnings.map((w) => `<div class="alert info" style="margin:0 0 12px">${esc(w)}</div>`).join("")}
     ${W.code ? `<div class="alert info" style="margin:0 0 12px">يبقى إنجاز المشاركين محفوظاً للأيام التي بقي تاريخها في الجدول الجديد.</div>` : ""}
@@ -2693,7 +2694,7 @@ async function runAiToc(payload) {
     W.d.plan.chapters = r.chapters;
     W.d.plan.useChapters = true;
     W.showPaste = false;
-    toast(`✨ استخرج الذكاء ${r.chapters.length} عنواناً — راجعها وعدّل ما يلزم`, false, 4000);
+    toast(`استخرج الذكاء ${r.chapters.length} عنواناً — راجعها وعدّل ما يلزم`, false, 4000);
     const maxPage = Math.max(...r.chapters.map((c) => c.page));
     if (!W.d.plan.endPage || +W.d.plan.endPage < maxPage) W.d.plan.endPage = W.d.plan.endPage || maxPage;
   } catch (e) {
@@ -2724,19 +2725,19 @@ async function submitWizard(btn) {
       await api(`rooms/${W.code}`, { method: "PUT", body: payload });
       state.roomSig = "";
       state.room = null;
-      toast("حُفظت التعديلات ✓");
+      toast("حُفظت التعديلات");
       location.hash = `#/room/${W.code}`;
     } else {
       const r = await api("rooms", { method: "POST", body: payload });
       state.rooms = null;
       confetti(180);
       if (W.personal) {
-        toast("بدأت قراءتك — بارك الله لك فيها 📖", false, 3200);
+        toast("بدأت قراءتك — بارك الله لك فيها", false, 3200);
         location.hash = `#/room/${r.code}`;
         return;
       }
       openModal(
-        `<div style="text-align:center"><div style="font-size:46px">📚</div><h2>${W.after ? "نكمل معاً" : "أُنشئت الغرفة!"}</h2><p class="muted">${W.after ? "أرسل الرابط في مجموعتكم، ليدخل رفقتك الغرفة الجديدة" : "شارك هذا الرمز مع صحبتك ليدخلوا الغرفة"}</p></div>
+        `<div style="text-align:center">${pic("books", 84, "round")}<h2>${W.after ? "نكمل معاً" : "أُنشئت الغرفة!"}</h2><p class="muted">${W.after ? "أرسل الرابط في مجموعتكم، ليدخل رفقتك الغرفة الجديدة" : "شارك هذا الرمز مع صحبتك ليدخلوا الغرفة"}</p></div>
          <div class="code-show">${esc(r.code)}</div>
          <div class="stack" style="gap:10px"><button class="btn btn-gold" id="shr">${I.share} مشاركة الدعوة</button><button class="btn btn-primary" id="go">ادخل الغرفة</button></div>`,
         (m, close) => {
@@ -2862,23 +2863,23 @@ function openProfile() {
     `<div class="row" style="gap:14px">${avatar(u.displayName)}<div><h2 style="margin:0">${esc(u.displayName)}</h2><div class="muted tiny" dir="ltr" style="text-align:right">@${esc(u.username)}</div></div></div>
      <div class="psec"><h4>الاسم الظاهر</h4>
        <form id="pf" class="row" style="flex-wrap:nowrap"><input class="input" name="displayName" value="${esc(u.displayName)}" maxlength="60" required><button class="btn btn-primary">حفظ</button></form></div>
-     <div class="psec"><h4>🎨 المظهر والقراءة</h4>
+     <div class="psec"><h4>${ic("palette")} المظهر والقراءة</h4>
        <div class="theme-pick" role="radiogroup" aria-label="مظهر الموقع">${THEMES.map((t) => `<button type="button" class="theme-opt ${curTheme() === t.id ? "on" : ""}" data-theme-id="${t.id}" role="radio" aria-checked="${curTheme() === t.id}"><span class="sw sw-${t.id}"></span>${t.name}</button>`).join("")}</div>
        ${prefSwitch("reader", false, "القارئ المدمج", "زر «اقرأ هنا» لقراءة ورد اليوم داخل الموقع (للكتب المرتبطة بالشاملة)")}
        ${prefSwitch("splash", true, "شاشة الترحيب", "تظهر مرة واحدة عند فتح الموقع")}
        ${prefSwitch("sound", true, "المؤثرات الصوتية", "صوت قلب الصفحة وشاشة الترحيب")}
      </div>
-     <div class="psec"><h4>شرح الأنِيس</h4><div class="row" style="gap:8px"><button type="button" class="btn btn-soft btn-sm" data-intro="site">فكرة الموقع</button><button type="button" class="btn btn-soft btn-sm" data-intro="track">المتابعة والعادات</button></div></div>
-     <div class="psec"><h4>📱 التطبيق على جوالك</h4><div id="instBox">${installBoxHTML()}</div></div>
-     <div class="psec"><h4>🔔 التذكيرات والرسائل</h4><a class="nt-link" href="#/notify" data-close><span>${esc(notify.summary())}</span><b>ضبط ${I.next}</b></a></div>
-     ${authKind() === "google" ? `<div class="psec"><h4>🔑 الدخول</h4><div class="muted tiny">حسابك مرتبط بحساب Google، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>🔑 كلمة المرور</h4>
+     <div class="psec"><h4>${ic("sparkles")} شرح الأنِيس</h4><div class="row" style="gap:8px"><button type="button" class="btn btn-soft btn-sm" data-intro="site">فكرة الموقع</button><button type="button" class="btn btn-soft btn-sm" data-intro="track">المتابعة والعادات</button></div></div>
+     <div class="psec"><h4>${ic("smartphone")} التطبيق على جوالك</h4><div id="instBox">${installBoxHTML()}</div></div>
+     <div class="psec"><h4>${ic("bell")} التذكيرات والرسائل</h4><a class="nt-link" href="#/notify" data-close><span>${esc(notify.summary())}</span><b>ضبط ${I.next}</b></a></div>
+     ${authKind() === "google" ? `<div class="psec"><h4>${ic("key-round")} الدخول</h4><div class="muted tiny">حسابك مرتبط بحساب Google، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>${ic("key-round")} كلمة المرور</h4>
        <form id="pwf" class="stack" style="gap:8px">
          <input class="input" type="password" name="currentPassword" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>
          <input class="input" type="password" name="newPassword" placeholder="كلمة المرور الجديدة (6 خانات على الأقل)" minlength="6" autocomplete="new-password" required>
          <button class="btn btn-soft">تغيير كلمة المرور</button></form></div>`}
      ${
        state.isSiteAdmin
-         ? `<div class="psec"><h4>🛡️ مدير الموقع</h4><a class="btn btn-soft btn-block" href="#/admin">فتح لوحة المدير</a></div>`
+         ? `<div class="psec"><h4>${ic("shield-check")} مدير الموقع</h4><a class="btn btn-soft btn-block" href="#/admin">فتح لوحة المدير</a></div>`
          : `<details class="psec"><summary class="muted tiny" style="cursor:pointer">إدارة الموقع</summary>
             <form id="clf" class="stack" style="gap:8px;margin-top:10px"><span class="muted tiny">تُمنح لأول من يفعّلها فقط، ثم يمنحها المدير لغيره من لوحته.</span><button class="btn btn-primary">تفعيل إدارة الموقع</button></form></details>`
      }
@@ -2893,7 +2894,7 @@ function openProfile() {
             state.isSiteAdmin = true;
             LS.set("siteAdmin", true);
             close();
-            toast("🛡️ أصبحت مدير الموقع");
+            toast("أصبحت مدير الموقع");
             location.hash = "#/admin";
           } catch (err) {
             toast(err.message, true);
@@ -2917,7 +2918,7 @@ function openProfile() {
           const r = await api("me/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
           saveAuth(r.token, state.user);
           e.target.reset();
-          toast("تم تغيير كلمة المرور ✓");
+          toast("تم تغيير كلمة المرور");
         } catch (err) {
           toast(err.message, true);
         }
@@ -2963,7 +2964,7 @@ function forceChangePassword() {
           const r = await api("me/password", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
           saveAuth(r.token, state.user);
           close();
-          toast("تم حفظ كلمة المرور الجديدة ✓");
+          toast("تم حفظ كلمة المرور الجديدة");
         } catch (err) {
           toast(err.message, true);
         }
@@ -2986,17 +2987,17 @@ window.addEventListener("beforeinstallprompt", (e) => {
 });
 window.addEventListener("appinstalled", () => {
   state.installEvt = null;
-  toast("ثُبّت الأنِيس على جهازك 🎉");
+  toast("ثُبّت الأنِيس على جهازك");
 });
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 }
 
 function installBoxHTML() {
-  if (isStandalone()) return `<div class="muted tiny">✓ التطبيق مثبّت وتفتحه الآن من الشاشة الرئيسية.</div>`;
+  if (isStandalone()) return `<div class="muted tiny">${ic("circle-check", 15)} التطبيق مثبّت وتفتحه الآن من الشاشة الرئيسية.</div>`;
   if (state.installEvt) return `<button class="btn btn-gold btn-block" id="instBtn">تثبيت الأنِيس على الجهاز</button>`;
   if (isIOS())
-    return `<div class="ios-steps"><div>1. اضغط زر المشاركة <b>⎋</b> أسفل متصفح سفاري</div><div>2. اختر <b>«إضافة إلى الشاشة الرئيسية»</b></div><div>3. اضغط <b>«إضافة»</b> — وسيظهر الأنِيس كتطبيق</div></div>`;
+    return `<div class="ios-steps"><div>1. اضغط زر المشاركة <b>${ic("square-arrow-up", 17)}</b> أسفل متصفح سفاري</div><div>2. اختر <b>«إضافة إلى الشاشة الرئيسية»</b></div><div>3. اضغط <b>«إضافة»</b> — وسيظهر الأنِيس كتطبيق</div></div>`;
   return `<div class="muted tiny">افتح قائمة المتصفح (⋮) ثم اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.</div>`;
 }
 
@@ -3007,9 +3008,9 @@ function installBanner() {
   if (!state.installEvt && !isIOS()) return `<span id="installSlot"></span>`;
   return `<div class="card install-card" id="installSlot">
     <div class="install-ic"><img src="icons/icon-192.png" alt=""></div>
-    <div style="flex:1;min-width:0"><b>ثبّت الأنِيس على جوالك</b><div class="muted tiny">${state.installEvt ? "افتحه بضغطة من الشاشة الرئيسية، ووصلك تذكير الورد يومياً" : "على الآيفون: زر المشاركة ⎋ ثم «إضافة إلى الشاشة الرئيسية»"}</div></div>
+    <div style="flex:1;min-width:0"><b>ثبّت الأنِيس على جوالك</b><div class="muted tiny">${state.installEvt ? "افتحه بضغطة من الشاشة الرئيسية، ووصلك تذكير الورد يومياً" : `على الآيفون: زر المشاركة ${ic("square-arrow-up", 16)} ثم «إضافة إلى الشاشة الرئيسية»`}</div></div>
     ${state.installEvt ? `<button class="btn btn-gold btn-sm" data-act="install">تثبيت</button>` : ""}
-    <button class="btn btn-ghost btn-sm btn-icon" data-act="hideinstall" aria-label="إخفاء">✕</button></div>`;
+    <button class="btn btn-ghost btn-sm btn-icon" data-act="hideinstall" aria-label="إخفاء">${ic("x", 18)}</button></div>`;
 }
 
 async function installApp() {
@@ -3058,7 +3059,7 @@ function downloadICS(time) {
   const ics = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Al-Anees//AR", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
     `UID:anees-daily-${Date.now()}@al-anees`, `DTSTAMP:${ymd}T000000`, `DTSTART:${ymd}T${hh}${mm}00`, `DTEND:${ymd}T${end}`,
-    "RRULE:FREQ=DAILY", "SUMMARY:📖 ورد الأنِيس", `DESCRIPTION:وقت ورد القراءة — ${APP_URL}`, `URL:${APP_URL}`,
+    "RRULE:FREQ=DAILY", "SUMMARY:ورد الأنِيس", `DESCRIPTION:وقت ورد القراءة — ${APP_URL}`, `URL:${APP_URL}`,
     "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:ورد القراءة", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");
   const a = document.createElement("a");
@@ -3070,17 +3071,17 @@ function downloadICS(time) {
 
 /* ================= الأوسمة ================= */
 const BADGES = [
-  { id: "start", icon: "🌱", name: "البداية المباركة", desc: "أتمّ أول ورد", test: (c) => c.doneDays >= 1 },
-  { id: "s3", icon: "🔥", name: "ثلاثة متتالية", desc: "3 أوراد متتالية دون انقطاع", test: (c) => c.bestStreak >= 3 },
-  { id: "s7", icon: "⚡", name: "أسبوع الهمّة", desc: "7 أوراد متتالية", test: (c) => c.bestStreak >= 7 },
-  { id: "s21", icon: "💎", name: "عادة راسخة", desc: "21 ورداً متتالياً", test: (c) => c.bestStreak >= 21 },
-  { id: "q", icon: "📗", name: "ربع الطريق", desc: "أنجز 25% من الكتاب", test: (c) => c.percent >= 25 },
-  { id: "h", icon: "🌓", name: "نصف الطريق", desc: "أنجز 50% من الكتاب", test: (c) => c.percent >= 50 },
-  { id: "f", icon: "🏆", name: "الخاتم", desc: "ختم الكتاب كاملاً", test: (c) => c.percent >= 100 },
-  { id: "first", icon: "🥇", name: "أول الخاتمين", desc: "أول من ختم الكتاب في الغرفة", test: (c) => c.first },
-  { id: "ontime", icon: "⏰", name: "على الموعد", desc: "7 أيام فأكثر بلا أي ورد متأخر", test: (c) => c.dueDays >= 7 && c.behind === 0 },
-  { id: "n5", icon: "✍️", name: "صاحب فوائد", desc: "شارك 5 فوائد", test: (c) => c.notes >= 5 },
-  { id: "n20", icon: "📜", name: "جامع الفوائد", desc: "شارك 20 فائدة", test: (c) => c.notes >= 20 },
+  { id: "start", art: ["bronze", "sprout"], name: "البداية المباركة", desc: "أتمّ أول ورد", test: (c) => c.doneDays >= 1 },
+  { id: "s3", art: ["bronze", "flame"], name: "ثلاثة متتالية", desc: "3 أوراد متتالية دون انقطاع", test: (c) => c.bestStreak >= 3 },
+  { id: "s7", art: ["silver", "zap"], name: "أسبوع الهمّة", desc: "7 أوراد متتالية", test: (c) => c.bestStreak >= 7 },
+  { id: "s21", art: ["green", "gem"], name: "عادة راسخة", desc: "21 ورداً متتالياً", test: (c) => c.bestStreak >= 21 },
+  { id: "q", art: ["bronze", "book-open", 0.25], name: "ربع الطريق", desc: "أنجز 25% من الكتاب", test: (c) => c.percent >= 25 },
+  { id: "h", art: ["silver", "book-open", 0.5], name: "نصف الطريق", desc: "أنجز 50% من الكتاب", test: (c) => c.percent >= 50 },
+  { id: "f", art: ["gold", "book-check", 1], name: "الخاتم", desc: "ختم الكتاب كاملاً", test: (c) => c.percent >= 100 },
+  { id: "first", art: ["gold", "crown"], name: "أول الخاتمين", desc: "أول من ختم الكتاب في الغرفة", test: (c) => c.first },
+  { id: "ontime", art: ["silver", "alarm-clock-check"], name: "على الموعد", desc: "7 أيام فأكثر بلا أي ورد متأخر", test: (c) => c.dueDays >= 7 && c.behind === 0 },
+  { id: "n5", art: ["silver", "feather"], name: "صاحب فوائد", desc: "شارك 5 فوائد", test: (c) => c.notes >= 5 },
+  { id: "n20", art: ["gold", "scroll-text"], name: "جامع الفوائد", desc: "شارك 20 فائدة", test: (c) => c.notes >= 20 },
 ];
 
 function badgesFor(m, st) {
@@ -3089,12 +3090,13 @@ function badgesFor(m, st) {
   return BADGES.filter((b) => b.test(ctx));
 }
 
+const badgeArt = (b, size, on = true) => medal(b.art[0], b.art[1], { size, on, part: b.art[2] || 0 });
 function myBadgesCard() {
-  const bdg = (b) => `<div class="bdg ${got.has(b.id) ? "on" : ""}" title="${esc(b.desc)}"><span>${b.icon}</span><small>${esc(b.name)}</small></div>`;
+  const bdg = (b) => `<div class="bdg ${got.has(b.id) ? "on" : ""}" title="${esc(b.desc)}"><span>${badgeArt(b, 58, got.has(b.id))}</span><small>${esc(b.name)}</small></div>`;
   const m = myMember();
   const st = S.memberStats(state.room.schedule, m.done, undefined, S.sinceOf(m));
   const got = new Set(badgesFor(m, st).map((b) => b.id));
-  return `<div class="card" style="margin-top:16px"><div class="row between"><div class="card-title" style="margin:0"><span class="ic">🎖️</span><div><h3>أوسمتي</h3><div class="muted tiny">${got.size} من ${BADGES.length}</div></div></div>
+  return `<div class="card" style="margin-top:16px"><div class="row between"><div class="card-title" style="margin:0"><span class="ic">${ic("medal", 20)}</span><div><h3>أوسمتي</h3><div class="muted tiny">${got.size} من ${BADGES.length}</div></div></div>
     <button class="btn btn-soft btn-sm" data-act="badges">الشروط</button></div>
     ${got.size ? `<div class="badge-grid">${BADGES.filter((b) => got.has(b.id)).map(bdg).join("")}</div>` : `<p class="muted tiny" style="margin:10px 0 0">أول وسام بعد أول ورد تتمّه.</p>`}
     ${got.size < BADGES.length ? `<details class="more-bdg"><summary>بقية الأوسمة (${BADGES.length - got.size})</summary><div class="badge-grid">${BADGES.filter((b) => !got.has(b.id)).map(bdg).join("")}</div></details>` : ""}</div>`;
@@ -3106,7 +3108,7 @@ function openBadges() {
   openModal(
     `<h2>الأوسمة</h2><p class="muted tiny">تُمنح تلقائياً حسب إنجازك في هذه الغرفة</p>
      <div class="stack" style="gap:8px;margin-top:12px">${BADGES.map(
-       (b) => `<div class="row" style="flex-wrap:nowrap;opacity:${got.has(b.id) ? 1 : 0.55}"><span style="font-size:26px">${b.icon}</span><div style="flex:1"><b>${esc(b.name)}</b><div class="muted tiny">${esc(b.desc)}</div></div>${got.has(b.id) ? `<span class="badge ok">✓ حصلت عليه</span>` : ""}</div>`,
+       (b) => `<div class="row" style="flex-wrap:nowrap;opacity:${got.has(b.id) ? 1 : 0.7}">${badgeArt(b, 50, got.has(b.id))}<div style="flex:1"><b>${esc(b.name)}</b><div class="muted tiny">${esc(b.desc)}</div></div>${got.has(b.id) ? `<span class="badge ok">${ic("check", 13)} حصلت عليه</span>` : ""}</div>`,
      ).join("")}</div>
      <button class="btn btn-primary btn-block" style="margin-top:16px" data-close>حسناً</button>`,
   );
@@ -3125,11 +3127,11 @@ function dutiesCard() {
   const filled = roles.filter((r) => assign[r]);
   if (!filled.length) {
     return me.isAdmin
-      ? `<div class="card duty-card" style="margin-top:16px"><div class="row between"><div><b>🗓️ المسؤولون الأسبوعيون</b><div class="muted tiny">حدّد من يدير اللقاء ومن يقرأ ومن يلخّص هذا الأسبوع</div></div><button class="btn btn-soft btn-sm" data-act="duties">تحديد</button></div></div>`
+      ? `<div class="card duty-card" style="margin-top:16px"><div class="row between"><div><b>${ic("calendar-days")} المسؤولون الأسبوعيون</b><div class="muted tiny">حدّد من يدير اللقاء ومن يقرأ ومن يلخّص هذا الأسبوع</div></div><button class="btn btn-soft btn-sm" data-act="duties">تحديد</button></div></div>`
       : "";
   }
   return `<div class="card duty-card" style="margin-top:16px">
-    <div class="row between"><div class="card-title" style="margin:0"><span class="ic">🗓️</span><div><h3>مسؤولو هذا الأسبوع</h3><div class="muted tiny">من ${esc(fDayMonth.format(D(wk)))} إلى ${esc(fDayMonth.format(D(S.addDays(wk, 6))))}</div></div></div>
+    <div class="row between"><div class="card-title" style="margin:0"><span class="ic">${ic("calendar-days", 20)}</span><div><h3>مسؤولو هذا الأسبوع</h3><div class="muted tiny">من ${esc(fDayMonth.format(D(wk)))} إلى ${esc(fDayMonth.format(D(S.addDays(wk, 6))))}</div></div></div>
     ${me.isAdmin ? `<button class="btn btn-soft btn-sm" data-act="duties">تعديل</button>` : ""}</div>
     <div class="duties">${filled
       .map((r) => {
@@ -3152,7 +3154,7 @@ function openDutiesEditor() {
       const lbl = wk === thisWk ? "هذا الأسبوع" : wk === S.addDays(thisWk, 7) ? "الأسبوع القادم" : wk === S.addDays(thisWk, -7) ? "الأسبوع الماضي" : "";
       $("#dEd", m).innerHTML = `<h2>المسؤولون الأسبوعيون</h2>
         <div class="field" style="margin-top:10px"><span>المهام</span>
-          <div class="chips">${roles.map((r, i) => `<span class="chip on" style="display:inline-flex;gap:6px;align-items:center">${esc(r)}<button type="button" data-rm="${i}" style="border:0;background:none;color:inherit;padding:0 2px" aria-label="حذف">✕</button></span>`).join("")}</div>
+          <div class="chips">${roles.map((r, i) => `<span class="chip on" style="display:inline-flex;gap:6px;align-items:center">${esc(r)}<button type="button" data-rm="${i}" style="border:0;background:none;color:inherit;padding:0 2px" aria-label="حذف">${ic("x", 14)}</button></span>`).join("")}</div>
           <form id="addRole" class="row" style="flex-wrap:nowrap;margin-top:6px"><input class="input" name="r" maxlength="40" placeholder="مهمة جديدة، مثل: الدعاء أو الإشراف على القراءة" style="padding:9px 12px"><button class="btn btn-soft btn-sm">إضافة</button></form></div>
         <div class="row between" style="margin:16px 0 8px;flex-wrap:nowrap">
           <button class="btn btn-ghost btn-sm" id="wPrev">${I.back}</button>
@@ -3164,7 +3166,7 @@ function openDutiesEditor() {
           <select class="select" data-role="${esc(r)}" style="max-width:60%"><option value="">—</option>${members.map((mm) => `<option value="${esc(mm.username)}" ${a[r] === mm.username ? "selected" : ""}>${esc(mm.displayName)}</option>`).join("")}</select></label>`,
           )
           .join("")}</div>
-        <button class="btn btn-soft btn-block" id="auto" style="margin-top:12px">🔄 توزيع تلقائي بالتناوب لـ 8 أسابيع</button>
+        <button class="btn btn-soft btn-block" id="auto" style="margin-top:12px">${ic("refresh-cw", 17)} توزيع تلقائي بالتناوب لـ 8 أسابيع</button>
         <div class="row" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary" id="dSave">حفظ</button></div>`;
       $$("[data-close]", m).forEach((b) => (b.onclick = close));
       $$("[data-rm]", m).forEach(
@@ -3213,7 +3215,7 @@ function openDutiesEditor() {
           state.room.duties = r.room.duties;
           close();
           drawRoom(false);
-          toast("حُفظ المسؤولون الأسبوعيون ✓");
+          toast("حُفظ المسؤولون الأسبوعيون");
         } catch (err) {
           toast(err.message, true);
           setBusy(e.currentTarget, false);
@@ -3255,8 +3257,8 @@ function noteCard(n, brief = false) {
           <div class="row" style="flex-wrap:nowrap">${avatar(n.displayName)}<div style="flex:1;min-width:0"><b>${esc(n.displayName)}</b>${n.re && questionOf(n.date)?.id === n.re ? `<div class="muted tiny">جواب السؤال</div>` : ""}</div>
             ${canDel ? `<button class="btn btn-ghost btn-sm btn-icon" data-act="delnote" data-id="${esc(n.id)}" aria-label="حذف">${I.trash}</button>` : ""}</div>
           <p class="note-text">${esc(n.text)}</p>
-          <div class="row">${state.room.private ? "" : `<button class="like ${liked ? "on" : ""}" data-act="like" data-id="${esc(n.id)}" title="${esc(n.likes.map(memberName).join("، "))}">${liked ? "💚" : "🤍"} استفدت${n.likes.length ? ` · ${n.likes.length}` : ""}</button>`}
-            ${!brief && n.username === me && state.room.book?.libId ? `<button class="like ${n.shared ? "on" : ""}" data-act="sharenote" data-id="${esc(n.id)}">${n.shared ? "🌐 مشاركة في المكتبة" : "🔒 خاصة — مشاركة؟"}</button>` : ""}</div>
+          <div class="row">${state.room.private ? "" : `<button class="like ${liked ? "on" : ""}" data-act="like" data-id="${esc(n.id)}" title="${esc(n.likes.map(memberName).join("، "))}">${ic("heart", 16)} استفدت${n.likes.length ? ` · ${n.likes.length}` : ""}</button>`}
+            ${!brief && n.username === me && state.room.book?.libId ? `<button class="like ${n.shared ? "on" : ""}" data-act="sharenote" data-id="${esc(n.id)}">${n.shared ? `${ic("globe", 15)} مشاركة في المكتبة` : `${ic("lock", 15)} خاصة — مشاركة؟`}</button>` : ""}</div>
         </article>`;
 }
 // في «ورد اليوم»: قبل الإتمام سطر يشوّق، وبعده السؤال والكتابة ثم فوائد الرفقة
@@ -3345,7 +3347,7 @@ function tabNotes() {
   });
   return `<div class="card"><div class="card-title"><span class="ic">${I.feather}</span><div><h3>فوائد الورد</h3><div class="muted tiny">${state.room.private ? "دوّن ما استفدته لترجع إليه" : "دوّن ما استفدته، ويقرؤه من أتمّ الورد معك"}</div></div></div>${noteComposer(def)}</div>
     <div class="row between" style="margin:18px 0 10px"><div class="seg"><button class="${f === "all" ? "on" : ""}" data-act="nfilter" data-f="all">كل الفوائد (${notes.length})</button><button class="${f === "mine" ? "on" : ""}" data-act="nfilter" data-f="mine">فوائدي</button></div>${admin ? `<button class="btn btn-soft btn-sm" data-act="ask">${I.plus} سؤال الورد</button>` : ""}</div>
-    ${groups.length ? groups.join("") : `<div class="card empty"><div style="font-size:44px">✍️</div><h3>${f === "mine" ? "لم تكتب فوائد بعد" : "لا توجد فوائد بعد"}</h3><p class="muted">كن أول من يشارك فائدة من ورد اليوم</p></div>`}`;
+    ${groups.length ? groups.join("") : `<div class="card empty">${pic("pen", 72, "round")}<h3>${f === "mine" ? "لم تكتب فوائد بعد" : "لا توجد فوائد بعد"}</h3><p class="muted">كن أول من يشارك فائدة من ورد اليوم</p></div>`}`;
 }
 
 async function postNote(btn) {
@@ -3413,8 +3415,8 @@ function openMemberMenu(username) {
   openModal(
     `<div class="row" style="gap:14px;flex-wrap:nowrap">${avatar(m.displayName)}<div><h2 style="margin:0">${esc(m.displayName)}</h2><div class="muted tiny"><span dir="ltr">@${esc(username)}</span> • ${isAdm ? "مشرف" : "عضو"}</div></div></div>
      <div class="stack" style="gap:10px;margin-top:18px" id="mm">
-       ${me.isOwner ? `<button class="btn btn-soft" data-x="promote">${isAdm ? "⬇️ سحب صلاحية الإشراف" : "⭐ منحه صلاحية الإشراف"}</button>` : ""}
-       ${me.isOwner ? `<button class="btn btn-soft" data-x="owner">👑 نقل ملكية الغرفة إليه</button>` : ""}
+       ${me.isOwner ? `<button class="btn btn-soft" data-x="promote">${isAdm ? `${ic("arrow-down-to-line")} سحب صلاحية الإشراف` : `${ic("star")} منحه صلاحية الإشراف`}</button>` : ""}
+       ${me.isOwner ? `<button class="btn btn-soft" data-x="owner">${ic("crown")} نقل ملكية الغرفة إليه</button>` : ""}
        <button class="btn btn-ghost" data-x="remove">إزالة من الغرفة</button>
        <button class="btn btn-danger" data-x="ban">طرد ومنع من العودة</button>
      </div>
@@ -3429,7 +3431,7 @@ function openMemberMenu(username) {
             state.room.admins = r.admins;
             close();
             drawRoom(false);
-            toast(isAdm ? "سُحبت صلاحية الإشراف" : `أصبح ${m.displayName} مشرفاً ⭐`);
+            toast(isAdm ? "سُحبت صلاحية الإشراف" : `أصبح ${m.displayName} مشرفاً`);
           } catch (err) {
             toast(err.message, true);
           }
@@ -3443,7 +3445,7 @@ function openMemberMenu(username) {
             state.room.admins = r.admins;
             await loadRoom(room.code);
             drawRoom(false);
-            toast(`أصبح ${m.displayName} منشئ الغرفة 👑`);
+            toast(`أصبح ${m.displayName} منشئ الغرفة`);
           } catch (err) {
             toast(err.message, true);
           }
@@ -3462,7 +3464,7 @@ async function setLock(locked) {
     const r = await api(`rooms/${state.room.code}/settings`, { method: "POST", body: { locked } });
     state.room.locked = r.room.locked;
     drawRoom(false);
-    toast(locked ? "🔒 أُوقف الانضمام بالرمز" : "🔓 فُتح الانضمام بالرمز");
+    toast(locked ? "أُوقف الانضمام بالرمز" : "فُتح الانضمام بالرمز");
   } catch (e) {
     toast(e.message, true);
   }
@@ -3490,38 +3492,38 @@ function buildReport() {
   const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.st.percent, 0) / rows.length) : 0;
   const todayEntry = room.schedule.find((d) => d.date === t);
   const L = [];
-  L.push(`📚 *تقرير الأسبوع — ${room.name}*`);
-  L.push(`📖 ${room.book.title}${room.book.author ? " — " + room.book.author : ""}`);
-  L.push(`🗓️ من ${fDayMonth.format(D(ws))} إلى ${fDayMonth.format(D(we))} (${hijri(ws)} – ${hijri(we)})`);
+  L.push(`*تقرير الأسبوع — ${room.name}*`);
+  L.push(`${room.book.title}${room.book.author ? " — " + room.book.author : ""}`);
+  L.push(`من ${fDayMonth.format(D(ws))} إلى ${fDayMonth.format(D(we))} (${hijri(ws)} – ${hijri(we)})`);
   L.push("");
-  L.push(`📈 إنجاز المجموعة: *${avg}%*`);
-  if (todayEntry) L.push(`✅ أتمّ ورد اليوم: ${rows.filter((r) => r.done.includes(t)).length} من ${rows.length}`);
-  if (weekEntries.length) L.push(`📄 ورد هذا الأسبوع: من ص ${weekEntries[0].from} إلى ص ${weekEntries[weekEntries.length - 1].to}`);
+  L.push(`• إنجاز المجموعة: *${avg}%*`);
+  if (todayEntry) L.push(`• أتمّ ورد اليوم: ${rows.filter((r) => r.done.includes(t)).length} من ${rows.length}`);
+  if (weekEntries.length) L.push(`• ورد هذا الأسبوع: من ص ${weekEntries[0].from} إلى ص ${weekEntries[weekEntries.length - 1].to}`);
   L.push("");
   // للمجموعة كلها: مجموع الصفحات والختمات فقط، بلا ترتيب ولا أسماء من لم يُسجّل
   const weekPages = rows.reduce((a, r) => a + dueWeek.filter((d) => r.done.includes(d.date)).reduce((x, d) => x + d.to - d.from + 1, 0), 0);
   const allPages = rows.reduce((a, r) => a + r.st.donePages, 0);
-  L.push(`🤝 قرأتم معاً هذا الأسبوع: *${num(weekPages)}* صفحة${allPages > weekPages ? `، ومنذ البداية ${num(allPages)}` : ""}`);
+  L.push(`• قرأتم معاً هذا الأسبوع: *${num(weekPages)}* صفحة${allPages > weekPages ? `، ومنذ البداية ${num(allPages)}` : ""}`);
   const finished = rows.filter((r) => r.st.percent === 100);
-  if (finished.length) L.push(`🏆 ختموا الكتاب: ${finished.map((r) => r.displayName).join("، ")}`);
-  L.push("🌿 ومن فاته شيء فالعودة سهلة: يفتح ورد اليوم ويبدأ منه.");
+  if (finished.length) L.push(`• ختموا الكتاب: ${finished.map((r) => r.displayName).join("، ")}`);
+  L.push("ومن فاته شيء فالعودة سهلة: يفتح ورد اليوم ويبدأ منه.");
   const roles = room.duties?.roles || [];
   const assign = room.duties?.weeks?.[ws] || {};
   const filled = roles.filter((r) => assign[r]);
   if (filled.length) {
     L.push("");
-    L.push("🎙️ *مسؤولو هذا الأسبوع:*");
+    L.push("*مسؤولو هذا الأسبوع:*");
     filled.forEach((r) => L.push(`• ${r}: ${memberName(assign[r])}`));
   }
   const nextWs = S.addDays(ws, 7);
   const nextAssign = room.duties?.weeks?.[nextWs] || {};
   const nextFilled = roles.filter((r) => nextAssign[r]);
-  if (nextFilled.length) L.push(`↪️ الأسبوع القادم: ${nextFilled.map((r) => `${r}: ${memberName(nextAssign[r])}`).join(" • ")}`);
+  if (nextFilled.length) L.push(`الأسبوع القادم: ${nextFilled.map((r) => `${r}: ${memberName(nextAssign[r])}`).join(" • ")}`);
   const weekNotes = (state.notes || []).filter((n) => !isQ(n) && !n.re && n.date >= ws && n.date <= we).sort((a, b) => b.likes.length - a.likes.length);
   if (weekNotes.length) {
     const top = weekNotes[0];
     L.push("");
-    L.push(`✍️ *فائدة الأسبوع* (${weekNotes.length} فوائد هذا الأسبوع):`);
+    L.push(`*فائدة الأسبوع* (${weekNotes.length} فوائد هذا الأسبوع):`);
     L.push(`«${top.text.length > 220 ? top.text.slice(0, 220) + "…" : top.text}» — ${top.displayName}`);
   }
   const v = pickDaily(BOOK_VERSES, 5);
@@ -3529,7 +3531,7 @@ function buildReport() {
   v.v.forEach(([a, b]) => L.push(`${a} … ${b}`));
   L.push(`— ${v.by}`);
   L.push("");
-  L.push(`🔗 الغرفة: ${APP_URL}?join=${room.code}`);
+  L.push(`الغرفة: ${APP_URL}?join=${room.code}`);
   return L.join("\n");
 }
 
@@ -3538,7 +3540,7 @@ async function openReport() {
   const text = buildReport();
   const need = memberRows().filter((r) => r.st.behind > 0).sort((a, b) => b.st.behind - a.st.behind);
   openModal(
-    `<h2>📋 تقرير الأسبوع</h2>
+    `<h2>تقرير الأسبوع</h2>
      ${need.length ? `<details class="for-you"><summary><b>لك وحدك: ${need.length === 1 ? "قارئ تنفعه" : need.length === 2 ? "قارئان تنفعهما" : `${need.length} ${need.length <= 10 ? "قرّاء" : "قارئاً"} تنفعهم`} كلمة طيبة</b></summary><p class="tiny">${need.map((r) => `${esc(r.displayName)} (${wirdsNom(r.st.behind)})`).join("، ")}</p><p class="muted tiny" style="margin:0">لا يدخل هذا في الرسالة. راسلهم على الخاص.</p></details>` : ""}
      <p class="muted tiny" style="margin:10px 0 0">رسالة المجموعة، جاهزة للنسخ أو الإرسال. عدّلها كما تشاء:</p>
      <textarea class="textarea" id="rep" style="min-height:300px;font-size:14px;margin-top:8px">${esc(text)}</textarea>
@@ -3587,7 +3589,7 @@ async function renderAdmin() {
     const memberships = data.rooms.reduce((a, r) => a + r.memberCount, 0);
     const tab = state.adminTab;
     app.innerHTML = `${topbar()}<main class="wrap view">
-      <section class="home-hero"><div class="date">🛡️ لوحة مدير الموقع</div><h1>إدارة الأنِيس</h1>
+      <section class="home-hero"><div class="date">${ic("shield-check", 16)} لوحة مدير الموقع</div><h1>إدارة الأنِيس</h1>
         <div style="color:rgba(255,255,255,.7)">كل الغرف والمستخدمين في مكان واحد — لك صلاحيات المنشئ في أي غرفة</div></section>
       <div class="stats">
         <div class="stat"><b>${data.users.length}</b><span>مستخدم</span></div>
@@ -3631,7 +3633,7 @@ async function renderAdmin() {
           <div style="flex:1;min-width:0"><b>${esc(r.name)}</b> <span class="badge ${status === "نشطة" ? "ok" : ""}" style="${status !== "نشطة" ? "background:rgba(12,42,41,.08);color:var(--muted)" : ""}">${status}</span>${r.locked ? ` <span class="badge late">الانضمام موقوف</span>` : ""}
             <div class="muted tiny">${esc(r.book?.title || "")}</div>
             <div class="tiny" style="margin-top:4px">المنشئ: <b>${esc(r.ownerName)}</b> • ${r.memberCount} مشارك • ${daysWord(r.days)} • ${num(r.totalPages)} صفحة</div>
-            <div class="muted tiny">${esc(fDayMonth.format(D(r.startDate)))} ← ${esc(fDayMonth.format(D(r.endDate)))} • الرمز <span dir="ltr">${esc(r.code)}</span></div></div>
+            <div class="muted tiny">${esc(fDayMonth.format(D(r.startDate)))} إلى ${esc(fDayMonth.format(D(r.endDate)))} • الرمز <span dir="ltr">${esc(r.code)}</span></div></div>
           <a class="btn btn-soft btn-sm" href="#/room/${esc(r.code)}">فتح</a></div>`;
         })
         .join("")}</div>`;
@@ -3642,7 +3644,7 @@ async function renderAdmin() {
       return `<div class="stack" style="gap:8px">${users
         .map(
           (u) => `<div class="card admin-row">${avatar(u.displayName)}
-          <div style="flex:1;min-width:0"><b>${esc(u.displayName)}</b> ${u.isSiteAdmin ? `<span class="badge">🛡️ مدير</span>` : ""}
+          <div style="flex:1;min-width:0"><b>${esc(u.displayName)}</b> ${u.isSiteAdmin ? `<span class="badge">${ic("shield-check", 12)} مدير</span>` : ""}
             <div class="muted tiny"><span dir="ltr">@${esc(u.username)}</span> • ${u.roomCount} غرفة • انضم ${esc(fFull.format(new Date(u.createdAt)))}</div></div>
           ${
             u.username === state.user.username
@@ -3654,7 +3656,7 @@ async function renderAdmin() {
         .join("")}</div>`;
     }
     const nameOf = (u) => data.users.find((x) => x.username === u)?.displayName || u;
-    return `<div class="card"><div class="card-title"><span class="ic">🛡️</span><div><h3>مدراء الموقع</h3><div class="muted tiny">يرى المدير كل الغرف ويملك فيها صلاحيات المنشئ، ويدير المستخدمين</div></div></div>
+    return `<div class="card"><div class="card-title"><span class="ic">${ic("shield-check", 20)}</span><div><h3>مدراء الموقع</h3><div class="muted tiny">يرى المدير كل الغرف ويملك فيها صلاحيات المنشئ، ويدير المستخدمين</div></div></div>
       <div class="stack" style="gap:8px">${data.admins
         .map(
           (u) => `<div class="row between" style="padding:10px 12px;border-radius:14px;background:var(--soft-4)"><div class="row">${avatar(nameOf(u))}<div><b>${esc(nameOf(u))}</b><div class="muted tiny" dir="ltr" style="text-align:right">@${esc(u)}</div></div></div>
@@ -3682,7 +3684,7 @@ async function renderAdmin() {
       data.admins = r.admins;
       data.users.forEach((x) => (x.isSiteAdmin = r.admins.includes(x.username)));
       shell();
-      toast(admin ? "أُضيف مدير للموقع 🛡️" : "سُحبت صلاحية المدير");
+      toast(admin ? "أُضيف مدير للموقع" : "سُحبت صلاحية المدير");
     } catch (e) {
       toast(e.message, true);
     }
@@ -3737,7 +3739,7 @@ async function renderBooks() {
           ? `<a class="btn btn-primary btn-sm" href="#/new/personal?lib=${esc(b.id)}">ابدأ قراءته</a><button class="btn btn-ghost btn-sm" data-act="unshelf" data-id="${esc(b.id)}">إزالة</button>`
           : `<a class="btn btn-soft btn-sm" href="#/library/${esc(b.id)}">صفحة الكتاب</a><button class="btn btn-ghost btn-sm" data-act="unshelf" data-id="${esc(b.id)}">إزالة</button>`
       }</div></div></div>`;
-    const empty = (t, sub, btn) => `<div class="card empty"><div style="font-size:42px">📚</div><h3>${t}</h3><p class="muted">${sub}</p>${btn || ""}</div>`;
+    const empty = (t, sub, btn) => `<div class="card empty">${pic("shelf", 76, "round")}<h3>${t}</h3><p class="muted">${sub}</p>${btn || ""}</div>`;
     let list = "";
     if (!me) list = `<div class="card empty"><span class="spin" style="color:var(--gold);width:26px;height:26px;display:inline-block"></span></div>`;
     else if (tab === "now") list = now.length ? `<div class="rooms">${now.map(roomCard).join("")}</div>` : empty("لا تقرأ كتاباً الآن", "اختر كتاباً وابدأ قراءة فردية أو ادخل غرفة جماعية", `<a class="btn btn-primary" href="#/new/personal">${I.book} قراءة فردية</a>`);
@@ -3844,7 +3846,7 @@ function catBookCard(b, lib) {
   const cover = catCover(b, au, inLib);
   return `<a class="card lib-card" href="#/library/sh${b.id}">${cover}
     <div class="lib-info"><b>${esc(cleanTitle(b.name))}</b><small>${esc(au)}</small>
-    <div class="lib-meta">${cat ? `<span>${esc(cat)}</span>` : ""}${b.p ? `<span>${num(b.p)} ص</span>` : ""}${inLib ? `<span>👥 ${inLib.readers}</span>` : ""}</div>
+    <div class="lib-meta">${cat ? `<span>${esc(cat)}</span>` : ""}${b.p ? `<span>${num(b.p)} ص</span>` : ""}${inLib ? `<span>${ic("users", 14)} ${inLib.readers}</span>` : ""}</div>
     ${inLib ? `<span class="sh-badge">في مكتبة الأنِيس</span>` : ""}</div></a>`;
 }
 function miniCard(b, lib) {
@@ -3892,7 +3894,7 @@ async function renderLibrary() {
 
   const libCard = (b) => `<a class="card lib-card" href="#/library/${esc(b.id)}">${coverHTML({ ...b, libCover: b.id }, "lib")}
     <div class="lib-info"><b>${esc(b.title)}</b><small>${esc(b.author || "")}</small>
-    <div class="lib-meta"><span>${num(b.pages)} ص</span>${b.tocCount ? `<span>فهرس ${b.tocCount}</span>` : ""}<span>👥 ${b.readers}</span>${b.notes ? `<span>✍️ ${b.notes}</span>` : ""}</div>
+    <div class="lib-meta"><span>${num(b.pages)} ص</span>${b.tocCount ? `<span>فهرس ${b.tocCount}</span>` : ""}<span>${ic("users", 14)} ${b.readers}</span>${b.notes ? `<span>${ic("pen-line", 14)} ${b.notes}</span>` : ""}</div>
     <span class="sh-badge">في مكتبة الأنِيس</span></div></a>`;
 
   const homeHTML = () => {
@@ -3901,14 +3903,14 @@ async function renderLibrary() {
     const featured = C ? FEATURED_BOOKS.map((id) => C.byId[id]).filter(Boolean) : [];
     const famous = C ? FAMOUS_AUTHORS.map((id) => C.authors[id]).filter(Boolean) : [];
     const cats = C ? Object.values(C.cats).sort((a, b) => b.count - a.count) : [];
-    return `${popular.length ? `<div class="section-title"><h2>📖 الأكثر قراءة في الأنِيس</h2></div><div class="hscroll">${popular.map((b) => `<a class="mini" href="#/library/${esc(b.id)}">${coverHTML({ ...b, libCover: b.id })}<b>${esc(b.title)}</b><small>${b.readers} قارئ</small></a>`).join("")}</div>` : ""}
-      <div class="section-title"><h2>⭐ كتب مختارة</h2></div>
+    return `${popular.length ? `<div class="section-title"><h2>${ic("book-open", 22)} الأكثر قراءة في الأنِيس</h2></div><div class="hscroll">${popular.map((b) => `<a class="mini" href="#/library/${esc(b.id)}">${coverHTML({ ...b, libCover: b.id })}<b>${esc(b.title)}</b><small>${b.readers} قارئ</small></a>`).join("")}</div>` : ""}
+      <div class="section-title"><h2>${ic("star", 22)} كتب مختارة</h2></div>
       ${C ? `<div class="hscroll">${featured.map((b) => miniCard(b, lib)).join("")}</div>` : spinner}
-      <div class="section-title"><h2>🖋️ أشهر المؤلفين</h2></div>
+      <div class="section-title"><h2>${ic("signature", 22)} أشهر المؤلفين</h2></div>
       ${C ? `<div class="authors-grid">${famous.map((a) => `<a class="card author-card" href="#/library?author=${a.id}"><span class="av" style="background:linear-gradient(150deg,#1d524d,#0c2a29);color:var(--gold-2)">${esc(a.name.replace(/^(ابن|أبو)\s/, "")[0])}</span><b>${esc(a.name)}</b><small>${a.death ? `ت ${a.death}هـ · ` : ""}${booksWord(a.count)}</small></a>`).join("")}</div>` : ""}
-      <div class="section-title"><h2>🗂️ التصنيفات</h2></div>
+      <div class="section-title"><h2>${ic("folders", 22)} التصنيفات</h2></div>
       ${C ? `<div class="cats-grid">${cats.map((c) => `<a class="cat-tile p${paletteFor(c.id)}" href="#/library?cat=${c.id}"><b>${esc(c.name)}</b><small>${num(c.count)} كتاب</small></a>`).join("")}</div>` : ""}
-      ${libList.length ? `<div class="section-title"><h2>🏛️ كتب مكتبة الأنِيس</h2><span class="muted tiny">${libList.length}</span></div><div class="lib-grid">${[...libList].sort((a, b) => b.createdAt - a.createdAt).slice(0, 24).map(libCard).join("")}</div>` : ""}
+      ${libList.length ? `<div class="section-title"><h2>${ic("landmark", 22)} كتب مكتبة الأنِيس</h2><span class="muted tiny">${libList.length}</span></div><div class="lib-grid">${[...libList].sort((a, b) => b.createdAt - a.createdAt).slice(0, 24).map(libCard).join("")}</div>` : ""}
       <p class="muted tiny" style="text-align:center;margin-top:24px">بيانات الكتب والمؤلفين والتصنيفات من المكتبة الشاملة عبر منصة تراث.</p>`;
   };
 
@@ -3996,17 +3998,17 @@ function openAddBook() {
   openModal(`<div id="ab"></div>`, (m, close) => {
     const draw = () => {
       $("#ab", m).innerHTML = `<h2>إضافة كتاب إلى المكتبة</h2>
-        <div class="seg" style="width:100%;margin:10px 0 14px"><button style="flex:1" class="${tab === "shamela" ? "on" : ""}" data-t="shamela">📚 من الشاملة</button><button style="flex:1" class="${tab === "manual" ? "on" : ""}" data-t="manual">✍️ يدوياً</button></div>
+        <div class="seg" style="width:100%;margin:10px 0 14px"><button style="flex:1" class="${tab === "shamela" ? "on" : ""}" data-t="shamela">${ic("library", 16)} من الشاملة</button><button style="flex:1" class="${tab === "manual" ? "on" : ""}" data-t="manual">${ic("pen-line", 16)} يدوياً</button></div>
         ${
           tab === "shamela"
             ? `<form id="abq" class="row" style="flex-wrap:nowrap"><input class="input" name="q" placeholder="اسم الكتاب" required minlength="2"><button class="btn btn-primary" ${busy ? "disabled" : ""}>${busy ? `<span class="spin"></span>` : "بحث"}</button></form>
-               <div class="results" style="margin-top:10px">${(results || []).map((r, i) => `<button class="result" data-i="${i}"><span class="r-ic">📖</span><span style="flex:1;min-width:0;text-align:right"><b>${esc(r.title)}</b><small>${esc(r.author)}</small></span>${I.next}</button>`).join("")}${results && !results.length ? `<div class="muted tiny">لا نتائج</div>` : ""}</div>`
+               <div class="results" style="margin-top:10px">${(results || []).map((r, i) => `<button class="result" data-i="${i}"><span class="r-ic">${ic("book-open", 20)}</span><span style="flex:1;min-width:0;text-align:right"><b>${esc(r.title)}</b><small>${esc(r.author)}</small></span>${I.next}</button>`).join("")}${results && !results.length ? `<div class="muted tiny">لا نتائج</div>` : ""}</div>`
             : `<form id="abm" class="stack" style="gap:10px">
                 <input class="input" name="title" placeholder="عنوان الكتاب" required maxlength="160">
                 <input class="input" name="author" placeholder="المؤلف" maxlength="120">
                 <div class="grid-2"><input class="input" name="startPage" type="number" min="1" value="1" placeholder="أول صفحة"><input class="input" name="endPage" type="number" min="1" placeholder="آخر صفحة" required></div>
                 <textarea class="textarea" name="toc" placeholder="الفهرس (اختياري): كل عنوان في سطر ومعه رقم صفحته"></textarea>
-                <label class="drop" style="padding:10px"><input type="file" accept="image/*" id="abCover"><span class="muted tiny" id="abCovTxt">📷 صورة الغلاف (اختياري)</span></label>
+                <label class="drop" style="padding:10px"><input type="file" accept="image/*" id="abCover"><span class="muted tiny" id="abCovTxt">${ic("camera", 16)} صورة الغلاف (اختياري)</span></label>
                 <button class="btn btn-primary">إضافة إلى المكتبة</button></form>`
         }`;
       $$("[data-t]", m).forEach((b) => (b.onclick = () => ((tab = b.dataset.t), (results = null), draw())));
@@ -4033,7 +4035,7 @@ function openAddBook() {
             try {
               const x = await api(`shamela/book/${r.id}?title=${encodeURIComponent(r.title || "")}&author=${encodeURIComponent(r.author || "")}`);
               close();
-              toast(`أُضيف «${x.book.title}» إلى المكتبة ✓`);
+              toast(`أُضيف «${x.book.title}» إلى المكتبة`);
               location.hash = `#/library/${x.libId}`;
             } catch (err) {
               toast(err.message, true);
@@ -4048,7 +4050,7 @@ function openAddBook() {
         ci.onchange = async () => {
           try {
             cover = await resizeImage(ci.files[0], 600, 900, 0.82);
-            $("#abCovTxt", m).textContent = "✓ اختيرت صورة الغلاف";
+            $("#abCovTxt", m).textContent = "اختيرت صورة الغلاف";
           } catch {}
         };
       if (mf)
@@ -4058,7 +4060,7 @@ function openAddBook() {
           try {
             const r = await api("library", { method: "POST", body: { ...fd, toc: S.parseTocText(fd.toc), cover } });
             close();
-            toast("أُضيف الكتاب إلى المكتبة ✓");
+            toast("أُضيف الكتاب إلى المكتبة");
             location.hash = `#/library/${r.id}`;
           } catch (err) {
             toast(err.message, true);
@@ -4083,25 +4085,25 @@ async function renderLibBook(id) {
     <section class="room-hero" style="padding-bottom:40px"><div class="wrap"><div class="room-head">
       ${coverHTML({ ...b, libCover: b.id }, "lg")}
       <div class="t"><h1>${esc(b.title)}</h1>${b.author ? (b.authorId ? `<a class="bk" style="text-decoration:none" href="#/library?author=${b.authorId}">${esc(b.author)}</a>` : `<div class="bk">${esc(b.author)}</div>`) : ""}${b.publisher ? `<div class="au">${esc(b.publisher)}</div>` : ""}
-        ${b.catId && CATALOG?.cats[b.catId] ? `<a class="chip" style="margin-top:8px;display:inline-block;background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.15)" href="#/library?cat=${b.catId}">🗂️ ${esc(CATALOG.cats[b.catId].name)}</a>` : ""}
-        <div class="row" style="margin-top:12px;gap:14px;color:rgba(255,255,255,.8);font-size:14px"><span>📄 ${num(b.pages)} صفحة</span><span>📑 ${toc.length} عنواناً</span><span>👥 ${b.readers} قارئ</span><span>✍️ ${d.notes.length} فائدة</span></div>
-        ${sh ? `<a class="btn btn-on-dark btn-sm" style="margin-top:12px" href="${esc(sh.url)}" target="_blank" rel="noopener">📚 افتح الكتاب في الشاملة ↗</a>` : ""}
+        ${b.catId && CATALOG?.cats[b.catId] ? `<a class="chip" style="margin-top:8px;display:inline-block;background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.15)" href="#/library?cat=${b.catId}">${ic("folders", 14)} ${esc(CATALOG.cats[b.catId].name)}</a>` : ""}
+        <div class="row" style="margin-top:12px;gap:14px;color:rgba(255,255,255,.8);font-size:14px"><span>${ic("file-text", 15)} ${num(b.pages)} صفحة</span><span>${ic("list-tree", 15)} ${toc.length} عنواناً</span><span>${ic("users", 15)} ${b.readers} قارئ</span><span>${ic("pen-line", 15)} ${d.notes.length} فائدة</span></div>
+        ${sh ? `<a class="btn btn-on-dark btn-sm" style="margin-top:12px" href="${esc(sh.url)}" target="_blank" rel="noopener">${ic("library", 17)} افتح الكتاب في الشاملة ${ic("external-link", 14)}</a>` : ""}
       </div></div></div></section>
     <main class="wrap view with-nav" style="padding-top:18px">
       <div class="card"><div class="lib-actions">
         <a class="btn btn-gold" href="#/new/personal?lib=${esc(b.id)}">${I.book} ابدأ قراءة فردية</a>
         <a class="btn btn-primary" href="#/new?lib=${esc(b.id)}">${I.users} أنشئ غرفة جماعية</a>
-        <button class="btn ${d.shelf === "want" ? "btn-soft" : "btn-ghost"}" data-act="shelfset" data-v="${d.shelf === "want" ? "" : "want"}">${d.shelf === "want" ? "✓ في «أريد قراءته»" : "🔖 أريد قراءته"}</button>
-        <button class="btn ${d.shelf === "done" ? "btn-soft" : "btn-ghost"}" data-act="shelfset" data-v="${d.shelf === "done" ? "" : "done"}">${d.shelf === "done" ? "✓ قرأته" : "✔️ قرأته من قبل"}</button>
-        ${d.canEdit ? `<button class="btn btn-ghost" data-act="editlib">✏️ تعديل</button>` : ""}
+        <button class="btn ${d.shelf === "want" ? "btn-soft" : "btn-ghost"}" data-act="shelfset" data-v="${d.shelf === "want" ? "" : "want"}">${d.shelf === "want" ? `${ic("check", 17)} في «أريد قراءته»` : `${ic("bookmark", 17)} أريد قراءته`}</button>
+        <button class="btn ${d.shelf === "done" ? "btn-soft" : "btn-ghost"}" data-act="shelfset" data-v="${d.shelf === "done" ? "" : "done"}">${d.shelf === "done" ? `${ic("check", 17)} قرأته` : `${ic("book-check", 17)} قرأته من قبل`}</button>
+        ${d.canEdit ? `<button class="btn btn-ghost" data-act="editlib">${ic("pencil", 17)} تعديل</button>` : ""}
         ${state.isSiteAdmin ? `<button class="btn btn-danger" data-act="dellib">${I.trash} حذف</button>` : ""}
       </div>${sh && sh.pageMode === "printed" ? `<div class="muted tiny" style="margin-top:10px">أرقام الصفحات حسب الطبعة المطبوعة، وروابط الشاملة تفتح أقرب صفحة لها.</div>` : sh ? `<div class="muted tiny" style="margin-top:10px">الكتاب متعدد الأجزاء؛ أرقام الصفحات هنا حسب ترقيم الشاملة المتصل.</div>` : ""}</div>
-      <div class="card" style="margin-top:16px"><div class="card-title"><span class="ic">📑</span><div><h3>الفهرس</h3><div class="muted tiny">${toc.length ? `${toc.length} عنواناً` : "لا يوجد فهرس بعد"}</div></div></div>
+      <div class="card" style="margin-top:16px"><div class="card-title"><span class="ic">${ic("list-tree", 20)}</span><div><h3>الفهرس</h3><div class="muted tiny">${toc.length ? `${toc.length} عنواناً` : "لا يوجد فهرس بعد"}</div></div></div>
         ${
           toc.length
             ? `<ol class="toc-list">${toc
                 .slice(0, state.tocAll ? 400 : 25)
-                .map((t) => `<li class="${t.level === 2 ? "sub" : ""}"><span>${esc(t.title)}</span>${sh ? `<a href="${esc(shamelaLink(sh, t.page))}" target="_blank" rel="noopener">ص ${t.page} ↗</a>` : `<b>ص ${t.page}</b>`}</li>`)
+                .map((t) => `<li class="${t.level === 2 ? "sub" : ""}"><span>${esc(t.title)}</span>${sh ? `<a href="${esc(shamelaLink(sh, t.page))}" target="_blank" rel="noopener">ص ${t.page} ${ic("external-link", 12)}</a>` : `<b>ص ${t.page}</b>`}</li>`)
                 .join("")}</ol>${toc.length > 25 && !state.tocAll ? `<button class="btn btn-ghost btn-sm btn-block" data-act="tocall">عرض كل الفهرس (${toc.length})</button>` : ""}`
             : d.canEdit
               ? `<button class="btn btn-soft btn-sm" data-act="editlib">أضف الفهرس</button>`
@@ -4118,7 +4120,7 @@ async function renderLibBook(id) {
               <p class="note-text">${esc(n.text)}</p></article>`,
               )
               .join("")}</div>`
-          : `<div class="card empty"><div style="font-size:40px">✍️</div><p class="muted">لم يشارك أحد فائدة من هذا الكتاب بعد — اقرأه وشارك ما تستفيده</p></div>`
+          : `<div class="card empty">${pic("pen", 72, "round")}<p class="muted">لم يشارك أحد فائدة من هذا الكتاب بعد — اقرأه وشارك ما تستفيده</p></div>`
       }
     </main>${footer()}${navBar("library")}`;
   };
@@ -4128,7 +4130,7 @@ async function renderLibBook(id) {
         await api("shelf", { method: "POST", body: { libId: id, shelf: el.dataset.v || null } });
         d.shelf = el.dataset.v || null;
         draw();
-        toast(d.shelf === "want" ? "أُضيف إلى «أريد قراءته» 🔖" : d.shelf === "done" ? "أُضيف إلى «أنهيته» ✔️" : "أُزيل من رفوفك");
+        toast(d.shelf === "want" ? "أُضيف إلى «أريد قراءته»" : d.shelf === "done" ? "أُضيف إلى «أنهيته»" : "أُزيل من رفوفك");
       } catch (e) {
         toast(e.message, true);
       }
@@ -4197,7 +4199,7 @@ function openEditLib(d, reload) {
        <input class="input" name="author" value="${esc(b.author || "")}" maxlength="120" placeholder="المؤلف" ${b.shamela ? "readonly" : ""}>
        <div class="grid-2"><input class="input" name="startPage" type="number" min="1" value="${esc(b.startPage || 1)}"><input class="input" name="endPage" type="number" min="1" value="${esc(b.endPage || b.pages || "")}"></div>
        <textarea class="textarea" name="toc" style="min-height:180px" placeholder="كل عنوان في سطر ومعه رقم صفحته">${esc(tocText)}</textarea>
-       <label class="drop" style="padding:10px"><input type="file" accept="image/*" id="elCover"><span class="muted tiny" id="elCovTxt">📷 ${b.coverV ? "تغيير" : "إضافة"} صورة الغلاف</span></label>
+       <label class="drop" style="padding:10px"><input type="file" accept="image/*" id="elCover"><span class="muted tiny" id="elCovTxt">${ic("camera", 16)} ${b.coverV ? "تغيير" : "إضافة"} صورة الغلاف</span></label>
        <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">حفظ</button></div>
      </form>`,
     (m, close) => {
@@ -4205,7 +4207,7 @@ function openEditLib(d, reload) {
       $("#elCover", m).onchange = async (e) => {
         try {
           cover = await resizeImage(e.target.files[0], 600, 900, 0.82);
-          $("#elCovTxt", m).textContent = "✓ اختيرت صورة الغلاف";
+          $("#elCovTxt", m).textContent = "اختيرت صورة الغلاف";
         } catch {}
       };
       $("#el", m).onsubmit = async (e) => {
@@ -4214,7 +4216,7 @@ function openEditLib(d, reload) {
         try {
           await api(`library/${b.id}`, { method: "PUT", body: { ...fd, toc: S.parseTocText(fd.toc), cover: cover || undefined } });
           close();
-          toast("حُفظ الكتاب ✓");
+          toast("حُفظ الكتاب");
           reload();
         } catch (err) {
           toast(err.message, true);
