@@ -1,6 +1,7 @@
 // صور العادات وأيقونات الواجهة. لا رموز تعبيرية في الموقع: الصور من Unsplash (رخصتها تتيح الاستعمال والتعديل بلا نسبة)،
 // والأيقونات الخطية من Lucide (رخصة ISC)، والأوسمة مرسومة هنا.
-const V = 1; // زده إن تغيّرت صورة في مجلد pics
+const V = 2; // زده إن تغيّرت صورة في مجلد pics
+const EXT = "svg"; // svg: الأيقونات المرسومة، webp: الصور الحقيقية. الأسماء واحدة في الشكلين
 
 /* ---------- أيقونات خطية ---------- */
 const PATHS = {
@@ -138,7 +139,7 @@ export const picOf = (h) => {
   const n = plain(h?.name);
   return WORDS.find(([r]) => r.test(n))?.[1] || null;
 };
-export const pic = (key, size = 44, cls = "") => `<img class="pic ${cls}" src="pics/${key}.webp?v=${V}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" draggable="false">`;
+export const pic = (key, size = 44, cls = "") => `<img class="pic ${cls}" src="pics/${key}.${EXT}?v=${V}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" draggable="false">`;
 // ما لا صورة له يأخذ أول حرف من اسمه
 export const habitPic = (h, size = 44, cls = "") => {
   const k = picOf(h);
