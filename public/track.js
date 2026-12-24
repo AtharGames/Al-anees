@@ -1,9 +1,9 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=31";
-import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=31";
-import { habitTimes, notifyPrefs } from "./notify-rules.js?v=31";
-import { fmtTime, alertsWord } from "./notify.js?v=31";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=32";
+import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=32";
+import { habitTimes, notifyPrefs } from "./notify-rules.js?v=32";
+import { fmtTime, alertsWord } from "./notify.js?v=32";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
