@@ -13,7 +13,9 @@
 | `public/intro.js` و`intro.css` | الشرح المتحرك عند أول دخول وأول فتح للمتابعة |
 | `public/audio/` | صوت الراوي لكل مشهد، مولَّد عبر ElevenLabs. إن تغيّر مقطع فحدّث مدته في `STORIES` ورقم `?v` في `intro.js` |
 | `public/reading.js` | جلسة القراءة بمؤقّت، وبطاقة الختم |
-| `public/track.js` | المتابعة: العادات والأهداف والسلسلة |
+| `public/track.js` | المتابعة: العادات والأهداف والسلسلة ومختارات الهمة |
+| `public/notify.js` | صفحة «التذكيرات والرسائل»، والتذكير داخل الموقع |
+| `public/notify-rules.js` | قواعد التذكير: متى يصل كل تذكير وبأي نص. يستعملها الموقع ومرسل التذكيرات |
 | `public/backend.js` | طبقة البيانات: تخاطب Firebase من المتصفح |
 | `public/schedule.js` | حساب الأوراد والإجازات والسابق منها |
 | `public/content.js` و`track-content.js` | الأقوال والأبيات بمصادرها |
@@ -31,7 +33,7 @@
 
 ## تحديث التذكيرات
 
-1. عدّل `reminders/apps-script/Code.template.gs`، ثم شغّل `node --experimental-default-type=module reminders/apps-script/build.mjs` ليُنشأ `Code.gs` بنصوص `public/track-content.js`.
+1. عدّل `reminders/apps-script/Code.template.gs`، ثم شغّل `node --experimental-default-type=module reminders/apps-script/build.mjs` ليُنشأ `Code.gs` بنصوص `public/content.js` وقواعد `public/notify-rules.js`. أعد ذلك كلما تغيّر أحدهما.
 2. انسخ `Code.gs` إلى مشروع «تذكيرات الأنيس» في script.google.com واحفظ. لا يصل التعديل بمجرد الدمج في `main`.
 3. الدالة `install` تشغّل المؤقّت، و`uninstall` توقفه. لا تحذف الخاصية `VAPID_PRIVATE`، فبتغيّرها يلزم كل قارئ أن يعيد تفعيل الإشعارات.
 
@@ -39,7 +41,7 @@
 
 ## عند كل تحديث للواجهة
 
-ارفع رقم الإصدار معاً في `index.html` و`sw.js`، وفي أسطر `import` داخل `app.js` و`track.js` و`track-content.js` (كلها `?v=`)، حتى يصل التحديث إلى من ثبّت التطبيق.
+ارفع رقم الإصدار معاً في `index.html` و`sw.js`، وفي أسطر `import` داخل `app.js` و`track.js` و`track-content.js` و`notify.js` (كلها `?v=`)، حتى يصل التحديث إلى من ثبّت التطبيق.
 
 ## قواعد المحتوى
 

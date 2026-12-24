@@ -8,6 +8,7 @@
  */
 const PROJECT = "al-anees-854a6";
 const BASE = "https://firestore.googleapis.com/v1/projects/" + PROJECT + "/databases/(default)/documents";
+// تضع build.mjs هنا النصوص والقواعد من public/ حتى يتفق المرسل والموقع
 const QUOTES = /*QUOTES*/[];
 // لا يُرسل إلا لخدمات الإشعارات المعروفة، لأن عنوان الاشتراك يكتبه المستخدم
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]*push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)\//;
@@ -47,74 +48,35 @@ function localHM(tz, d) {
   const [date, h, m] = s.split(" ");
   return { date, hour: +h, min: +h * 60 + +m, wd: new Date(date + "T12:00:00Z").getUTCDay() };
 }
-const addDays = (iso, n) => new Date(Date.parse(iso + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-const slotOf = (hm) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(hm || "")); return m ? +m[1] * 60 + +m[2] : -1; };
-// يُرسل في نصف الساعة التالية لوقته، فيغطي تشغيلاً فائتاً
-const inWindow = (slot, now) => slot >= 0 && now >= slot && now < slot + 30;
-
 function remind(username, rec, nowDate) {
   if (!rec.subs || !rec.subs.length) return 0;
-  const L = localHM(rec.tz || "Asia/Riyadh", nowDate), patch = {}, out = [];
-  if (rec.readOn !== false && L.hour === Number(rec.hour === undefined ? 20 : rec.hour) && rec.lastSent !== L.date) {
-    patch.lastSent = L.date;
-    const due = dueToday(username, L.date);
-    if (due.length) out.push(readingPayload(due));
+  const L = localHM(rec.tz || "Asia/Riyadh", nowDate); L.ms = nowDate.getTime();
+  const T = fsGet("track/" + username), N = notifyPrefs(T && T.settings && T.settings.notify, rec);
+  if (notifyOff(N, L)) return 0;
+  const same = rec.trk && rec.trk.date === L.date, sent = same ? (rec.trk.sent || []).slice() : [], before = sent.length;
+  let out = [];
+  if (needRooms(N, L, sent)) {
+    const rooms = myRooms(username);
+    out = readDue(N, rooms, L, sent, QUOTES).concat(weekDue(T, N, rooms, L, sent));
   }
-  const T = fsGet("track/" + username);
-  if (T) {
-    const same = rec.trk && rec.trk.date === L.date, sent = same ? (rec.trk.sent || []).slice() : [], before = same ? sent.length : -1;
-    trackerDue(T, L.date, L.min, L.wd, sent).forEach((p) => out.push(p));
-    if (sent.length !== before) patch.trk = { date: L.date, sent };
-  }
+  if (T) out = out.concat(trackDue(T, N, L, sent, QUOTES));
   // يُسجَّل قبل الإرسال، فلا يتكرر التذكير إن انقطع التشغيل
-  if (Object.keys(patch).length) fsPatch("push/" + username, patch);
+  if (sent.length !== before) fsPatch("push/" + username, { trk: { date: L.date, sent } });
   let n = 0;
-  for (const p of out) n += sendAll(username, rec, p);
+  for (const p of out) n += sendAll(username, rec, finishPayload(N, p));
   return n;
 }
-function dueToday(username, date) {
+function myRooms(username) {
   const u = fsGet("users/" + username), out = [];
   for (const code of (u && u.rooms) || []) {
     const room = fsGet("rooms/" + code), mem = room && fsGet("rooms/" + code + "/members/" + username);
-    if (!room || !mem) continue;
-    const e = (room.schedule || []).find((d) => d.date === date);
-    if (e && !(mem.done || []).includes(date)) out.push({ code, name: room.name, from: e.from, to: e.to });
+    if (room && mem) out.push({ code, name: room.name, schedule: room.schedule || [], done: mem.done || [] });
   }
   return out;
 }
-function readingPayload(due) {
-  if (due.length === 1) { const d = due[0]; return { title: "ورد اليوم: " + d.name, body: "من صفحة " + d.from + " إلى " + d.to, url: "#/room/" + d.code, tag: "anees-daily" }; }
-  return { title: "أوراد اليوم", body: "لديك ورد في " + (due.length === 2 ? "غرفتين" : due.length <= 10 ? due.length + " غرف" : due.length + " غرفة") + ": " + due.map((d) => d.name).join("، "), url: "#/", tag: "anees-daily" };
-}
-function trackerDue(T, date, now, wd, sent) {
-  const out = [], day = (T.days && T.days[date]) || {}, log = (h, d) => h.log && h.log[d];
-  const alive = (h) => !h.archivedAt && h.created <= date;
-  const scheduled = (h) => h.freq !== "weekly" && (h.wdays || [0, 1, 2, 3, 4, 5, 6]).includes(wd);
-  const weekLeft = (h) => { const s = addDays(date, -wd); let n = 0; for (let i = 0; i < 7; i++) if (log(h, addDays(s, i))) n++; return n < (h.times || 1); };
-  const open = (T.habits || []).filter((h) => alive(h) && !log(h, date) && (scheduled(h) || (h.freq === "weekly" && weekLeft(h))));
-  if (!day.rest) {
-    const at = (T.habits || []).filter((h) => h.remind && !sent.includes("h:" + h.id) && inWindow(slotOf(h.remind), now) && alive(h));
-    const due = at.filter((h) => open.includes(h));
-    at.forEach((h) => sent.push("h:" + h.id));
-    if (due.length === 1) { const h = due[0]; out.push({ title: (h.icon ? h.icon + " " : "") + "حان وقت: " + h.name, body: h.mini ? "ولو بالحد الأدنى: " + h.mini : "«أحبُّ الأعمال إلى الله أدومُها وإن قلّ» متفق عليه", url: "#/track", tag: "anees-habit-" + h.id }); }
-    else if (due.length) out.push({ title: "حان وقت عاداتك", body: due.map((x) => x.name).join("، "), url: "#/track", tag: "anees-habits" });
-  }
-  for (const r of (T.settings && T.settings.reminders) || []) {
-    if (r.on === false || sent.includes("d:" + r.id) || !inWindow(slotOf(r.time), now)) continue;
-    sent.push("d:" + r.id);
-    if (day.rest && r.kind !== "custom") continue;
-    let p = null;
-    if (r.kind === "start") p = { title: "ابدأ يومك بنيّة", body: (day.top ? "أولويتك: " + day.top : "اكتب أولوية اليوم التي لا تقبل التأجيل") + (QUOTES.length ? "\n" + QUOTES[Math.floor(Date.parse(date) / 864e5) % QUOTES.length] : ""), tag: "anees-start" };
-    else if (r.kind === "left") {
-      if (!open.length && (!day.top || day.topDone)) continue;
-      const n = open.length;
-      p = { title: n ? "بقي لك " + (n === 1 ? "عادة واحدة" : n === 2 ? "عادتان" : n <= 10 ? n + " عادات" : n + " عادة") + " اليوم" : "أولوية اليوم تنتظرك", body: n ? open.map((h) => h.name).join("، ") : day.top, tag: "anees-left" };
-    } else if (r.kind === "review") { if (day.rating) continue; p = { title: "كيف كان يومك؟", body: "قيّم يومك واكتب سطراً: ماذا تعلمت، وما الذي تحسّنه غداً؟", tag: "anees-review" }; }
-    else if (r.kind === "custom" && r.text) p = { title: "الأنِيس", body: String(r.text).slice(0, 160), tag: "anees-custom-" + r.id };
-    if (p) { p.url = "#/track"; out.push(p); }
-  }
-  return out;
-}
+
+/* ---------- قواعد التذكير: من public/notify-rules.js ---------- */
+/*RULES*/
 
 /* ---------- الإرسال ---------- */
 function sendAll(username, rec, payload) {

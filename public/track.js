@@ -1,6 +1,8 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=24";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=25";
+import { habitTimes, notifyPrefs } from "./notify-rules.js?v=25";
+import { fmtTime, alertsWord } from "./notify.js?v=25";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -25,7 +27,7 @@ export function createTracker(K) {
   function load() {
     T = LS.get(key()) || blank();
     T.settings = { grace: 2, minRatio: 0.5, linkReading: true, readKeeps: true, ...T.settings };
-    T.seen ||= {}; T.fav ||= []; T.quotes ||= []; T.goals ||= [];
+    T.seen ||= {}; T.fav ||= []; T.quotes ||= []; T.goals ||= []; T.hideQ ||= [];
     // الصلاة والرواتب المضافة قبل الخانات تأخذ خاناتها، وما سُجّل كاملاً يبقى كاملاً
     for (const h of T.habits || []) {
       if (h.parts !== undefined || h.qty || h.freq === "weekly") continue;
@@ -219,7 +221,7 @@ export function createTracker(K) {
   const allQuotes = () => [...T.quotes.map((q) => ({ ...q, mine: true })), ...TQ];
   // short: للمواضع الضيقة، فلا تُختار قطعة طويلة (ولا تُقطع قطعة أبداً)
   function pickQuote(ctx, seed, short = false) {
-    const pool = allQuotes().filter((q) => q.ctx?.includes(ctx) && (!short || (lines(q)?.length || 1) <= 2));
+    const pool = allQuotes().filter((q) => !T.hideQ.includes(q.id) && q.ctx?.includes(ctx) && (!short || (lines(q)?.length || 1) <= 2));
     if (!pool.length) return null;
     const w = pool.flatMap((q) => Array(q.mine || T.fav.includes(q.id) ? 3 : 1).fill(q));
     if (seed == null) return w[Math.floor(Math.random() * w.length)];
@@ -232,6 +234,7 @@ export function createTracker(K) {
     !q ? "" : `<figure class="tq ${cls}">${lines(q) ? `<div class="tq-verse">${lines(q).map(([a, b]) => `<p><span>${esc(a)}</span><span>${esc(b)}</span></p>`).join("")}</div>` : `<blockquote>${esc(q.t)}</blockquote>`}${q.by ? `<figcaption>— ${esc(q.by)}${q.src ? ` <small>(${esc(q.src)})</small>` : ""}</figcaption>` : ""}</figure>`;
   // بطاقة رسالة منبثقة أسفل الشاشة (لا تقاطع العمل)
   function popQuote(ctx, title, quiet = false) {
+    if (!notifyPrefs(T.settings.notify).site.pop) return;
     if (Date.now() - lastQuoteAt < 90_000 && ctx === "done") return;
     lastQuoteAt = Date.now();
     const q = pickQuote(ctx, null, true);
@@ -305,6 +308,7 @@ export function createTracker(K) {
     </main>${footer()}${navBar("track")}`;
     $("#trk").addEventListener("click", onClick);
     $("#trk").addEventListener("change", onChange);
+    $("#trk").addEventListener("input", (e) => { if (e.target.id !== "q-find") return; qFind = e.target.value; qMax = 12; $("#q-out").innerHTML = qOut(); });
     syncReading();
     paint(true);
     milestone();
@@ -466,7 +470,7 @@ export function createTracker(K) {
   }
   function habitRow(h, d) {
     const v = val(h, d), st = hStreak(h);
-    const note = h.qty ? "" : v === 0.5 ? `الحد الأدنى: ${esc(h.mini)}` : !v && h.remind ? `🔔 ${esc(fmtTime(h.remind))}` : "";
+    const note = h.qty ? "" : v === 0.5 ? `الحد الأدنى: ${esc(h.mini)}` : !v && habitTimes(h).length === 1 ? `🔔 ${esc(fmtTime(habitTimes(h)[0].t))}` : "";
     const run = st > 1 ? `${nDays(st)} متتالية` : "";
     if (hasCells(h))
       return `<div class="hrow celled ${v === 1 ? "done" : ""}" data-key="h:${h.id}">
@@ -590,7 +594,7 @@ export function createTracker(K) {
     const when = h.freq === "weekly" ? `${h.times || 1} في الأسبوع، وهذا الأسبوع ${weekCount(h, t)}` : sched.length === 7 ? "كل يوم" : sched.map((d) => K.WEEKDAYS[d]).join("، ");
     return `<div class="hcard" data-key="h:${h.id}">
       <div class="row between" style="flex-wrap:nowrap"><b class="hc-name">${esc(h.icon || "")} ${esc(h.name)}</b><button class="btn btn-ghost btn-sm" data-t="habinfo" data-id="${h.id}">التفاصيل</button></div>
-      <div class="muted tiny">${when}${h.parts?.length ? `، ${h.parts.length} خانات` : h.qty ? `، ${h.qty.n} ${esc(h.qty.unit)}` : ""}${h.remind ? `، 🔔 ${esc(fmtTime(h.remind))}` : ""}</div>
+      <div class="muted tiny">${when}${h.parts?.length ? `، ${h.parts.length} خانات` : h.qty ? `، ${h.qty.n} ${esc(h.qty.unit)}` : ""}${remindText(h)}</div>
       <div class="h7">${last.map((d) => { const off = h.freq !== "weekly" && !sched.includes(wd(d)), v = val(h, d); return `<button data-t="hfix" data-id="${h.id}" data-d="${d}" class="${v === 1 ? "on" : v ? "half" : off || d < h.created ? "off" : ""} ${d === t ? "is-today" : ""}" aria-pressed="${!!v}" aria-label="${esc(h.name)}، ${esc(K.WEEKDAYS[wd(d)])}"><i>${v ? I.check : ""}</i><small>${SHORT[wd(d)]}</small></button>`; }).join("")}</div>
       ${h.freq === "weekly" ? "" : `<div class="hc-meta"><span>${run > 1 ? `${nDays(run)} متتالية` : "ابدأ سلسلتها اليوم"}</span><span>التزام الشهر <b>${st.rate}%</b></span></div>`}
     </div>`;
@@ -671,7 +675,7 @@ export function createTracker(K) {
         <div id="p-box" ${x.freq === "weekly" ? "hidden" : ""}><label class="rest-tg" style="margin-top:0"><span class="switch"><input type="checkbox" id="p-on" ${x.parts?.length ? "checked" : ""}><i></i></span><span>لها خانات في اليوم <small class="muted">(مثل الصلوات الخمس، لكل خانة علامة)</small></span></label>
         <div id="p-f" style="margin-top:8px" ${x.parts?.length ? "" : "hidden"}><input class="input" name="parts" maxlength="160" value="${esc((x.parts?.length ? x.parts : []).join("، "))}" placeholder="الصباح، الظهر، المساء" aria-label="أسماء الخانات بينها فاصلة"><div class="row" style="gap:12px;margin-top:6px"><button type="button" class="link-btn" id="p-five">الصلوات الخمس</button><span class="muted tiny">افصل بين الأسماء بفاصلة، حتى 10 خانات</span></div>
         <label class="rest-tg"><span class="switch"><input type="checkbox" id="p-all" ${x.all ? "checked" : ""}><i></i></span><span>لا تُحتسب إلا بتمامها <small class="muted">(وإلا كفى نصفها)</small></span></label></div></div>
-        <label class="field"><span>🔔 تذكير في وقتها <small class="muted">(اختياري، يصل إشعاراً إن لم تُنجزها)</small></span><input class="input" type="time" name="remind" step="900" value="${esc(x.remind || "")}" style="max-width:180px"></label>
+        ${habitTimes(x).length > 1 || habitTimes(x).some((y) => y.p >= 0) ? `<p class="muted tiny" style="margin:0">🔔 مضبوط لها ${alertsWord(habitTimes(x).length)}، تعدّلها من <a href="#/notify" data-close>التذكيرات والرسائل</a>.</p>` : `<label class="field"><span>🔔 تذكير في وقتها <small class="muted">(اختياري، يصل إن لم تُنجزها)</small></span><input class="input" type="time" name="remind" value="${esc(habitTimes(x)[0]?.t || "")}" style="max-width:180px"></label>`}
         <label class="field"><span>الحد الأدنى <small class="muted">(نسخة صغيرة لليوم المتعب تحفظ السلسلة)</small></span><input class="input" name="mini" maxlength="60" value="${esc(x.mini)}" placeholder="مثال: صفحة واحدة"></label>
         ${T.goals.length ? `<label class="field"><span>تخدم هدفاً</span><select class="input" name="goalId"><option value="">بلا</option>${T.goals.filter((g) => !g.done).map((g) => `<option value="${g.id}" ${x.goalId === g.id ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select></label>` : ""}
         <div class="row" style="gap:8px">${h ? `<button type="button" class="btn btn-danger btn-sm" id="h-arch">أرشفة</button>` : ""}<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">${h ? "حفظ" : "إضافة"}</button></div>
@@ -698,9 +702,12 @@ export function createTracker(K) {
         const parts = fq !== "weekly" && $("#p-on", m).checked ? [...new Set(String(fd.get("parts") || "").split(/[،,\n]/).map((p) => p.trim().slice(0, 14)).filter(Boolean))].slice(0, CELLS_MAX) : [];
         if (fq !== "weekly" && $("#p-on", m).checked && parts.length < 2) return toast("اكتب خانتين على الأقل بينهما فاصلة", true);
         const o = h || { id: uid(), created: today(), log: {} };
+        // التذكيرات تتبع خاناتها بأسمائها، وما حُذفت خانته حُذف تذكيره
+        const old = habitTimes(o).map((y) => (y.p < 0 ? y : { ...y, p: parts.indexOf(o.parts?.[y.p]) })).filter((y, i) => habitTimes(o)[i].p < 0 || y.p >= 0);
+        const reminds = fd.has("remind") ? (fd.get("remind") ? [{ t: String(fd.get("remind")), p: -1 }] : []) : old;
         // تغيّر ترتيب الخانات أو أسماؤها: تنتقل العلامات مع أسمائها
         if (o.pt && o.parts?.length) for (const d of Object.keys(o.pt)) { const old = o.pt[d], nm = parts.reduce((n, p, i) => { const j = o.parts.indexOf(p); return j >= 0 && old & (1 << j) ? n | (1 << i) : n; }, 0); if (o.log?.[d] === 1 && parts.length) delete o.pt[d]; else if (nm) { o.pt[d] = nm; if (nm === 2 ** parts.length - 1) (o.log ||= {})[d] = 1; } else delete o.pt[d]; }
-        Object.assign(o, { name: String(fd.get("name")).trim(), icon: String(fd.get("icon") || "").trim(), freq: fq, wdays, times: Math.min(7, Math.max(1, Number(fd.get("times")) || 1)), mini: String(fd.get("mini") || "").trim(), slot: sl, qty: $("#q-on", m).checked && Number(fd.get("qn")) > 0 ? { n: Math.min(1000, Math.round(Number(fd.get("qn")))), unit: String(fd.get("qu") || "").trim() || "مرة" } : null, parts: parts.length ? parts : null, all: parts.length ? $("#p-all", m).checked : false, goalId: fd.get("goalId") || null, remind: String(fd.get("remind") || "") });
+        Object.assign(o, { name: String(fd.get("name")).trim(), icon: String(fd.get("icon") || "").trim(), freq: fq, wdays, times: Math.min(7, Math.max(1, Number(fd.get("times")) || 1)), mini: String(fd.get("mini") || "").trim(), slot: sl, qty: $("#q-on", m).checked && Number(fd.get("qn")) > 0 ? { n: Math.min(1000, Math.round(Number(fd.get("qn")))), unit: String(fd.get("qu") || "").trim() || "مرة" } : null, parts: parts.length ? parts : null, all: parts.length ? $("#p-all", m).checked : false, goalId: fd.get("goalId") || null, reminds, remind: reminds[0]?.t || "" });
         if (!h) T.habits.push(o);
         save();
         close();
@@ -713,49 +720,9 @@ export function createTracker(K) {
 
 
   /* ============ التذكيرات ============ */
-  const RKINDS = { start: "بداية اليوم", left: "ما بقي من اليوم", review: "مراجعة المساء", custom: "رسالة خاصة" };
-  const RPRESETS = [["start", "06:00"], ["left", "21:00"], ["review", "22:30"]];
-  const fmtTime = (hm) => { const [h, m] = hm.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "ص" : "م"}`; };
-  let pushState = null; // null: لم نتحقق بعد
-  async function checkPush() {
-    const P = K.push;
-    if (!P.supported()) return (pushState = P.iosNeedsInstall() ? "ios" : "unsupported");
-    if (Notification.permission === "denied") return (pushState = "denied");
-    try {
-      const st = await P.status();
-      if (!st.available) return (pushState = "server");
-      pushState = st.enabled && (await P.localSub()) ? "on" : "off";
-    } catch { pushState = "off"; }
-  }
-  function remindersCard() {
-    if (pushState === null) checkPush().then(() => tab === "habits" && $("#rem-card") && ($("#rem-card").outerHTML = remindersCard()));
-    const rs = T.settings.reminders || [];
-    const withTime = T.habits.filter((h) => !h.archivedAt && h.remind);
-    const msg = {
-      ios: `<div class="alert info" style="margin:0">على الآيفون: ثبّت الأنِيس على الشاشة الرئيسية، وافتحه من أيقونته، ثم فعّل الإشعارات من هنا.</div>`,
-      unsupported: `<div class="muted tiny">هذا المتصفح لا يدعم الإشعارات.</div>`,
-      denied: `<div class="alert" style="margin:0">الإشعارات محظورة لهذا الموقع. اسمح بها من إعدادات المتصفح ثم عد إلى هنا.</div>`,
-      server: `<div class="alert calm" style="margin:0">التذكيرات متوقفة حالياً في الموقع كله. ما تضبطه هنا يُحفظ، ويعمل حين تُفعَّل.</div>`,
-      off: `<div class="rem-off"><span>فعّل الإشعارات على هذا الجهاز لتصلك التذكيرات</span><button class="btn btn-gold btn-sm" data-t="pushon">🔔 تفعيل</button></div>`,
-      on: `<div class="rem-on"><span>✓ الإشعارات مفعّلة على هذا الجهاز<small class="muted" style="display:block">قد يصل التذكير متأخراً عن وقته، فلا تعتمد عليه وحده في المواعيد الدقيقة</small></span><button class="btn btn-ghost btn-sm" data-t="pushtest">إشعار تجريبي</button></div>`,
-    }[pushState] || `<div class="muted tiny">جارٍ التحقق من الإشعارات…</div>`;
-    return `<section class="trk-card" id="rem-card">
-      <div class="trk-title"><h3>🔔 التذكيرات</h3><span class="muted tiny">بتوقيت جهازك</span></div>
-      ${msg}
-      <div class="rem-sec"><b>تذكيرات يومية</b><small class="muted">تختار وقتها ونوعها، ولا يصلك تذكير «ما بقي» إن أنجزت كل شيء</small></div>
-      ${rs.map((r) => `<div class="rem-row ${r.on === false ? "off" : ""}" data-key="r:${r.id}">
-        <select class="input" data-r="kind" data-id="${r.id}">${Object.entries(RKINDS).map(([k, l]) => `<option value="${k}" ${r.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <input class="input" type="time" step="900" data-r="time" data-id="${r.id}" value="${esc(r.time)}">
-        <span class="switch"><input type="checkbox" data-r="on" data-id="${r.id}" ${r.on === false ? "" : "checked"} aria-label="تشغيل التذكير"><i></i></span>
-        <button class="x" data-t="remdel" data-id="${r.id}" aria-label="حذف">×</button>
-        ${r.kind === "custom" ? `<input class="input rem-text" data-r="text" data-id="${r.id}" maxlength="160" placeholder="نص التذكير، مثال: لا تنسَ ورد المساء" value="${esc(r.text || "")}">` : ""}
-      </div>`).join("")}
-      ${rs.length < 5 ? `<div class="rem-add">${rs.length ? `<button class="btn btn-soft btn-sm" data-t="remadd">${I.plus} تذكير يومي</button>` : RPRESETS.map(([k, t]) => `<button class="btn btn-soft btn-sm" data-t="remadd" data-k="${k}" data-time="${t}">${I.plus} ${RKINDS[k]} ${fmtTime(t)}</button>`).join("")}</div>` : ""}
-      <div class="rem-sec"><b>تذكير كل عادة في وقتها</b><small class="muted">يصل فقط إن لم تُنجزها، ولا يصل في يوم الراحة</small></div>
-      ${withTime.length ? `<div class="rem-habits">${withTime.map((h) => `<button class="rem-h" data-t="edithab" data-id="${h.id}">${esc(h.icon || "•")} ${esc(h.name)} <b>${esc(fmtTime(h.remind))}</b></button>`).join("")}</div>` : ""}
-      <p class="muted tiny" style="margin:6px 0 0">${withTime.length ? "لتغيير وقت عادة أو إضافة وقت لعادة أخرى: «تعديل» في بطاقتها." : "لم تضبط وقتاً لأي عادة بعد. افتح «تعديل» في بطاقة العادة واختر وقت التذكير."}</p>
-    </section>`;
-  }
+  // تُضبط كلها في صفحة واحدة (notify.js)، وهنا مدخلها
+  const remindersCard = () => `<a class="trk-card nt-entry" href="#/notify"><span><b>🔔 التذكيرات والرسائل</b><small>${esc(K.notifySummary())}</small></span><i>${I.next}</i></a>`;
+  const remindText = (h) => { const l = habitTimes(h); return l.length ? `، 🔔 ${l.length === 1 ? esc(fmtTime(l[0].t)) : alertsWord(l.length)}` : ""; };
 
   /* ============ الأهداف ============ */
   // كيف يُقاس الهدف: خطوات، أو كتاب يتحدث من القراءة، أو تكرار عادة، أو عدد
@@ -951,46 +918,63 @@ export function createTracker(K) {
   }
 
   /* ============ الرسائل ============ */
-  let qFilter = "all", qMax = 12;
+  let qFilter = "all", qMax = 12, qFind = "";
+  const plain = (x) => String(x || "").replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه");
+  // ترتيب يتغير كل يوم ويثبت فيه، فلا ترى النصوص الأولى نفسها كلما فتحت
+  const dayOrder = (q) => { let h = 7; for (const c of today() + q.id) h = (h * 33 + c.charCodeAt(0)) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
+  function quoteList() {
+    const f = qFilter, w = plain(qFind).split(/\s+/).filter(Boolean), off = (q) => T.hideQ.includes(q.id);
+    return allQuotes().filter((q) => (f === "off" ? off(q) : !off(q) && (f === "all" || (f === "fav" ? T.fav.includes(q.id) : f === "mine" ? q.mine : f === "verse" ? !!lines(q) : f === "nass" ? q.kind === "nass" : q.topic === f)))
+      && (!w.length || w.every((x) => plain([q.t, q.by, q.src, ...(lines(q) || []).flat()].join(" ")).includes(x)))).sort((a, b) => !!b.mine - !!a.mine || dayOrder(a) - dayOrder(b));
+  }
+  const textsWord = (n) => (n === 1 ? "نص واحد" : n === 2 ? "نصّان" : n % 100 >= 3 && n % 100 <= 10 ? `${n} نصوص` : `${n} نصاً`);
+  function qOut() {
+    const list = quoteList();
+    return list.length ? `<p class="muted tiny q-n">${textsWord(list.length)}</p><div class="q-list">${list.slice(0, qMax).map((q) => { const off = T.hideQ.includes(q.id), fav = T.fav.includes(q.id); return `<div class="trk-card q-item" data-key="q:${q.id}">${quoteHTML(q)}
+        <div class="q-acts"><span class="q-tags">${q.topic ? `<span>${esc(TOPICS[q.topic])}</span>` : (q.ctx || []).map((c) => `<span>${esc(CONTEXTS[c] || c)}</span>`).join("")}</span><button data-t="copyq" data-id="${q.id}">نسخ</button>${navigator.share ? `<button data-t="shareq" data-id="${q.id}">مشاركة</button>` : ""}${q.mine ? `<button data-t="editq" data-id="${q.id}">تعديل</button>` : ""}<button data-t="hideq" data-id="${q.id}">${off ? "إعادة إظهاره" : "إيقاف"}</button>${q.mine ? `<button class="del" data-t="delq" data-id="${q.id}">حذف</button>` : ""}<button class="fav ${fav ? "on" : ""}" data-t="fav" data-id="${q.id}" aria-label="مفضلة" aria-pressed="${fav}">★</button></div></div>`; }).join("")}</div>${list.length > qMax ? `<button class="btn btn-soft btn-block" data-t="qmore">اعرض المزيد (${list.length - qMax})</button>` : ""}`
+      : `<div class="trk-card trk-empty"><p>${qFind ? "لا نص يطابق بحثك." : qFilter === "fav" ? "اضغط النجمة على ما يعجبك ليظهر هنا." : qFilter === "mine" ? "أضف بيتاً أو قولاً تحبه، ويظهر لك مع المختارات." : "لا نصوص هنا بعد."}</p></div>`;
+  }
   function pQuotes() {
-    const list = allQuotes().filter((q) => qFilter === "all" || (qFilter === "fav" ? T.fav.includes(q.id) : qFilter === "mine" ? q.mine : qFilter === "verse" ? !!lines(q) : qFilter === "nass" ? q.kind === "nass" : q.topic === qFilter || q.ctx?.includes(qFilter)));
-    const chips = [["all", "الكل"], ["fav", "المفضلة"], ["mine", "إضافاتي"], ...Object.entries(TOPICS), ["verse", "شعر"], ["nass", "آيات وأحاديث"]];
+    if (qFilter === "off" && !T.hideQ.length) qFilter = "all";
+    const chips = [["all", "الكل"], ["fav", "المفضلة"], ["mine", "إضافاتي"], ...Object.entries(TOPICS), ["verse", "شعر"], ["nass", "آيات وأحاديث"], ...(T.hideQ.length ? [["off", "الموقوفة"]] : [])];
     return `<section class="trk-card"><div class="trk-title"><h3>مختارات الهمة</h3><button class="btn btn-primary btn-sm" data-t="newq">${I.plus} أضف نصاً</button></div>
-      <p class="muted tiny" style="margin:0 0 10px">أبيات بتمامها، وأقوال وأحاديث بمصادرها. يظهر لك منها ما يناسب حالك: بداية اليوم، والإنجاز، والمداومة، والعودة. والمفضلة تظهر أكثر.</p>
-      <div class="q-chips">${chips.map(([k, l]) => `<button class="${qFilter === k ? "on" : ""}" data-t="qf" data-k="${esc(k)}" aria-pressed="${qFilter === k}">${esc(l)}</button>`).join("")}</div></section>
-      ${list.length ? `<div class="q-list">${list.slice(0, qMax).map((q) => `<div class="trk-card q-item" data-key="q:${q.id}">${quoteHTML(q)}
-        <div class="q-foot"><span class="q-tags">${q.topic ? `<span>${esc(TOPICS[q.topic])}</span>` : (q.ctx || []).map((c) => `<span>${esc(CONTEXTS[c] || c)}</span>`).join("")}</span>
-        <span class="row" style="gap:4px;flex-wrap:nowrap">${q.mine ? `<button class="btn btn-ghost btn-sm" data-t="delq" data-id="${q.id}" aria-label="حذف">${I.trash}</button>` : ""}<button class="btn btn-ghost btn-sm" data-t="copyq" data-id="${q.id}">نسخ</button><button class="fav ${T.fav.includes(q.id) ? "on" : ""}" data-t="fav" data-id="${q.id}" aria-label="مفضلة" aria-pressed="${T.fav.includes(q.id)}">★</button></span></div></div>`).join("")}</div>${list.length > qMax ? `<button class="btn btn-soft btn-block" data-t="qmore">اعرض المزيد (${list.length - qMax})</button>` : ""}` : `<div class="trk-card trk-empty"><p>${qFilter === "fav" ? "اضغط النجمة على ما يعجبك ليظهر هنا." : "لا نصوص هنا بعد."}</p></div>`}`;
+      <p class="muted tiny" style="margin:0 0 10px">أبيات بتمامها، وأقوال وأحاديث بمصادرها. يظهر لك منها ما يناسب حالك، والمفضلة تظهر أكثر، وما توقفه لا يظهر.</p>
+      <input class="input" id="q-find" type="search" placeholder="ابحث في النص أو القائل" aria-label="بحث في المختارات" value="${esc(qFind)}">
+      <div class="q-chips" style="margin-top:10px">${chips.map(([k, l]) => `<button class="${qFilter === k ? "on" : ""}" data-t="qf" data-k="${esc(k)}" aria-pressed="${qFilter === k}">${esc(l)}</button>`).join("")}</div>
+      <a class="nt-link" href="#/notify" style="margin-top:12px"><span>تصلك فائدة كل يوم في الوقت الذي تختاره</span><b>ضبط ${I.next}</b></a></section>
+      <div id="q-out">${qOut()}</div>`;
   }
   const quoteText = (q) => `${lines(q) ? lines(q).map(([a, b]) => `${a} … ${b}`).join("\n") : q.t}${q.by ? `\n— ${q.by}${q.src ? ` (${q.src})` : ""}` : ""}`;
-  function quoteForm() {
-    openModal(`<h2>نص جديد</h2>
+  function quoteForm(q0 = null) {
+    const v0 = q0 && lines(q0);
+    openModal(`<h2>${q0 ? "تعديل النص" : "نص جديد"}</h2>
       <form class="stack" id="qf">
-        <div class="seg"><button type="button" class="on" data-qt="q">قول</button><button type="button" data-qt="v">أبيات</button></div>
-        <label class="field"><span id="q-l">النص</span><textarea class="input" name="t" rows="4" maxlength="800"></textarea></label>
-        <small class="muted tiny" id="q-h" hidden>اكتب كل بيت في سطر، وافصل بين الشطرين بنجمة *</small>
-        <label class="field"><span>القائل</span><input class="input" name="by" maxlength="60" placeholder="اتركه فارغاً إن لم تعرفه"></label>
-        <label class="field"><span>المصدر <small class="muted">(اختياري)</small></span><input class="input" name="src" maxlength="60"></label>
-        <div><span class="muted tiny">متى تظهر؟</span><div class="hab-pick">${Object.entries(CONTEXTS).map(([k, l]) => `<label><input type="checkbox" name="ctx" value="${k}" ${k === "start" ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></div>
-        <div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">إضافة</button></div>
+        <div class="seg"><button type="button" class="${v0 ? "" : "on"}" data-qt="q">قول</button><button type="button" class="${v0 ? "on" : ""}" data-qt="v">أبيات</button></div>
+        <label class="field"><span id="q-l">${v0 ? "الأبيات" : "النص"}</span><textarea class="input" name="t" rows="4" maxlength="800">${q0 ? esc(v0 ? v0.map((x) => x.join(" * ")).join("\n") : q0.t) : ""}</textarea></label>
+        <small class="muted tiny" id="q-h" ${v0 ? "" : "hidden"}>اكتب كل بيت في سطر، وافصل بين الشطرين بنجمة *</small>
+        <label class="field"><span>القائل</span><input class="input" name="by" maxlength="60" value="${esc(q0?.by || "")}" placeholder="اتركه فارغاً إن لم تعرفه"></label>
+        <label class="field"><span>المصدر <small class="muted">(اختياري)</small></span><input class="input" name="src" maxlength="60" value="${esc(q0?.src || "")}"></label>
+        <div><span class="muted tiny">متى تظهر؟</span><div class="hab-pick">${Object.entries(CONTEXTS).map(([k, l]) => `<label><input type="checkbox" name="ctx" value="${k}" ${(q0 ? q0.ctx || [] : ["start"]).includes(k) ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></div>
+        <div class="row" style="justify-content:flex-end;gap:8px"><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">${q0 ? "حفظ" : "إضافة"}</button></div>
       </form>`, (m, close) => {
-      let qt = "q";
+      let qt = v0 ? "v" : "q";
       $$("[data-qt]", m).forEach((b) => (b.onclick = () => { qt = b.dataset.qt; $$("[data-qt]", m).forEach((y) => y.classList.toggle("on", y === b)); $("#q-h", m).hidden = qt !== "v"; $("#q-l", m).textContent = qt === "v" ? "الأبيات" : "النص"; }));
       $("#qf", m).onsubmit = (e) => {
         e.preventDefault();
         const fd = new FormData(e.target), ctx = fd.getAll("ctx"), t = String(fd.get("t") || "").trim();
         if (!t) return toast("اكتب النص", true);
-        const o = { id: "m" + uid(), by: String(fd.get("by") || "").trim(), src: String(fd.get("src") || "").trim(), ctx: ctx.length ? ctx : ["start"] };
+        const o = { id: q0?.id || "m" + uid(), by: String(fd.get("by") || "").trim(), src: String(fd.get("src") || "").trim(), ctx: ctx.length ? ctx : ["start"] };
         if (qt === "v") {
           const v = t.split("\n").map((x) => x.split(/\s*(?:\*+|\.{3,}|…)\s*/).map((y) => y.trim()).filter(Boolean)).filter((x) => x.length);
           if (v.some((x) => x.length !== 2)) return toast("افصل بين شطري كل بيت بنجمة *", true);
           // قاعدة البيانات لا تقبل مصفوفة داخل مصفوفة، فيُحفظ البيت كائناً
           o.vs = v.map(([a, b]) => ({ a, b }));
         } else o.t = t;
-        T.quotes.unshift(o);
+        const at = T.quotes.findIndex((y) => y.id === o.id);
+        if (at >= 0) T.quotes[at] = o; else T.quotes.unshift(o);
         save();
         close();
-        qFilter = "mine";
+        qFilter = "mine"; qFind = "";
         paint(true, "q:" + o.id);
       };
     });
@@ -1134,22 +1118,13 @@ export function createTracker(K) {
       case "chedit": return challengeForm(true);
       case "chreset": return confirmBox("بدء تحدٍّ جديد", "سيبدأ عدّ التسعين من اليوم بالعادات نفسها، ويبقى سجل عاداتك كما هو.", "ابدأ من جديد").then((ok) => { if (!ok) return; T.challenge = { ...T.challenge, start: today(), restarts: (T.challenge.restarts || 0) + 1 }; save(); paint(true); });
       case "newq": return quoteForm();
-      case "pushon": b.disabled = true; return K.push.enable().then(() => { pushState = "on"; toast("🔔 فُعّلت الإشعارات على هذا الجهاز"); sfx.tick(); }).catch((er) => toast(er.message, true, 4500)).finally(() => paint());
-      case "pushtest": return K.push.test().then(() => toast("أُرسل إشعار تجريبي ✓")).catch((er) => toast(er.message, true));
-      case "remadd": {
-        const r = { id: uid(), kind: b.dataset.k || "left", time: b.dataset.time || "20:00", on: true };
-        (T.settings.reminders ||= []).push(r);
-        save();
-        sfx.card();
-        paint(false, "r:" + r.id);
-        if (pushState === "off") toast("فعّل الإشعارات على هذا الجهاز ليصلك التذكير");
-        return;
-      }
-      case "remdel": T.settings.reminders = (T.settings.reminders || []).filter((r) => r.id !== id); save(); return paint();
       case "qf": qFilter = b.dataset.k; qMax = 12; return paint(true);
-      case "qmore": qMax += 20; return paint();
+      case "qmore": qMax += 20; return void ($("#q-out").innerHTML = qOut());
+      case "editq": return quoteForm(T.quotes.find((q) => q.id === id));
+      case "shareq": { const q = allQuotes().find((y) => y.id === id); return void navigator.share({ text: quoteText(q) }).catch(() => {}); }
+      case "hideq": { const on = T.hideQ.includes(id); T.hideQ = on ? T.hideQ.filter((y) => y !== id) : [...T.hideQ, id]; save(); paint(); return toast(on ? "عاد النص إلى المختارات" : "لن يظهر لك هذا النص، وتجده في «الموقوفة»"); }
       case "fav": T.fav = T.fav.includes(id) ? T.fav.filter((y) => y !== id) : [...T.fav, id]; save(); paint(); if (T.fav.includes(id)) { burst($(`[data-key="q:${id}"] .fav`)); sfx.sticker(); } return;
-      case "delq": T.quotes = T.quotes.filter((q) => q.id !== id); T.fav = T.fav.filter((y) => y !== id); save(); return paint();
+      case "delq": return confirmBox("حذف النص", "يُحذف من إضافاتك نهائياً. إن أردت ألا يظهر فقط فاختر «إيقاف».", "احذف").then((ok) => { if (!ok) return; T.hideQ = T.hideQ.filter((y) => y !== id); T.quotes = T.quotes.filter((q) => q.id !== id); T.fav = T.fav.filter((y) => y !== id); save(); paint(); });
     }
   }
   function onChange(e) {
@@ -1158,18 +1133,6 @@ export function createTracker(K) {
     if (el.id === "top-in") { const x = dayW(t); x.top = el.value.trim(); if (!x.top) x.topDone = false; save(); return paint(); }
     if (el.id === "day-note") { dayW(t).note = el.value.trim(); return save(); }
     if (el.id === "review-in") { dayW(t).review = el.value.trim(); save(); return toast("حُفظت مراجعتك"); }
-    if (el.dataset.r) {
-      const r = (T.settings.reminders || []).find((y) => y.id === el.dataset.id);
-      if (!r) return;
-      const k = el.dataset.r;
-      if (k === "on") r.on = el.checked;
-      else if (k === "time") { if (!el.value) return; r.time = el.value; }
-      else r[k] = el.value.trim();
-      save();
-      if (k === "kind") paint();
-      else if (k === "time" || k === "on") toast(r.on === false ? "أُوقف التذكير" : `سيصلك يومياً ${fmtTime(r.time)}`);
-      return;
-    }
     const c = el.dataset.c;
     if (c === "rest") { dayW(t).rest = el.checked; save(); return paint(); }
     if (c === "grace") { T.settings.grace = Number(el.value); save(); return paint(); }
@@ -1249,5 +1212,7 @@ export function createTracker(K) {
   };
   // أيام القارئ الملتزمة هذا الأسبوع، لبطاقة آخر الأسبوع في الرئيسية
   const weekDays = () => { load(); const t = today(), s = weekStart(t); return Array.from({ length: 7 }, (_, i) => S.addDays(s, i)).filter((d) => d <= t && committed(d)).length; };
-  return { render, homeCard, tickHome, plans, sessions, weekDays, hasHabits: () => { load(); return T.habits.some((h) => !h.archivedAt); } };
+  // لصفحة التذكيرات: القراءة والحفظ في الوثيقة نفسها
+  const cfg = { get: () => { load(); return T; }, save, pull: async () => { load(); await pull(); } };
+  return { cfg, push: K.push, render, homeCard, tickHome, plans, sessions, weekDays, hasHabits: () => { load(); return T.habits.some((h) => !h.archivedAt); } };
 }

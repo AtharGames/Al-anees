@@ -673,7 +673,7 @@ async function route(path, M, inp) {
   /* ---------- الإشعارات ---------- */
   if (a === "push") {
     const rec = await data(D.push(me));
-    if (b === "status") return { enabled: !!rec?.enabled, readOn: rec ? rec.readOn !== false : false, hour: rec?.hour ?? 20, devices: rec?.subs?.length || 0, available: !!(await vapidKey()) };
+    if (b === "status") return { exists: !!rec, enabled: !!rec?.enabled, readOn: rec ? rec.readOn !== false : false, hour: rec?.hour ?? 20, devices: rec?.subs?.length || 0, available: !!(await vapidKey()) };
     if (b === "subscribe") {
       const sub = inp.subscription;
       if (!sub?.endpoint || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) fail(400, "اشتراك الإشعارات غير صالح");

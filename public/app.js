@@ -1,10 +1,11 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=24";
-import * as S from "./schedule.js?v=24";
-import { createTracker } from "./track.js?v=24";
-import { createIntro } from "./intro.js?v=24";
-import { createReading } from "./reading.js?v=24";
-import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=24";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=25";
+import * as S from "./schedule.js?v=25";
+import { createTracker } from "./track.js?v=25";
+import { createNotify } from "./notify.js?v=25";
+import { createIntro } from "./intro.js?v=25";
+import { createReading } from "./reading.js?v=25";
+import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=25";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -388,7 +389,7 @@ function verseHTML(v) {
 const BOOK_VERSES = VERSES.filter((x) => (x.topic === "book" || x.topic === "ilm") && x.v.length <= 2);
 // موضوع لكل يوم: أبيات بتمامها وقول من الموضوع نفسه، وزر «غيرها» ينتقل إلى موضوع آخر
 function inspireHTML(shift = 0) {
-  const { topic, verse, quote: q } = dailyPair(shift);
+  const { topic, verse, quote: q } = dailyPair(shift, state.user ? tracker.cfg.get().hideQ : []);
   return `<section class="inspire2 card" data-shift="${shift}">
     <div class="in-h"><h3>${esc(TOPICS[topic])}</h3><button class="btn btn-ghost btn-sm" data-inspire>غيرها ${I.next}</button></div>
     <div class="in-b">${verseHTML(verse)}
@@ -539,15 +540,21 @@ const tracker = createTracker({
     iosNeedsInstall: () => !pushSupported() && isIOS() && !isStandalone(),
     status: () => api("push/status"),
     localSub: async () => { try { return !!(await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()); } catch { return false; } },
-    enable: () => enablePush(undefined, { readOnIfNew: false }),
+    enable: () => enablePush(undefined, { readOnIfNew: true }),
     test: () => api("push/test", { method: "POST" }),
   },
+  notifySummary: () => notify.summary(),
   loadRooms: async () => {
     const r = await api("me");
     state.rooms = r.rooms;
     LS.set("rooms", state.rooms);
   },
 });
+const notify = createNotify({
+  $, $$, esc, toast, topbar, navBar, footer, I, S, state, LS, sfx, app, WEEKDAYS, downloadICS, cfg: tracker.cfg, push: tracker.push,
+  loadRooms: async () => { state.rooms = (await api("me")).rooms; LS.set("rooms", state.rooms); },
+});
+notify.start();
 const intro = createIntro({ $, LS, sfx, reducedMotion: () => reducedMotion() });
 const reading = createReading({
   $, esc, LS, S, I, sfx, toast, openModal, copyText, tracker, coverHTML, hijri, fFull, D, num, pagesWord, daysWord,
@@ -598,6 +605,7 @@ function router() {
   if (parts[0] === "rooms") return renderRooms();
   if (parts[0] === "track") return maybeIntro("track"), tracker.render(parts[1]);
   if (parts[0] === "library") return parts[1] ? renderLibBook(parts[1]) : renderLibrary();
+  if (parts[0] === "notify") return notify.render();
   if (parts[0] === "admin") return renderAdmin();
   maybeIntro("site");
   return renderHome();
@@ -2863,7 +2871,7 @@ function openProfile() {
      </div>
      <div class="psec"><h4>شرح الأنِيس</h4><div class="row" style="gap:8px"><button type="button" class="btn btn-soft btn-sm" data-intro="site">فكرة الموقع</button><button type="button" class="btn btn-soft btn-sm" data-intro="track">المتابعة والعادات</button></div></div>
      <div class="psec"><h4>📱 التطبيق على جوالك</h4><div id="instBox">${installBoxHTML()}</div></div>
-     <div class="psec"><h4>🔔 التذكير اليومي</h4><div id="pushBox" class="stack" style="gap:10px"><div class="muted tiny"><span class="spin" style="display:inline-block;vertical-align:middle"></span></div></div></div>
+     <div class="psec"><h4>🔔 التذكيرات والرسائل</h4><a class="nt-link" href="#/notify" data-close><span>${esc(notify.summary())}</span><b>ضبط ${I.next}</b></a></div>
      ${authKind() === "google" ? `<div class="psec"><h4>🔑 الدخول</h4><div class="muted tiny">حسابك مرتبط بحساب Google، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>🔑 كلمة المرور</h4>
        <form id="pwf" class="stack" style="gap:8px">
          <input class="input" type="password" name="currentPassword" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>
@@ -2939,7 +2947,6 @@ function openProfile() {
           }
         }),
       );
-      drawPushBox(m);
     },
   );
 }
@@ -3018,82 +3025,11 @@ async function installApp() {
   router();
 }
 
-/* ---------- التذكير اليومي ---------- */
+/* ---------- الإشعارات ---------- */
 function urlB64ToUint8Array(base64) {
   const pad = "=".repeat((4 - (base64.length % 4)) % 4);
   const raw = atob((base64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
-}
-
-async function drawPushBox(m) {
-  const box = $("#pushBox", m);
-  if (!box) return;
-  let status = { enabled: false, hour: 20, available: false };
-  try {
-    status = await api("push/status");
-  } catch {}
-  let localSub = null;
-  if (pushSupported()) {
-    try {
-      const reg = await navigator.serviceWorker.getRegistration();
-      localSub = await reg?.pushManager.getSubscription();
-    } catch {}
-  }
-  const on = status.enabled && status.readOn && !!localSub;
-  const hourSel = `<select class="select" id="pHour" style="width:auto">${HOURS.map((h) => `<option value="${h}" ${h === status.hour ? "selected" : ""}>${hourLabel(h)}</option>`).join("")}</select>`;
-  let html = "";
-  if (!status.available) html = `<div class="muted tiny">الإشعارات غير مفعّلة على الخادم بعد.</div>`;
-  else if (!pushSupported() && isIOS() && !isStandalone())
-    html = `<div class="alert info" style="margin:0">على الآيفون: ثبّت الأنِيس على الشاشة الرئيسية أولاً، ثم افتحه من أيقونته وفعّل التذكير من هنا.</div>`;
-  else if (!pushSupported()) html = `<div class="muted tiny">هذا المتصفح لا يدعم الإشعارات.</div>`;
-  else if (Notification.permission === "denied")
-    html = `<div class="alert" style="margin:0">الإشعارات محظورة لهذا الموقع — اسمح بها من إعدادات المتصفح ثم عد إلى هنا.</div>`;
-  else
-    html = `<label class="row between"><span>ذكّرني إذا لم أقرأ ورد اليوم</span><span class="switch"><input type="checkbox" id="pOn" ${on ? "checked" : ""}><i></i></span></label>
-      <div class="row between"><span class="muted tiny">وقت التذكير</span>${hourSel}</div>
-      ${on ? `<button class="btn btn-soft btn-sm" id="pTest">إرسال إشعار تجريبي</button>` : ""}`;
-  html += `<button class="btn btn-ghost btn-sm" id="pIcs">📅 أو أضف تذكيراً يومياً إلى تقويم جوالك</button>`;
-  box.innerHTML = html;
-  const pOn = $("#pOn", box),
-    pHour = $("#pHour", box);
-  if (pOn)
-    pOn.onchange = async () => {
-      pOn.disabled = true;
-      try {
-        // إيقاف تذكير الورد لا يلغي اشتراك الجهاز، فتبقى تذكيرات العادات تعمل
-        if (pOn.checked) await enablePush(+pHour.value, { readOn: true });
-        else await api("push/settings", { method: "POST", body: { readOn: false } });
-        toast(pOn.checked ? `🔔 سيصلك التذكير يومياً ${hourLabel(+pHour.value)}` : "أُوقف التذكير");
-      } catch (e) {
-        pOn.checked = !pOn.checked;
-        toast(e.message, true, 4500);
-      }
-      drawPushBox(m);
-    };
-  if (pHour)
-    pHour.onchange = async () => {
-      try {
-        if (on) {
-          await api("push/settings", { method: "POST", body: { hour: +pHour.value } });
-          toast(`سيصلك التذكير ${hourLabel(+pHour.value)}`);
-        }
-      } catch (e) {
-        toast(e.message, true);
-      }
-    };
-  const pTest = $("#pTest", box);
-  if (pTest)
-    pTest.onclick = async () => {
-      setBusy(pTest, true);
-      try {
-        await api("push/test", { method: "POST" });
-        toast("أُرسل إشعار تجريبي ✓");
-      } catch (e) {
-        toast(e.message, true);
-      }
-      setBusy(pTest, false);
-    };
-  $("#pIcs", box).onclick = () => downloadICS(+(pHour?.value ?? status.hour ?? 20));
 }
 
 async function enablePush(hour, extra = {}) {
@@ -3116,13 +3052,13 @@ async function disablePush() {
   } else await api("push/settings", { method: "POST", body: { enabled: false } });
 }
 
-function downloadICS(hour) {
+function downloadICS(time) {
   const d = new Date();
   const ymd = S.toISO(d).replace(/-/g, "");
-  const hh = String(hour).padStart(2, "0");
+  const [hh, mm] = time.split(":"), end = `${String((+hh + (+mm >= 45 ? 1 : 0)) % 24).padStart(2, "0")}${String((+mm + 15) % 60).padStart(2, "0")}00`;
   const ics = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Al-Anees//AR", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
-    `UID:anees-daily-${Date.now()}@al-anees`, `DTSTAMP:${ymd}T000000`, `DTSTART:${ymd}T${hh}0000`, `DTEND:${ymd}T${hh}1500`,
+    `UID:anees-daily-${Date.now()}@al-anees`, `DTSTAMP:${ymd}T000000`, `DTSTART:${ymd}T${hh}${mm}00`, `DTEND:${ymd}T${end}`,
     "RRULE:FREQ=DAILY", "SUMMARY:📖 ورد الأنِيس", `DESCRIPTION:وقت ورد القراءة — ${APP_URL}`, `URL:${APP_URL}`,
     "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:ورد القراءة", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");
