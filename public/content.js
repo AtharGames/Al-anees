@@ -273,10 +273,10 @@ const dayNo = () => {
 export const pickDaily = (list, salt = 0) => list[(((dayNo() + salt * 7) % list.length) + list.length) % list.length];
 // موضوع اليوم: بيت وقول من الموضوع نفسه، حتى يخدم أحدهما الآخر
 const DAY_TOPICS = ["book", "ilm", "himma", "waqt", "sabr"];
-export function dailyPair(shift = 0) {
+export function dailyPair(shift = 0, skip = []) {
   const n = dayNo() + shift;
   const topic = DAY_TOPICS[n % DAY_TOPICS.length];
   const round = Math.floor(n / DAY_TOPICS.length);
-  const at = (l) => l.filter((x) => x.topic === topic)[round % l.filter((x) => x.topic === topic).length];
+  const at = (l) => { const all = l.filter((x) => x.topic === topic), on = all.filter((x) => !skip.includes(x.id)), p = on.length ? on : all; return p[round % p.length]; };
   return { topic, verse: at(VERSES), quote: at(QUOTES) };
 }

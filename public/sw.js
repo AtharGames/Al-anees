@@ -1,6 +1,6 @@
 // عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
-const VERSION = "anees-v24";
-const SHELL = ["./", "app.js?v=24", "styles.css?v=24", "splash.css?v=24", "splash.js?v=24", "content.js?v=24", "schedule.js?v=24", "track.js?v=24", "track-content.js?v=24", "backend.js?v=24", "motion.css?v=24", "track.css?v=24", "intro.js?v=24", "intro.css?v=24", "reading.js?v=24", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
+const VERSION = "anees-v25";
+const SHELL = ["./", "app.js?v=25", "styles.css?v=25", "splash.css?v=25", "splash.js?v=25", "content.js?v=25", "schedule.js?v=25", "track.js?v=25", "track-content.js?v=25", "notify.js?v=25", "notify-rules.js?v=25", "backend.js?v=25", "motion.css?v=25", "track.css?v=25", "intro.js?v=25", "intro.css?v=25", "reading.js?v=25", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).catch(() => {}));
@@ -58,6 +58,7 @@ self.addEventListener("push", (e) => {
       lang: "ar",
       tag: data.tag || "anees",
       renotify: true,
+      silent: !!data.silent,
       data: { url: data.url || "/" },
     }),
   );
