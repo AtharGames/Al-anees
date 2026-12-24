@@ -98,6 +98,7 @@ const D = {
   shelf: (u) => doc(fs, "shelf", u),
   track: (u) => doc(fs, "track", u),
   push: (u) => doc(fs, "push", u),
+  widget: (id) => doc(fs, "widgets", id),
   admins: () => doc(fs, "config", "siteAdmins"),
 };
 const data = async (ref) => {
@@ -326,6 +327,8 @@ export function roomSummary(room, me, memberCount) {
     libId: room.book?.libId ?? null,
     wird,
     week: wird ? weekOf(room, doneSet, wird.day) : null,
+    // أوراد أسبوع مضى وثلاثة قادمة، ليصح الودجت ولو لم يُفتح الموقع
+    near: wird ? room.schedule.filter((d) => Math.abs(Date.parse(d.date) - t - 7 * 864e5) <= 14 * 864e5).map((d) => [d.date, d.from, d.to, doneSet.has(d.date) ? 1 : 0]) : [],
     recent: Object.fromEntries(room.schedule.filter((d) => Math.abs(Date.parse(d.date) - t) <= 2 * 864e5).map((d) => [d.date, doneSet.has(d.date) ? 1 : 0])),
   };
 }
@@ -711,6 +714,21 @@ async function route(path, M, inp) {
       if (!reg || Notification.permission !== "granted") fail(400, "اسمح بالإشعارات على هذا الجهاز أولاً");
       await reg.showNotification("الأنِيس", { body: "الإشعارات تعمل على هذا الجهاز، وستصلك التذكيرات في مواعيدها", icon: "icons/icon-192.png", tag: "anees-test" });
       return { sent: 1 };
+    }
+  }
+
+  /* ---------- الودجت: ملخص للعرض برابط سري، يكتبه صاحبه ويحذفه ---------- */
+  if (a === "widget" && b) {
+    if (!/^[0-9a-f]{32}$/.test(b)) fail(400, "رابط الودجت غير صالح");
+    if (M === "PUT") {
+      const d = String(inp.d ?? "");
+      if (!d || d.length > 20000) fail(400, "ملخص الودجت أكبر من المسموح");
+      await setDoc(D.widget(b), { uid: m.uid, d, at: Date.now() });
+      return { ok: true };
+    }
+    if (M === "DELETE") {
+      await deleteDoc(D.widget(b));
+      return { ok: true };
     }
   }
 

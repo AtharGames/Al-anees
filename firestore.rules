@@ -103,5 +103,17 @@ service cloud.firestore {
       allow read, write: if signed() && u == me();
       allow delete: if isSiteAdmin();
     }
+
+    // ودجت الشاشة الرئيسية: ملخص للعرض يكتبه صاحبه وحده. يقرؤه من يحمل رابطه السري، ولا يمكن سرد المجموعة
+    function widgetOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'd', 'at']) && d.uid == request.auth.uid && d.d is string && d.d.size() <= 20000 && d.at is number;
+    }
+    match /widgets/{id} {
+      allow get: if true;
+      allow create: if signed() && id.matches('^[0-9a-f]{32}$') && widgetOk();
+      allow update: if signed() && resource.data.uid == request.auth.uid && widgetOk();
+      allow delete: if signed() && (resource.data.uid == request.auth.uid || isSiteAdmin());
+    }
   }
 }

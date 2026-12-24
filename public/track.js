@@ -1,9 +1,9 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=27";
-import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=27";
-import { habitTimes, notifyPrefs } from "./notify-rules.js?v=27";
-import { fmtTime, alertsWord } from "./notify.js?v=27";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=28";
+import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=28";
+import { habitTimes, notifyPrefs } from "./notify-rules.js?v=28";
+import { fmtTime, alertsWord } from "./notify.js?v=28";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -40,6 +40,7 @@ export function createTracker(K) {
     if (state.demo) return; // متابعة الضيف للعرض، فلا يُحفظ منها شيء
     T.rev = Math.max(Date.now(), (Number(T.rev) || 0) + 1); // يتقدم دائماً ولو اختلفت ساعات الأجهزة
     LS.set(key(), T);
+    K.changed?.();
     clearTimeout(saveT);
     if (T.fresh) return;
     saveT = setTimeout(push, 1200);
@@ -581,6 +582,7 @@ export function createTracker(K) {
       ${pickerHTML()}
     </section>
     ${remindersCard()}
+    ${widgetEntry()}
     ${arch.length ? `<details class="trk-card fold"><summary><b>عادات مؤرشفة</b><span class="muted tiny">${arch.length}</span></summary>${arch.map((h) => `<div class="row between arch"><span class="nt-hn">${habitPic(h, 32)}${esc(h.name)}</span><button class="btn btn-ghost btn-sm" data-t="unarch" data-id="${h.id}">استعادة</button></div>`).join("")}</details>` : ""}`;
   }
   function packsHTML(n = PACKS.length) {
@@ -732,6 +734,7 @@ export function createTracker(K) {
 
   /* ============ التذكيرات ============ */
   // تُضبط كلها في صفحة واحدة (notify.js)، وهنا مدخلها
+  const widgetEntry = () => `<a class="trk-card nt-entry" href="#/widget"><span><b>${ic("smartphone")} ودجت الشاشة الرئيسية</b><small>وردك وعاداتك على شاشة الآيفون</small></span><i>${I.next}</i></a>`;
   const remindersCard = () => `<a class="trk-card nt-entry" href="#/notify"><span><b>${ic("bell")} التذكيرات والرسائل</b><small>${esc(K.notifySummary())}</small></span><i>${I.next}</i></a>`;
   const remindText = (h) => { const l = habitTimes(h); return l.length ? `، ${ic("bell", 13)} ${l.length === 1 ? esc(fmtTime(l[0].t)) : alertsWord(l.length)}` : ""; };
 
@@ -1225,5 +1228,20 @@ export function createTracker(K) {
   const weekDays = () => { load(); const t = today(), s = weekStart(t); return Array.from({ length: 7 }, (_, i) => S.addDays(s, i)).filter((d) => d <= t && committed(d)).length; };
   // لصفحة التذكيرات: القراءة والحفظ في الوثيقة نفسها
   const cfg = { get: () => { load(); return T; }, save, pull: async () => { load(); await pull(); } };
-  return { cfg, push: K.push, render, homeCard, tickHome, plans, sessions, weekDays, hasHabits: () => { load(); return T.habits.some((h) => !h.archivedAt); } };
+  // ملخص الودجت: ما يظهر على الشاشة الرئيسية وحده، بلا رموز غرف ولا أحد غير صاحبه
+  function widgetData() {
+    load();
+    const t = today(), back = Array.from({ length: 14 }, (_, i) => S.addDays(t, i - 13)), info = streakInfo();
+    const slot = { am: 0, day: 1, pm: 2 }, code = (v) => (v === 1 ? "1" : v ? "5" : "0");
+    const hs = T.habits.filter((h) => !h.archivedAt).sort((a, b) => (a.freq === "weekly") - (b.freq === "weekly") || slot[a.slot || "day"] - slot[b.slot || "day"]).slice(0, 10);
+    return {
+      v: 1, d: t, n: String(state.user.displayName || "").split(" ")[0], s: T.widgetSkin || "night", k: T.settings.linkReading ? 1 : 0,
+      st: [info.cur, info.best],
+      q: back.map((d) => { const x = dayScore(d); return d < T.created || day(d).rest || !x.total ? -1 : Math.round(x.ratio * 100); }),
+      h: hs.map((h) => ({ n: h.name, i: picOf(h) || "", f: h.freq === "weekly" ? "w" : "d", w: (h.wdays || [0, 1, 2, 3, 4, 5, 6]).join(""), c: hasCells(h) ? [cellDone(h, t), cellN(h)] : h.qty ? [cntOf(h, t), h.qty.n] : 0, l: back.map((d) => code(val(h, d))).join("") })),
+      r: (state.rooms || []).filter((r) => r.myPercent < 100 || r.near?.some((x) => x[0] === t)).slice(0, 4).map((r) => ({ b: String(r.book?.title || r.name).split(" = ")[0], g: r.private ? "" : r.name, p: r.myPercent, s: (r.near || []).map((x) => (r.recent && x[0] in r.recent ? [x[0], x[1], x[2], r.recent[x[0]] ? 1 : 0] : x)) })),
+      g: T.goals.filter((g) => !g.done).map((g) => ({ n: g.title, p: goalProg(g).pct })).sort((a, b) => b.p - a.p).slice(0, 2),
+    };
+  }
+  return { cfg, widgetData, push: K.push, render, homeCard, tickHome, plans, sessions, weekDays, hasHabits: () => { load(); return T.habits.some((h) => !h.archivedAt); } };
 }

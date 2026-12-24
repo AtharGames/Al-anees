@@ -1,13 +1,14 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { ic, pic, medal } from "./art.js?v=27";
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=27";
-import * as S from "./schedule.js?v=27";
-import { createTracker } from "./track.js?v=27";
-import { createNotify } from "./notify.js?v=27";
-import { createIntro } from "./intro.js?v=27";
-import { createReading } from "./reading.js?v=27";
-import { createShowcase, SHOW } from "./showcase.js?v=27";
-import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=27";
+import { ic, pic, medal } from "./art.js?v=28";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=28";
+import * as S from "./schedule.js?v=28";
+import { createTracker } from "./track.js?v=28";
+import { createNotify } from "./notify.js?v=28";
+import { createIntro } from "./intro.js?v=28";
+import { createReading } from "./reading.js?v=28";
+import { createWidget } from "./widget-page.js?v=28";
+import { createShowcase, SHOW } from "./showcase.js?v=28";
+import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=28";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -208,7 +209,11 @@ if (params.get("join")) {
 async function api(path, { method = "GET", body } = {}) {
   if (state.demo && !/^(library|shamela)/.test(path)) return state.demo.call(path, method);
   try {
-    return await backend(path, method, body);
+    const r = await backend(path, method, body);
+    const p = method === "POST" && path.match(/^rooms\/(\w+)\/progress$/);
+    if (p) widget.progress(p[1], r.done);
+    else if (path === "me" && method === "GET") widget.queue();
+    return r;
   } catch (e) {
     if (e.status === 401 && state.token && !path.startsWith("auth/")) signOut(true);
     throw e;
@@ -506,7 +511,7 @@ const GUEST_BLOCK = { shelfset: "سجّل حسابك لتضيف الكتاب إ�
 /* ================= ما يراه الضيف: غرف ومتابعة للعرض =================
    صفحات الموقع نفسها ببيانات توضيحية من showcase.js. التصفح مفتوح، وكل تسجيل أو تعديل يدعوه لإنشاء حساب */
 const showcase = createShowcase({ S, roomSummary });
-const guestCanSee = ([a, b, c]) => a === "rooms" || a === "track" || (a === "room" && !c && showcase.has(b));
+const guestCanSee = ([a, b, c]) => a === "rooms" || a === "track" || a === "widget" || (a === "room" && !c && showcase.has(b));
 function enterShow() {
   state.demo = showcase;
   state.user = showcase.user;
@@ -529,19 +534,20 @@ const SHOW_WHY = [
   [/goal|^ginc$|^gdec$|^step$/, "سجّل حسابك لتكتب أهدافك وتراها تتقدم"],
   [/^ch(new|edit|reset)$/, "سجّل حسابك لتبدأ تحدي التسعين يوماً"],
   [/^(newhab|pickadd|pickopen|pack|tpl|edithab)$/, "سجّل حسابك لتختار عاداتك وتتابعها كل يوم"],
+  [/^widget$/, "سجّل حسابك ليصل وردك وعاداتك إلى شاشتك الرئيسية"],
   [/^(newq|editq|hideq|fav|delq)$/, "سجّل حسابك لتحفظ ما يعجبك من المختارات"],
 ];
 const whyShow = (k = "") => SHOW_WHY.find(([re]) => re.test(k))?.[1] || (location.hash.startsWith("#/track") || k === "habtick" ? "سجّل حسابك لتسجّل عاداتك ويبقى سجلك محفوظاً" : "سجّل حسابك لتسجّل أورادك ويُحفظ تقدّمك");
 function showGate(e) {
   const t = e.target;
   if (!state.demo || !t.closest?.("#app, #modal-root")) return;
-  if (t.closest("[data-go], [data-close], summary, [data-inspire], .pick, #q-find, .trk-tabs")) return;
+  if (t.closest("[data-go], [data-close], summary, [data-inspire], .pick, #q-find, .trk-tabs, .wg-kinds, .wg-skins")) return;
   const ctl = t.closest("[data-act], [data-t], button, label, input, select, textarea, form"), a = t.closest("a[href]");
   if (a && !ctl?.dataset.act && !ctl?.dataset.t) return; // الروابط يحكمها guestCanSee
   // حقول الكتابة لا تستقبل اللمس في العرض، فنعرف لمسها من موضعه
   const over = !ctl && e.type === "click" && $$("input, select, textarea", t).some((x) => { const r = x.getBoundingClientRect(); return x.id !== "q-find" && !x.closest(".pick") && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
   if (!ctl && !over) return;
-  const act = ctl?.closest("[data-act]")?.dataset.act, k = ctl?.closest("[data-t]")?.dataset.t;
+  const act = ctl?.closest("[data-act]")?.dataset.act, k = ctl?.closest("[data-t]")?.dataset.t || ctl?.closest("[data-w]") && "widget";
   if (SHOW_ACT.has(act) || (!act && SHOW_T.has(k))) return;
   e.preventDefault();
   e.stopImmediatePropagation();
@@ -552,6 +558,7 @@ for (const ev of ["click", "change", "submit"]) document.addEventListener(ev, sh
 const demoNote = (k) => !state.demo ? "" : `<div class="demo-note">${ic("sparkles", 20)}<span>${{
   rooms: "هذه غرف توضيحية للعرض، والأسماء فيها للمثال. ادخلها وتصفّحها كما تشاء.",
   room: "غرفة توضيحية للعرض، والأسماء فيها للمثال. تنقّل بين تبويباتها كما تشاء.",
+  widget: "هذه المعاينات من متابعة توضيحية. سجّل حسابك ليظهر فيها وردك وعاداتك.",
   track: "متابعة توضيحية لستة أسابيع. تصفّح التبويبات، واضغط أي عادة لترى تفاصيلها.",
 }[k]}</span></div>`;
 const demoEnd = (k) => !state.demo ? "" : `<section class="card demo-end">${pic(k === "track" ? "checklist" : "reading", 64)}<div><h3>${k === "track" ? "ابدأ متابعتك أنت" : "اقرأ مع صحبتك"}</h3>
@@ -615,6 +622,13 @@ const tracker = createTracker({
     if (!state.demo) LS.set("rooms", state.rooms);
   },
   demoNote: (k) => demoNote(k), demoEnd: (k) => demoEnd(k),
+  changed: () => widget.queue(),
+});
+const widget = createWidget({
+  $, $$, esc, toast, confirmBox, topbar, navBar, footer, I, state, LS, sfx, app, tracker, api, copyText,
+  demoNote: (k) => demoNote(k), demoEnd: (k) => demoEnd(k),
+  hijriDay: () => `${fWeekday.format(new Date())} ${hijri(S.todayISO())}`,
+  loadRooms: async () => { state.rooms = (await api("me")).rooms; if (!state.demo) LS.set("rooms", state.rooms); },
 });
 const notify = createNotify({
   $, $$, esc, toast, topbar, navBar, footer, I, S, state, LS, sfx, app, WEEKDAYS, downloadICS, cfg: tracker.cfg, push: tracker.push,
@@ -662,6 +676,7 @@ function router() {
       if (!parts[0]) return renderGuestHome();
       if (parts[0] === "rooms") return renderRooms();
       if (parts[0] === "room") return renderRoom(parts[1]);
+      if (parts[0] === "widget") return widget.render();
       return maybeIntro("track"), tracker.render(parts[1]);
     }
     leaveShow();
@@ -679,6 +694,7 @@ function router() {
   if (parts[0] === "track") return maybeIntro("track"), tracker.render(parts[1]);
   if (parts[0] === "library") return parts[1] ? renderLibBook(parts[1]) : renderLibrary();
   if (parts[0] === "notify") return notify.render();
+  if (parts[0] === "widget") return widget.render();
   if (parts[0] === "admin") return renderAdmin();
   maybeIntro("site");
   return renderHome();
@@ -2951,7 +2967,7 @@ function openProfile() {
      </div>
      <div class="psec"><h4>${ic("sparkles")} شرح الأنِيس</h4><div class="row" style="gap:8px"><button type="button" class="btn btn-soft btn-sm" data-intro="site">فكرة الموقع</button><button type="button" class="btn btn-soft btn-sm" data-intro="track">المتابعة والعادات</button></div></div>
      <div class="psec"><h4>${ic("smartphone")} التطبيق على جوالك</h4><div id="instBox">${installBoxHTML()}</div></div>
-     <div class="psec"><h4>${ic("bell")} التذكيرات والرسائل</h4><a class="nt-link" href="#/notify" data-close><span>${esc(notify.summary())}</span><b>ضبط ${I.next}</b></a></div>
+     <div class="psec"><h4>${ic("bell")} التذكيرات والرسائل</h4><a class="nt-link" href="#/notify" data-close><span>${esc(notify.summary())}</span><b>ضبط ${I.next}</b></a><a class="nt-link" style="margin-top:8px" href="#/widget" data-close><span>ودجت الشاشة الرئيسية</span><b>إضافة ${I.next}</b></a></div>
      ${authKind() === "google" ? `<div class="psec"><h4>${ic("key-round")} الدخول</h4><div class="muted tiny">حسابك مرتبط بحساب Google، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>${ic("key-round")} كلمة المرور</h4>
        <form id="pwf" class="stack" style="gap:8px">
          <input class="input" type="password" name="currentPassword" placeholder="كلمة المرور الحالية" autocomplete="current-password" required>
