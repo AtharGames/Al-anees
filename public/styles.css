@@ -1013,3 +1013,17 @@ html.reading, html.reading body { overflow: hidden; }
 .like.on .lx { fill: currentColor; }
 .r-ic { color: var(--gold-ink); }
 .seg button .lx { margin-inline-end: 3px; }
+/* ---------- غرف ومتابعة للعرض أمام الضيف ---------- */
+.demo-note { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 11px 16px; border-radius: 14px; background: var(--gold-soft); color: var(--gold-ink); font-size: 14px; font-weight: 600; line-height: 1.7; }
+.demo-note svg { flex: none; }
+.demo-end { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 20px; }
+.demo-end > div { flex: 1; min-width: 210px; }
+.demo-end h3 { margin: 0 0 4px; font-size: 18px; color: var(--strong); }
+.demo-end p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.8; }
+.pg-head + .demo-note { margin-top: 16px; }
+.demo-lead { margin: -6px 0 12px; font-size: 14px; }
+.demo-peek { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; align-items: start; }
+.demo-peek .trk-home { margin-top: 0; }
+/* لمس حقول الكتابة يدعو للتسجيل بدل فتح لوحة المفاتيح */
+[data-demo] :is(#app, .modal) :is(input:not(#q-find), select, textarea) { pointer-events: none; }
+@media (max-width: 560px) { .demo-end .btn { width: 100%; } }

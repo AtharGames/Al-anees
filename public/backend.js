@@ -312,7 +312,7 @@ function weekOf(room, doneSet, today) {
   const sum = (a, b, all) => room.schedule.filter((d) => d.date >= a && d.date <= b && (all || doneSet.has(d.date))).reduce((n, d) => n + d.to - d.from + 1, 0);
   return { s, read: sum(s, today), due: sum(s, today, true), prev: sum(add(s, -7), add(today, -7)) };
 }
-function roomSummary(room, me, memberCount) {
+export function roomSummary(room, me, memberCount) {
   const total = totalPages(room);
   const doneSet = new Set(me?.done ?? []);
   const donePages = room.schedule.filter((d) => doneSet.has(d.date)).reduce((s, d) => s + (d.to - d.from + 1), 0);

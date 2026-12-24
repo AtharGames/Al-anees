@@ -26,7 +26,7 @@ export function createTracker(K) {
   // fresh: جهاز لم يستلم نسخة الخادم بعد، فلا يُرسل شيئاً قبل أن يستلمها (وإلا محا بيانات الأجهزة الأخرى)
   const blank = () => ({ v: 1, rev: 0, fresh: true, created: today(), settings: { grace: 2, minRatio: 0.5, linkReading: true, readKeeps: true }, days: {}, habits: [], goals: [], challenge: null, quotes: [], fav: [], seen: {} });
   function load() {
-    T = LS.get(key()) || blank();
+    T = state.demo ? state.demo.track : LS.get(key()) || blank();
     T.settings = { grace: 2, minRatio: 0.5, linkReading: true, readKeeps: true, ...T.settings };
     T.seen ||= {}; T.fav ||= []; T.quotes ||= []; T.goals ||= []; T.hideQ ||= [];
     // الصلاة والرواتب المضافة قبل الخانات تأخذ خاناتها، وما سُجّل كاملاً يبقى كاملاً
@@ -37,6 +37,7 @@ export function createTracker(K) {
     }
   }
   function save() {
+    if (state.demo) return; // متابعة الضيف للعرض، فلا يُحفظ منها شيء
     T.rev = Math.max(Date.now(), (Number(T.rev) || 0) + 1); // يتقدم دائماً ولو اختلفت ساعات الأجهزة
     LS.set(key(), T);
     clearTimeout(saveT);
@@ -68,6 +69,7 @@ export function createTracker(K) {
     }
   }
   async function pull() {
+    if (state.demo) return false;
     try {
       const { status, j } = await req("GET");
       if (status !== 200) return false;
@@ -303,9 +305,11 @@ export function createTracker(K) {
     tab = TABS.some(([k]) => k === t) ? t : "today";
     load();
     app.innerHTML = `${topbar()}<main class="wrap view with-nav trk" id="trk">
-      <div class="trk-head"><h1>المتابعة</h1><span id="trk-sync" class="trk-sync" data-s="ok" title="محفوظ"></span></div>
+      <div class="trk-head"><h1>المتابعة</h1><span id="trk-sync" class="trk-sync" data-s="ok" title="محفوظ" ${state.demo ? "hidden" : ""}></span></div>
+      ${K.demoNote("track")}
       <nav class="trk-tabs" role="tablist">${TABS.map(([k, l]) => `<a href="#/track/${k}" role="tab" class="${k === tab ? "on" : ""}" aria-selected="${k === tab}">${l}</a>`).join("")}</nav>
       <div id="trk-panel" class="trk-panel"></div>
+      ${K.demoEnd("track")}
     </main>${footer()}${navBar("track")}`;
     $("#trk").addEventListener("click", onClick);
     $("#trk").addEventListener("change", onChange);
@@ -1007,7 +1011,7 @@ export function createTracker(K) {
     if (T.seen.lastCur !== info.cur || show) {
       T.seen.lastCur = info.cur;
       if (show) T.seen.msM = m;
-      LS.set(key(), T);
+      if (!state.demo) LS.set(key(), T);
     }
     if (!show) return;
     save();
