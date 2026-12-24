@@ -115,7 +115,7 @@ export function createReading(K) {
     c.fillStyle = "rgba(247,236,210,.9)"; c.font = '500 34px "Tajawal"'; c.fillText(`من ${d.from} إلى ${d.to}`, W / 2, y); y += 66;
     c.fillStyle = "#fff7e2"; c.font = '700 42px "Tajawal"'; c.fillText(d.name, W / 2, y);
     if (d.mates?.length) { c.font = '500 30px "Tajawal"'; c.fillStyle = "rgba(247,236,210,.75)"; const L = wrap(c, `مع: ${d.mates.join("، ")}`, 820).slice(0, 2); L.forEach((l, i) => c.fillText(l, W / 2, y + 50 + i * 40)); }
-    c.fillStyle = "#d9ad52"; c.font = '700 50px "Aref Ruqaa"'; c.fillText("الأنِيس", W / 2, H - 118);
+    try { c.drawImage(await load("brand/word.svg"), W / 2 - 100, H - 186, 200, 83); } catch {}
   }
   /** d: {title, author, name, from, to, days, pages, wirds}، mates أسماء من ختموا معه */
   function card(d, mates = []) {

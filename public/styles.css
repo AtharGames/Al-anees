@@ -522,8 +522,11 @@ a { color: var(--strong-2); }
 /* الشعار */
 .topbar a.brand { align-items: center; }
 .brand-mark { width: 38px; height: 38px; }
-.auth-mark { width: 110px; height: 110px; margin-bottom: 6px; filter: drop-shadow(0 10px 24px rgba(0,0,0,0.35)); }
-@media (max-width: 560px) { .topbar .brand small { display: none; } .brand-mark { width: 34px; height: 34px; } .auth-mark { width: 84px; height: 84px; } }
+.brand-word { height: 32px; width: auto; }
+.logo-full { width: min(250px, 62vw); height: auto; margin: 0 auto; filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.35)); }
+.auth-logo { margin: 0 0 12px; }
+.foot-logo { width: 76px; height: 76px; margin: 0 auto; border-radius: 20px; box-shadow: var(--shadow); }
+@media (max-width: 560px) { .topbar .brand small { display: none; } .brand-mark { width: 34px; height: 34px; } .brand-word { height: 30px; } .auth-logo { width: 200px; } }
 
 /* ---------- التنقل السفلي والمكتبة ---------- */
 .with-nav { padding-bottom: 96px; }
@@ -859,8 +862,7 @@ html.reading, html.reading body { overflow: hidden; }
 @media (max-width: 860px) {
   .invited .auth-hero { padding: 18px 22px 40px; }
   .invited .auth-hero > div:first-child { display: flex; align-items: center; gap: 12px; }
-  .invited .auth-hero .auth-mark { width: 46px; height: 46px; margin: 0; }
-  .invited .auth-hero .logo-mark.big { font-size: 34px; }
+  .invited .auth-hero .auth-logo { width: 118px; margin: 0; }
   .invited .auth-hero .tagline, .invited .auth-hero .big-verse { display: none; }
 }
 @media (max-width: 560px) {

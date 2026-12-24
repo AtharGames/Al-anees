@@ -136,7 +136,7 @@ export function createIntro({ $, LS, sfx, reducedMotion }) {
     function poster() {
       clearTimeout(timer); seq++; i = -1; stretch = 1;
       el.classList.add("hello");
-      stage.innerHTML = `<div class="in-scene"><img src="brand/mark.svg" alt="" class="in-mark"><h2>${hello}</h2><p style="--d:.2s">${time}</p><div class="in-start"><button type="button" class="btn btn-gold btn-block" data-in="start">${SPEAKER} شغّل الشرح بالصوت</button><button type="button" class="in-btn" data-in="mute">بلا صوت</button></div></div>`;
+      stage.innerHTML = `<div class="in-scene"><img src="brand/logo.svg" alt="" class="in-mark"><h2>${hello}</h2><p style="--d:.2s">${time}</p><div class="in-start"><button type="button" class="btn btn-gold btn-block" data-in="start">${SPEAKER} شغّل الشرح بالصوت</button><button type="button" class="in-btn" data-in="mute">بلا صوت</button></div></div>`;
       bars.forEach((b) => (b.className = ""));
     }
     async function speak(n) {

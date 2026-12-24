@@ -1,11 +1,11 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=25";
-import * as S from "./schedule.js?v=25";
-import { createTracker } from "./track.js?v=25";
-import { createNotify } from "./notify.js?v=25";
-import { createIntro } from "./intro.js?v=25";
-import { createReading } from "./reading.js?v=25";
-import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=25";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=26";
+import * as S from "./schedule.js?v=26";
+import { createTracker } from "./track.js?v=26";
+import { createNotify } from "./notify.js?v=26";
+import { createIntro } from "./intro.js?v=26";
+import { createReading } from "./reading.js?v=26";
+import { call as backend, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=26";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -410,11 +410,11 @@ document.addEventListener("click", (e) => {
 function topbar() {
   const u = state.user;
   return `<header class="topbar"><div class="wrap">
-    <a class="brand" href="#/"><img class="brand-mark" src="brand/mark.svg" alt="" /><span class="logo-mark">الأنِيس</span><small>رفيقك في القراءة</small></a>
+    <a class="brand" href="#/"><img class="brand-mark" src="brand/mark.svg" alt="" /><img class="brand-word" src="brand/word.svg" alt="الأنِيس" /><small>رفيقك في القراءة</small></a>
     ${u ? `<div class="row" style="gap:8px;flex-wrap:nowrap">${state.isSiteAdmin ? `<a class="btn btn-on-dark btn-sm" href="#/admin" title="لوحة مدير الموقع">🛡️ <span class="hide-sm">لوحة المدير</span></a>` : ""}<button class="user-chip" data-act="profile" aria-label="الحساب"><span>${esc(firstName(u.displayName))}</span>${avatar(u.displayName)}</button></div>` : state.guest ? `<div class="row" style="gap:8px;flex-wrap:nowrap"><span class="guest-badge">ضيف</span><button class="btn btn-gold btn-sm" data-act="signin">دخول / تسجيل</button></div>` : ""}
   </div></header>`;
 }
-const footer = () => `<footer class="footer"><img src="brand/mark.svg" alt="" style="width:44px;height:44px;margin:0 auto 4px;display:block;background:#0c2a29;border-radius:12px;padding:4px" /><div class="logo-mark dark">الأنِيس</div><div style="margin-top:6px">«وخيرُ جليسٍ في الزمانِ كتابُ» — المتنبي</div></footer>`;
+const footer = () => `<footer class="footer"><img src="icons/icon-192.png" alt="الأنِيس" class="foot-logo" loading="lazy" /><div style="margin-top:6px">«وخيرُ جليسٍ في الزمانِ كتابُ» — المتنبي</div></footer>`;
 
 /* ================= التوجيه ================= */
 document.addEventListener("click", (e) => {
@@ -620,8 +620,7 @@ function renderAuth(mode = "", reason = "") {
   app.innerHTML = `<div class="auth view ${pendingJoin ? "invited" : ""}">
     <section class="auth-hero">
       <div>
-        <img src="brand/mark.svg" alt="شعار الأنيس" class="auth-mark" />
-        <div class="logo-mark big">الأنِيس</div>
+        <img src="brand/logo.svg" alt="الأنِيس" class="logo-full auth-logo" />
         <div class="tagline">رفيقك في القراءة الجماعية — اقرأ مع صحبتك، وتابع إنجازك يوماً بيوم</div>
       </div>
       <div class="big-verse"><span class="h">أعزُّ مكانٍ في الدُّنا سَرْجُ سابحٍ</span><span class="h">وخيرُ جليسٍ في الزمانِ كتابُ</span><cite>— المتنبي</cite></div>
