@@ -1,6 +1,6 @@
 // الأنِيس — صفحة الودجت: اختيار التصميم، والرابط السري، وحفظ الملخص الذي يقرؤه الآيفون
-import { KINDS, SKINS, SIZE, draw, fit, estWidth } from "./widget.js?v=30";
-import { ic } from "./art.js?v=30";
+import { KINDS, SKINS, SIZE, draw, fit, estWidth } from "./widget.js?v=31";
+import { ic } from "./art.js?v=31";
 
 const STORE = "https://apps.apple.com/app/scriptable/id1405459188";
 const FAMS = { small: "الصغير", medium: "المتوسط", large: "الكبير" };

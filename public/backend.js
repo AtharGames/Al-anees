@@ -11,6 +11,8 @@ import {
   collection, getDocs, query, where, runTransaction, writeBatch, getCountFromServer, arrayUnion, arrayRemove, limit,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+import { resumeDates, addDays, todayISO } from "./schedule.js?v=31";
+
 const firebaseConfig = {
   apiKey: "AIzaSyAwSljoWldft1xC3_mGoCR7POkQraZr7wg",
   authDomain: "al-anees-854a6.firebaseapp.com",
@@ -319,10 +321,12 @@ export function roomSummary(room, me, memberCount) {
   const donePages = room.schedule.filter((d) => doneSet.has(d.date)).reduce((s, d) => s + (d.to - d.from + 1), 0);
   const t = Date.parse(todayUTC());
   const wird = me ? wirdOf(room, me, doneSet) : null;
+  if (room.paused && wird) wird.next = null; // المؤجّل لا موعد له حتى يستأنفه صاحبه
   return {
+    paused: room.paused || null,
     code: room.code, name: room.name, book: room.book, coverV: room.cover || null, owner: room.owner,
     isAdmin: me ? room.owner === me.username || (room.admins || []).includes(me.username) : false,
-    days: room.schedule.length, startDate: room.schedule[0]?.date, endDate: room.schedule[room.schedule.length - 1]?.date,
+    days: room.schedule.length, startDate: room.paused && !(room.schedule[0]?.date < room.paused) ? room.paused : room.schedule[0]?.date, endDate: room.paused ? null : room.schedule[room.schedule.length - 1]?.date,
     lastPage: room.schedule[room.schedule.length - 1]?.to ?? null, totalPages: total, myPercent: total ? Math.round((donePages / total) * 100) : 0, memberCount, private: !!room.private,
     libId: room.book?.libId ?? null,
     wird,
@@ -824,7 +828,7 @@ async function route(path, M, inp) {
       needAdmin();
       const clean = sanitizeRoomInput(inp);
       if (!clean.book.libId && room.book?.libId) clean.book.libId = room.book.libId;
-      const patch = { ...clean, plan: packPlan(clean.plan), private: !!room.private };
+      const patch = { ...clean, plan: packPlan(clean.plan), private: !!room.private, ...(room.paused ? { paused: null } : {}) };
       if (inp.cover) patch.cover = await shrinkImage(inp.cover);
       if (inp.removeCover) patch.cover = null;
       await save(patch);
@@ -895,6 +899,32 @@ async function route(path, M, inp) {
       if (!all) next.finishedAt = null;
       await setDoc(D.member(code, me), next);
       return { done: next.done, finishedAt: next.finishedAt ?? null };
+    }
+    // تأجيل القراءة الفردية: تُنقل الأوراد الباقية إلى موعد بعيد، فلا تتأخر ولا يصل لها تذكير. ثم تعود من يوم يختاره القارئ
+    if (c === "shelve" && M === "POST") {
+      needMember();
+      if (!room.private || room.owner !== me) fail(403, "التأجيل للقراءة الفردية فقط");
+      const done = new Set(mine.done ?? []), kept = room.schedule.filter((x) => done.has(x.date)), open = room.schedule.filter((x) => !done.has(x.date)).sort((x, y) => x.from - y.from);
+      if (!open.length) fail(400, "ختمت هذا الكتاب");
+      if (!!inp.on === !!room.paused) fail(400, inp.on ? "الكتاب مؤجّل من قبل" : "الكتاب ليس مؤجّلاً");
+      const today = todayISO(), patch = {}, plan = room.plan || {};
+      let dates;
+      if (inp.on) {
+        patch.paused = today;
+        dates = open.map((_, i) => addDays(today, 3650 + i));
+      } else {
+        const start = String(inp.start || today);
+        if (!DATE_RE.test(start) || start < today || start > addDays(today, 730)) fail(400, "اختر يوماً قادماً");
+        dates = resumeDates(open.length, plan, start, done);
+        if (dates.length < open.length) fail(400, "لا أيام قراءة كافية في خطتك");
+        patch.paused = null;
+        // مدة التوقف إجازة في الخطة، فلا تعود أيامها إن عُدّلت الخطة بعد ذلك
+        const last = addDays(start, -1), gap = room.paused <= last ? [{ name: "توقّف", from: room.paused, to: last }] : [];
+        patch.plan = packPlan({ ...plan, holidays: [...(plan.holidays || []), ...gap].slice(-40), ...(plan.mode === "endDate" ? { endDate: dates[dates.length - 1] } : {}) });
+      }
+      patch.schedule = [...kept, ...open.map((x, i) => ({ ...x, date: dates[i] }))].sort((x, y) => x.date.localeCompare(y.date));
+      await save(patch);
+      return { paused: patch.paused, schedule: patch.schedule };
     }
     if (c === "leave") {
       needMember();
@@ -1127,6 +1157,21 @@ async function route(path, M, inp) {
   }
 
   /* ---------- المتابعة ---------- */
+  // أقرب لقاءات غرفه، لصفحة «اليوم»: من مستندات المشرفين وحدهم، ومعها جواب القارئ
+  if (a === "meets" && M === "GET") {
+    const now = Date.now(), out = [];
+    await Promise.all(((await data(D.user(me)))?.rooms || []).map(async (code) => {
+      try {
+        const r = await data(D.room(code));
+        if (!r || r.private) return;
+        const recs = await Promise.all([...new Set([r.owner, ...(r.admins || []), me])].map((u) => data(D.notes(code, u)))), leads = new Set([r.owner, ...(r.admins || [])]);
+        const items = recs.flatMap((x) => (x?.items || []).map((n) => ({ ...n, by: x.username })));
+        for (const n of items) if (n.kind === "meet" && leads.has(n.by) && n.at + n.mins * 6e4 > now) out.push({ code, room: r.name, id: n.id, text: n.text, at: n.at, mins: n.mins, place: n.place || "", link: n.link || "", v: items.find((y) => y.kind === "rsvp" && y.re === n.id && y.by === me)?.v ?? null });
+      } catch {}
+    }));
+    return { meets: out.sort((x, y) => x.at - y.at).slice(0, 6) };
+  }
+
   // سجل القراءة (log) وفوائد القارئ (mynotes) في كتبه كلها: يقرأ كلٌّ ما يخصه وحده
   if ((a === "log" || a === "mynotes") && M === "GET") {
     const codes = (await data(D.user(me)))?.rooms || [];
@@ -1138,7 +1183,7 @@ async function route(path, M, inp) {
         if (a === "mynotes") return { ...base, items: (rec?.items || []).filter((n) => !n.kind).map(({ id, date, from, to, text, createdAt }) => ({ id, date, from, to, text, createdAt })) };
         if (!mine) return null;
         const done = new Set(mine.done || []);
-        return { ...base, sched: r.schedule.map((d) => ({ d: d.date, f: d.from, t: d.to, ok: done.has(d.date) })) };
+        return { ...base, paused: r.paused || null, finishedAt: mine.finishedAt || null, sched: r.schedule.map((d) => ({ d: d.date, f: d.from, t: d.to, ok: done.has(d.date) })) };
       } catch { return null; }
     }));
     return { rooms: rooms.filter(Boolean) };

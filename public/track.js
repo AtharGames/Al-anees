@@ -1,9 +1,9 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=30";
-import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=30";
-import { habitTimes, notifyPrefs } from "./notify-rules.js?v=30";
-import { fmtTime, alertsWord } from "./notify.js?v=30";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=31";
+import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=31";
+import { habitTimes, notifyPrefs } from "./notify-rules.js?v=31";
+import { fmtTime, alertsWord } from "./notify.js?v=31";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -774,7 +774,7 @@ export function createTracker(K) {
     const l = g.link, k = gType(g), cap = (n) => Math.max(0, Math.min(100, Math.round(n)));
     if (k === "room") {
       const pct = g.done ? 100 : cap(l.pct || 0);
-      return { pct, full: pct >= 100, label: "يتحدث وحده من وردك", eta: l.end && pct < 100 ? (l.end >= today() ? `الختم المتوقع ${hijri(l.end)}` : "") : "" };
+      return { pct, full: pct >= 100, label: "يتحدث وحده من وردك", eta: (state.rooms || []).some((r) => r.code === l.code && r.paused) ? "الكتاب مؤجّل الآن" : l.end && pct < 100 ? (l.end >= today() ? `الختم المتوقع ${hijri(l.end)}` : "") : "" };
     }
     if (k === "habit") {
       const h = T.habits.find((x) => x.id === l.id);
@@ -1226,6 +1226,8 @@ export function createTracker(K) {
       if (p) T.catchup[code] = p; else delete T.catchup[code];
       save();
     },
+    // أُجّل الكتاب: لا يبقى وِرده محسوباً على يومه. وإن كان عليه ورد من كتاب آخر أعاده الربط
+    free() { load(); const t = today(); if (T.days[t]?.read === 0) { delete T.days[t].read; save(); } },
     // من لا ورد عليه اليوم وأتمّ نصيبه من اللحاق، حُسب له يومه
     effort(on) {
       load();
@@ -1242,6 +1244,8 @@ export function createTracker(K) {
     add(code, x) { load(); T.sess ||= {}; T.sess[code] = [...(T.sess[code] || []), x].slice(-200); save(); },
     pace(code) { load(); const l = (T.sess?.[code] || []).filter((x) => x.s >= 60 && x.p > 0).slice(-10); return l.length ? l.reduce((n, x) => n + x.s, 0) / l.reduce((n, x) => n + x.p, 0) : 0; },
     part(code, v) { load(); T.part ||= {}; if (v) T.part[code] = v; else if (T.part[code]) delete T.part[code]; else return; save(); },
+    // تغيّر تاريخ الورد بالتأجيل أو الاستئناف: ينتقل معه ما قُرئ منه
+    move(code, sched) { load(); const p = T.part?.[code]; if (!p) return; const e = sched.find((x) => x.from <= p.p && p.p < x.to); if (e) p.d = e.date; else delete T.part[code]; save(); },
     partOf(code, date) { load(); const p = T.part?.[code]; return p && p.d === date ? p.p : 0; },
   };
   // أيام القارئ الملتزمة هذا الأسبوع، لبطاقة آخر الأسبوع في الرئيسية
@@ -1259,7 +1263,7 @@ export function createTracker(K) {
       st: [info.cur, info.best],
       q: back.map((d) => { const x = dayScore(d); return d < T.created || day(d).rest || !x.total ? -1 : Math.round(x.ratio * 100); }),
       h: hs.map((h) => ({ n: h.name, i: picOf(h) || "", f: h.freq === "weekly" ? "w" : "d", w: (h.wdays || [0, 1, 2, 3, 4, 5, 6]).join(""), c: hasCells(h) ? [cellDone(h, t), cellN(h)] : h.qty ? [cntOf(h, t), h.qty.n] : 0, l: back.map((d) => code(val(h, d))).join("") })),
-      r: (state.rooms || []).filter((r) => r.myPercent < 100 || r.near?.some((x) => x[0] === t)).slice(0, 4).map((r) => ({ b: String(r.book?.title || r.name).split(" = ")[0], g: r.private ? "" : r.name, p: r.myPercent, s: (r.near || []).map((x) => (r.recent && x[0] in r.recent ? [x[0], x[1], x[2], r.recent[x[0]] ? 1 : 0] : x)) })),
+      r: (state.rooms || []).filter((r) => !r.paused).filter((r) => r.myPercent < 100 || r.near?.some((x) => x[0] === t)).slice(0, 4).map((r) => ({ b: String(r.book?.title || r.name).split(" = ")[0], g: r.private ? "" : r.name, p: r.myPercent, s: (r.near || []).map((x) => (r.recent && x[0] in r.recent ? [x[0], x[1], x[2], r.recent[x[0]] ? 1 : 0] : x)) })),
       g: T.goals.filter((g) => !g.done).map((g) => ({ n: g.title, p: goalProg(g).pct })).sort((a, b) => b.p - a.p).slice(0, 2),
     };
   }
