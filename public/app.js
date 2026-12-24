@@ -1,14 +1,16 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { ic, pic, medal } from "./art.js?v=28";
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=28";
-import * as S from "./schedule.js?v=28";
-import { createTracker } from "./track.js?v=28";
-import { createNotify } from "./notify.js?v=28";
-import { createIntro } from "./intro.js?v=28";
-import { createReading } from "./reading.js?v=28";
-import { createWidget } from "./widget-page.js?v=28";
-import { createShowcase, SHOW } from "./showcase.js?v=28";
-import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=28";
+import { ic, pic, medal } from "./art.js?v=30";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=30";
+import * as S from "./schedule.js?v=30";
+import { createTracker } from "./track.js?v=30";
+import { createNotify } from "./notify.js?v=30";
+import { createIntro } from "./intro.js?v=30";
+import { createReading } from "./reading.js?v=30";
+import { createInsights } from "./insights.js?v=30";
+import { createGather, isGather } from "./gather.js?v=30";
+import { createWidget } from "./widget-page.js?v=30";
+import { createShowcase, SHOW } from "./showcase.js?v=30";
+import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=30";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -236,6 +238,7 @@ function signOut(expired) {
   if (state.token && !expired) api("auth/logout", { method: "POST" }).catch(() => {});
   saveAuth(null, null);
   LS.set("rooms", null);
+  LS.set("mynotes", null);
   LS.set("siteAdmin", false);
   state.isSiteAdmin = false;
   state.rooms = null;
@@ -525,11 +528,12 @@ function leaveShow() {
 }
 // بعد التسجيل يعود إلى الصفحة نفسها، إلا الغرفة التوضيحية فيعود إلى غرفه
 const afterHash = () => (location.hash.startsWith("#/room/") && state.demo ? "#/rooms" : location.hash);
-const SHOW_ACT = new Set(["tab", "gotoTab", "filter", "nfilter", "badges", "report", "msg", "fincard", "read", "intro", "signin", "signup"]);
+const SHOW_ACT = new Set(["meetics", "tab", "gotoTab", "filter", "nfilter", "badges", "report", "msg", "fincard", "read", "intro", "signin", "signup"]);
 const SHOW_T = new Set(["habinfo", "qf", "qmore", "copyq", "shareq"]);
 const SHOW_WHY = [
   [/^(add|share|copycode|lock|duties|kick|member|csv|unban|ask|join)$/, "سجّل حسابك لتنشئ غرفتك وتدعو صحبتك برمزها"],
   [/^(postnote|like|answer|sharenote|delnote)$/, "سجّل حسابك لتكتب فوائدك ويراها رفقتك"],
+  [/^(rsvp|vote|revote|meet|poll|pollend|gdel|meettell)$/, "سجّل حسابك لتحضر لقاءات غرفتك وتصوّت على كتابها القادم"],
   [/^session$/, "سجّل حسابك لتبدأ جلسة قراءة بمؤقت"],
   [/goal|^ginc$|^gdec$|^step$/, "سجّل حسابك لتكتب أهدافك وتراها تتقدم"],
   [/^ch(new|edit|reset)$/, "سجّل حسابك لتبدأ تحدي التسعين يوماً"],
@@ -640,6 +644,12 @@ const reading = createReading({
   $, esc, LS, S, I, sfx, toast, openModal, copyText, tracker, coverHTML, hijri, fFull, D, num, pagesWord, daysWord,
   redraw: () => (state.room && location.hash.startsWith("#/room/") ? drawRoom(false) : router()),
 });
+const insights = createInsights({
+  $, $$, esc, LS, S, I, app, state, api, toast, openModal, confirmBox, copyText, setBusy, topbar, footer, navBar, tracker, sfx, hijri, D, num, plural, pagesWord, daysWord, mins: reading.mins, WEEKDAYS, fWeekday, fFull, fDayMonth, fMonth,
+  loadRooms: async () => { state.rooms = (await api("me")).rooms; LS.set("rooms", state.rooms); },
+  redrawHome: () => { if ((location.hash === "" || location.hash === "#/") && !$("#modal-root").innerHTML && $(".home-hero.desk")) router(); },
+});
+const gather = createGather({ $, $$, esc, S, I, state, api, toast, openModal, confirmBox, copyText, setBusy, sfx, hijri, D, plural, daysWord, fWeekday, fFull, redraw: () => drawRoom(false) });
 // الشرح عند أول دخول، وعند أول فتح للمتابعة. القادم برابط دعوة يدخل غرفته أولاً، ويراه حين يعود إلى «اليوم»
 function maybeIntro(kind) {
   if (intro.seen(kind) || intro.isOpen() || sessionStorage.getItem("anees.join")) return;
@@ -690,6 +700,8 @@ function router() {
   if (parts[0] === "room" && parts[1]) return parts[2] === "edit" ? renderWizard(parts[1]) : renderRoom(parts[1]);
   if (parts[0] === "new") return renderWizard(null, parts[1] === "personal");
   if (parts[0] === "books") return renderBooks();
+  if (parts[0] === "stats") return insights.renderStats();
+  if (parts[0] === "notebook") return insights.renderNotebook();
   if (parts[0] === "rooms") return renderRooms();
   if (parts[0] === "track") return maybeIntro("track"), tracker.render(parts[1]);
   if (parts[0] === "library") return parts[1] ? renderLibBook(parts[1]) : renderLibrary();
@@ -1162,6 +1174,7 @@ async function renderHome() {
       ${(rooms || []).filter((r) => r.wird?.day === t && r.wird.lateList).map((r) => { const v = planView(r.code, r.wird.lateList); return v ? planCard(r.code, rooms.length > 1 ? r.book?.title || r.name : "", v) : ""; }).join("")}
       ${catchupLine(rooms || [], t)}
       ${reading.chip()}
+      ${insights.homeLine()}
       ${weekendCard(rooms || [])}
       ${installBanner()}
       ${tracker.homeCard()}
@@ -1303,6 +1316,7 @@ async function renderRoom(code) {
     state.tab = "today";
     state.schedFilter = "all";
     state.notes = null;
+    state.gather = null;
     app.innerHTML = `${topbar()}<div class="room-hero"><div class="wrap"><div class="row" style="gap:16px"><div class="cover lg"><div class="ph"></div></div><div><div class="spin" style="color:var(--gold)"></div></div></div></div></div>`;
   }
   try {
@@ -1403,6 +1417,7 @@ function drawRoom(first) {
     lock: (el) => setLock(el.dataset.v === "1"),
     unban: (el) => unban(el.dataset.u),
     postnote: (el) => postNote(el),
+    ...gather.actions,
     like: (el) => toggleLike(el.dataset.id),
     sharenote: async (el) => {
       const n = state.notes?.find((x) => x.id === el.dataset.id);
@@ -1536,7 +1551,7 @@ function tabToday() {
     : "";
 
   const composer = entry && state.notes !== null ? pauseCard(entry, done.has(entry.date)) : "";
-  return `${main}${composer}${lateHTML}${priorHTML}
+  return `${main}${composer}${gather.html()}${lateHTML}${priorHTML}
     ${room.private ? "" : dutiesCard()}
     <div class="stats">
       <div class="stat good"><b>${st.percent}%</b><span>نسبة الإنجاز</span></div>
@@ -1823,6 +1838,7 @@ function tabRoom() {
       <div class="tools">
         <button class="tool" data-act="report"><b>${ic("clipboard-list", 24)}</b><span>تقرير أسبوعي للواتساب</span></button>
         <button class="tool" data-act="duties"><b>${ic("calendar-days", 24)}</b><span>المسؤولون الأسبوعيون</span></button>
+        ${gather.tools()}
         <button class="tool" data-act="csv"><b>${ic("file-spreadsheet", 24)}</b><span>تصدير الإنجاز Excel</span></button>
         <a class="tool" href="#/room/${esc(room.code)}/edit"><b>${ic("pencil", 24)}</b><span>تعديل الكتاب والخطة</span></a>
         <button class="tool" data-act="gotoTab" data-t="members"><b>${ic("users", 24)}</b><span>إدارة الأعضاء</span></button>
@@ -2004,6 +2020,20 @@ function newDraft() {
 
 let W = null; // حالة المعالج
 
+// كتاب يتبع كتاباً في الغرفة نفسها: الاسم والأيام والإجازات من الغرفة السابقة
+async function afterRoom(from) {
+  if (!from) return;
+  try {
+    if (state.room?.code !== from) await loadRoom(from);
+    const p = state.room.plan || {};
+    W.after = { code: from, title: state.room.book.title, n: state.members.length };
+    W.d.name = state.room.name;
+    if (p.weekdays?.length) W.d.plan.weekdays = [...p.weekdays];
+    W.d.plan.mode = "ppd"; // بمتوسط وِرد الغرفة السابقة، فالكتاب الجديد قد يختلف حجمه
+    W.d.plan.ppd = Math.max(1, Math.round(pagesOf(state.room.schedule) / state.room.schedule.length));
+    W.d.plan.holidays = (p.holidays || []).filter((h) => (h.to || h.from) >= S.todayISO());
+  } catch {}
+}
 async function renderWizard(code, personal = false) {
   W = { step: 1, code: code ? code.toUpperCase() : null, d: newDraft(), warnings: [], aiBusy: false, showPaste: false, personal, src: "shamela", results: null, busy: false, addToLibrary: true, secBusy: false };
   if (W.code) {
@@ -2033,22 +2063,16 @@ async function renderWizard(code, personal = false) {
     }
   } else if (state.query?.get("sh")) {
     const id = +state.query.get("sh"), from = state.query.get("from");
-    if (from) {
-      try {
-        if (state.room?.code !== from) await loadRoom(from);
-        const p = state.room.plan || {};
-        W.after = { code: from, title: state.room.book.title, n: state.members.length };
-        W.d.name = state.room.name;
-        if (p.weekdays?.length) W.d.plan.weekdays = [...p.weekdays];
-        W.d.plan.mode = "ppd"; // بمتوسط وِرد الغرفة السابقة، فالكتاب الجديد قد يختلف حجمه
-        W.d.plan.ppd = Math.max(1, Math.round(pagesOf(state.room.schedule) / state.room.schedule.length));
-        W.d.plan.holidays = (p.holidays || []).filter((h) => (h.to || h.from) >= S.todayISO());
-      } catch {}
-    }
+    await afterRoom(from);
     await loadCatalog().catch(() => {});
     const b = CATALOG?.byId[id];
     W.results = b ? [{ id, title: cleanTitle(b.name), author: CATALOG.authors[b.a]?.name || "" }] : [];
     await pickShamela(id);
+    return;
+  } else if (state.query?.get("title")) {
+    // كتاب فاز في تصويت الغرفة: يُبحث عنه، وتأتي خطة الغرفة السابقة معه
+    await afterRoom(state.query.get("from"));
+    await runBookSearch(state.query.get("title").slice(0, 90));
     return;
   } else if (state.query?.get("lib")) {
     drawWizard();
@@ -2963,9 +2987,9 @@ function openProfile() {
        <div class="theme-pick" role="radiogroup" aria-label="مظهر الموقع">${THEMES.map((t) => `<button type="button" class="theme-opt ${curTheme() === t.id ? "on" : ""}" data-theme-id="${t.id}" role="radio" aria-checked="${curTheme() === t.id}"><span class="sw sw-${t.id}"></span>${t.name}</button>`).join("")}</div>
        ${prefSwitch("reader", false, "القارئ المدمج", "زر «اقرأ هنا» لقراءة ورد اليوم داخل الموقع (للكتب المرتبطة بالشاملة)")}
        ${prefSwitch("splash", true, "شاشة الترحيب", "تظهر مرة واحدة عند فتح الموقع")}
-       ${prefSwitch("sound", true, "المؤثرات الصوتية", "صوت قلب الصفحة وشاشة الترحيب")}
+       ${prefSwitch("sound", true, "المؤثرات الصوتية", "أصوات الورق والقلم في الموقع وشاشة الترحيب")}
      </div>
-     <div class="psec"><h4>${ic("sparkles")} شرح الأنِيس</h4><div class="row" style="gap:8px"><button type="button" class="btn btn-soft btn-sm" data-intro="site">فكرة الموقع</button><button type="button" class="btn btn-soft btn-sm" data-intro="track">المتابعة والعادات</button></div></div>
+     <div class="psec"><h4>${ic("sparkles")} شرح الأنِيس</h4><div class="row" style="gap:8px"><button type="button" class="btn btn-soft btn-sm" data-intro="site">فكرة الموقع</button><button type="button" class="btn btn-soft btn-sm" data-intro="track">المتابعة والعادات</button><button type="button" class="btn btn-soft btn-sm" data-splash>شاشة الترحيب</button></div></div>
      <div class="psec"><h4>${ic("smartphone")} التطبيق على جوالك</h4><div id="instBox">${installBoxHTML()}</div></div>
      <div class="psec"><h4>${ic("bell")} التذكيرات والرسائل</h4><a class="nt-link" href="#/notify" data-close><span>${esc(notify.summary())}</span><b>ضبط ${I.next}</b></a><a class="nt-link" style="margin-top:8px" href="#/widget" data-close><span>ودجت الشاشة الرئيسية</span><b>إضافة ${I.next}</b></a></div>
      ${authKind() === "google" ? `<div class="psec"><h4>${ic("key-round")} الدخول</h4><div class="muted tiny">حسابك مرتبط بحساب Google، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>${ic("key-round")} كلمة المرور</h4>
@@ -3027,6 +3051,7 @@ function openProfile() {
         if (e.target.closest("#instBtn")) installApp();
         const iv = e.target.closest("[data-intro]");
         if (iv) return close(), playIntro(iv.dataset.intro);
+        if (e.target.closest("[data-splash]")) return close(), window.aneesSplash?.play();
         const tb = e.target.closest("[data-theme-id]");
         if (tb) {
           applyTheme(tb.dataset.themeId);
@@ -3329,8 +3354,11 @@ async function loadNotes(redraw) {
   try {
     const r = await api(`rooms/${code}/notes`);
     if (state.room?.code !== code) return false;
-    const changed = JSON.stringify(r.notes) !== JSON.stringify(state.notes);
-    state.notes = r.notes;
+    // اللقاءات والتصويت والردود عليها تصل مع الفوائد، وتُعرض وحدها
+    const list = r.notes.filter((n) => !isGather(n)), extra = r.notes.filter(isGather);
+    const changed = JSON.stringify([list, extra]) !== JSON.stringify([state.notes, state.gather]);
+    state.notes = list;
+    state.gather = extra;
     if (redraw && changed && !$("#modal-root").innerHTML && !(document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName))) drawRoom(false);
     return changed;
   } catch {
@@ -3460,6 +3488,7 @@ async function postNote(btn) {
     const mine = state.members.find((m) => m.username === state.user.username);
     if (mine) mine.notesCount = (mine.notesCount || 0) + 1;
     ta.value = "";
+    insights.stale();
     if (box.closest("#modal-root")) $("#modal-root").innerHTML = "";
     drawRoom(false);
     confetti(70);
@@ -3844,7 +3873,8 @@ async function renderBooks() {
     app.innerHTML = `${topbar()}<main class="wrap view with-nav">
       ${booksTabs("mine")}
       <section class="home-hero"><h1>رفّ كتبي</h1>
-        <div class="row" style="gap:18px;margin-top:8px;color:rgba(255,255,255,.8)"><span><b style="color:var(--gold-2);font-size:22px">${now.length}</b> أقرؤه الآن</span><span><b style="color:var(--gold-2);font-size:22px">${doneRooms.length + doneLib.length}</b> أنهيته</span><span><b style="color:var(--gold-2);font-size:22px">${num(pagesRead)}</b> صفحة مقروءة</span></div></section>
+        <div class="row" style="gap:18px;margin-top:8px;color:rgba(255,255,255,.8)"><span><b style="color:var(--gold-2);font-size:22px">${now.length}</b> أقرؤه الآن</span><span><b style="color:var(--gold-2);font-size:22px">${doneRooms.length + doneLib.length}</b> أنهيته</span><span><b style="color:var(--gold-2);font-size:22px">${num(pagesRead)}</b> صفحة مقروءة</span></div>
+        <div class="bk-go"><a href="#/stats">${ic("calendar-days", 20)}<span>حصيلتي<small>تقويم قراءتك وأرقامها</small></span></a><a href="#/notebook">${ic("feather", 20)}<span>دفتر الفوائد<small>فوائدك ومراجعتها</small></span></a></div></section>
       <div class="seg" style="margin:22px 0 14px;width:100%">
         <button style="flex:1" class="${tab === "now" ? "on" : ""}" data-act="stab" data-t="now">أقرؤه الآن (${now.length})</button>
         <button style="flex:1" class="${tab === "done" ? "on" : ""}" data-act="stab" data-t="done">أنهيته (${doneRooms.length + doneLib.length})</button>

@@ -1,9 +1,9 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=28";
-import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=28";
-import { habitTimes, notifyPrefs } from "./notify-rules.js?v=28";
-import { fmtTime, alertsWord } from "./notify.js?v=28";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=30";
+import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=30";
+import { habitTimes, notifyPrefs } from "./notify-rules.js?v=30";
+import { fmtTime, alertsWord } from "./notify.js?v=30";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -514,6 +514,26 @@ export function createTracker(K) {
     for (let d = h.created; d <= t; d = S.addDays(d, 1)) { if (!onDay(h, d) || day(d).rest) continue; if (val(h, d)) best = Math.max(best, ++run); else if (d < t) run = 0; }
     return { rate: due ? Math.round((ok / due) * 100) : 0, total, best };
   }
+  // رسوخ العادة: يرتفع مع كل مرة، ويهبط قليلاً مع الفوات، فلا يمحو يومٌ فائت ما بُني قبله. نصف الأثر بعد عشرة أيام مستحقة
+  function hRoot(h) {
+    if (h.freq === "weekly") return null;
+    const t = today(), k = 0.5 ** (1 / 10), out = [];
+    let s = 0;
+    for (let d = h.created, i = 0; d <= t && i < 1500; i++, d = S.addDays(d, 1)) {
+      const v = val(h, d);
+      if (!onDay(h, d) || day(d).rest || (d === t && !v)) continue;
+      s = s * k + (v === 1 ? 1 : v ? 0.6 : 0) * (1 - k);
+      out.push(s);
+    }
+    return out.length >= 5 ? { now: Math.round(s * 100), line: out.slice(-56) } : null;
+  }
+  const rootWord = (n) => (n >= 75 ? "راسخة" : n >= 50 ? "تثبت" : n >= 25 ? "نبتة تنمو" : "بذرة");
+  const rootHTML = (h) => {
+    const r = hRoot(h);
+    if (!r) return "";
+    const W = 280, H = 44, n = r.line.length, P = r.line.map((y, i) => `${(W - (i / (n - 1)) * W).toFixed(1)},${(H - 3 - y * (H - 6)).toFixed(1)}`); // الأقدم يميناً
+    return `<div class="hroot"><div class="row between"><b>${ic("sprout", 18)} رسوخها: ${rootWord(r.now)}</b><span>${r.now}%</span></div><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="M${W},${H}L${P.join("L")}L0,${H}Z"/><polyline points="${P.join(" ")}"/></svg><small class="muted">يزيد مع كل مرة، ولا يمحوه فوات يوم.</small></div>`;
+  };
   // تصحيح يوم سابق: من نسي التسجيل لا يخسر يومه (آخر سبعة أيام)
   function fixDay(d) {
     if (!canFix(d)) return toast("يمكن تصحيح آخر سبعة أيام فقط");
@@ -595,14 +615,14 @@ export function createTracker(K) {
     toast(n ? `أُضيفت باقة «${PACKS[i].name}»، ابدأ بها اليوم` : "هذه العادات عندك من قبل");
   }
   function habitCard(h) {
-    const t = today(), st = hStats(h), run = hStreak(h);
+    const t = today(), st = hStats(h), run = hStreak(h), root = run > 1 ? null : hRoot(h);
     const last = Array.from({ length: 7 }, (_, i) => S.addDays(t, i - 6));
     const sched = h.wdays || [0, 1, 2, 3, 4, 5, 6];
     const when = h.freq === "weekly" ? `${h.times || 1} في الأسبوع، وهذا الأسبوع ${weekCount(h, t)}` : sched.length === 7 ? "كل يوم" : sched.map((d) => K.WEEKDAYS[d]).join("، ");
     return `<div class="hcard" data-key="h:${h.id}">
       <div class="row between" style="flex-wrap:nowrap"><div class="hc-name">${habitPic(h, 46)}<span><b>${esc(h.name)}</b><small>${when}${h.parts?.length ? `، ${h.parts.length} خانات` : h.qty ? `، ${h.qty.n} ${esc(h.qty.unit)}` : ""}${remindText(h)}</small></span></div><button class="btn btn-ghost btn-sm" data-t="habinfo" data-id="${h.id}">التفاصيل</button></div>
       <div class="h7">${last.map((d) => { const off = h.freq !== "weekly" && !sched.includes(wd(d)), v = val(h, d); return `<button data-t="hfix" data-id="${h.id}" data-d="${d}" class="${v === 1 ? "on" : v ? "half" : off || d < h.created ? "off" : ""} ${d === t ? "is-today" : ""}" aria-pressed="${!!v}" aria-label="${esc(h.name)}، ${esc(K.WEEKDAYS[wd(d)])}"><i>${v ? I.check : ""}</i><small>${SHORT[wd(d)]}</small></button>`; }).join("")}</div>
-      ${h.freq === "weekly" ? "" : `<div class="hc-meta"><span>${run > 1 ? `${nDays(run)} متتالية` : "ابدأ سلسلتها اليوم"}</span><span>التزام الشهر <b>${st.rate}%</b></span></div>`}
+      ${h.freq === "weekly" ? "" : `<div class="hc-meta"><span>${run === 2 ? "يومان متتاليان" : run > 2 ? `${nDays(run)} متتالية` : root?.now >= 25 ? `رسوخها محفوظ: <b>${root.now}%</b>` : "ابدأ سلسلتها اليوم"}</span><span>التزام الشهر <b>${st.rate}%</b></span></div>`}
     </div>`;
   }
   // أي الخانات أثبت؟ (كأن يثبت على العشاء ويفوته الفجر) في آخر ثلاثين يوماً
@@ -620,7 +640,7 @@ export function createTracker(K) {
     openModal(`<h2 class="h-pic">${habitPic(h, 56)}<span>${esc(h.name)}</span></h2>
       <div class="hi-stats">${h.freq === "weekly" ? "" : `<div><b>${run}</b><small>السلسلة الآن</small></div><div><b>${st.best}</b><small>أطول سلسلة</small></div>`}<div><b>${st.total}</b><small>مرة أنجزتها</small></div>${h.freq === "weekly" ? `<div><b>${weekCount(h, t)}/${h.times || 1}</b><small>هذا الأسبوع</small></div>` : `<div><b>${st.rate}%</b><small>التزام الشهر</small></div>`}</div>
       <div class="cal"><div class="cal-h">${SHORT.map((d) => `<small>${d}</small>`).join("")}</div><div class="cal-g">${cells.map((d) => { const v = val(h, d); return `<i class="${v === 1 ? "on" : v ? "half" : d > t ? "fut" : !onDay(h, d) && h.freq !== "weekly" ? "off" : d < h.created ? "off" : ""} ${d === t ? "is-today" : ""}">${S.fromISO(d).getDate()}</i>`; }).join("")}</div></div>
-      ${partStats(h)}${h.mini ? `<p class="muted tiny">الحد الأدنى في اليوم المتعب: ${esc(h.mini)}</p>` : ""}${g ? `<p class="muted tiny">تخدم هدف: ${esc(g.title)}</p>` : ""}
+      ${rootHTML(h)}${partStats(h)}${h.mini ? `<p class="muted tiny">الحد الأدنى في اليوم المتعب: ${esc(h.mini)}</p>` : ""}${g ? `<p class="muted tiny">تخدم هدف: ${esc(g.title)}</p>` : ""}
       <div class="row" style="gap:8px;margin-top:14px"><button class="btn btn-ghost" data-close>إغلاق</button><span style="flex:1"></span><button class="btn btn-primary" id="hi-edit">تعديل</button></div>`, (m, close) => { $("#hi-edit", m).onclick = () => { close(); habitForm(h); }; });
   }
   /* ---- قائمة المهام الشائعة: اختيار متعدد ---- */
@@ -1219,7 +1239,7 @@ export function createTracker(K) {
   };
   // جلسات القراءة: مدتها وصفحاتها، ومنها يُقدَّر معدل القارئ. وpart آخر صفحة بلغها في وِرد لم يتمّه
   const sessions = {
-    add(code, x) { load(); T.sess ||= {}; T.sess[code] = [...(T.sess[code] || []), x].slice(-40); save(); },
+    add(code, x) { load(); T.sess ||= {}; T.sess[code] = [...(T.sess[code] || []), x].slice(-200); save(); },
     pace(code) { load(); const l = (T.sess?.[code] || []).filter((x) => x.s >= 60 && x.p > 0).slice(-10); return l.length ? l.reduce((n, x) => n + x.s, 0) / l.reduce((n, x) => n + x.p, 0) : 0; },
     part(code, v) { load(); T.part ||= {}; if (v) T.part[code] = v; else if (T.part[code]) delete T.part[code]; else return; save(); },
     partOf(code, date) { load(); const p = T.part?.[code]; return p && p.d === date ? p.p : 0; },

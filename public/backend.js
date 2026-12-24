@@ -341,7 +341,7 @@ async function removeMember(code, target) {
   await b.commit();
 }
 
-const benefits = (items) => items.filter((n) => n.kind !== "q").length; // أسئلة المشرف لا تُعدّ في فوائده
+const benefits = (items) => items.filter((n) => !n.kind).length; // الأسئلة واللقاءات والتصويت لا تُعدّ في الفوائد
 async function loadNotes(code) {
   const [ns, ls] = await Promise.all([getDocs(D.notesCol(code)), getDocs(D.likesCol(code))]);
   const likes = {};
@@ -905,6 +905,49 @@ async function route(path, M, inp) {
       return { ok: true };
     }
     if (c === "notes" && !d && M === "GET") return { notes: await loadNotes(code) };
+    // لقاء الغرفة والتصويت: يكتبهما المشرف في مستنده، والحضور والصوت في مستند صاحبهما، فلا يكتب أحد عن غيره
+    if (c === "notes" && !d && M === "POST" && ["meet", "poll", "rsvp", "vote"].includes(inp.kind)) {
+      needMember();
+      const rec = (await data(D.notes(code, me))) || { username: me, items: [] };
+      const base = { id: `${uk(me)}.${randHex(4)}`, date: todayUTC(), createdAt: Date.now() };
+      let item;
+      if (inp.kind === "meet") {
+        needAdmin();
+        const at = Number(inp.at), link = str(inp.link, 300);
+        if (!(at > Date.now() - 864e5) || at > Date.now() + 400 * 864e5) fail(400, "اختر موعداً قادماً");
+        if (link && !/^https:\/\/[^\s"'<>]+$/.test(link)) fail(400, "رابط اللقاء يبدأ بـ https://");
+        item = { ...base, kind: "meet", text: str(inp.text, 80) || "لقاء الغرفة", at, mins: Math.min(300, Math.max(15, Math.round(Number(inp.mins)) || 60)), place: str(inp.place, 80), link };
+      } else if (inp.kind === "poll") {
+        needAdmin();
+        const opts = [...new Set((Array.isArray(inp.opts) ? inp.opts : []).map((x) => str(x, 90)).filter(Boolean))].slice(0, 6);
+        const until = String(inp.until || "");
+        if (opts.length < 2) fail(400, "اكتب خيارين على الأقل");
+        if (!DATE_RE.test(until) || until < todayUTC()) fail(400, "اختر يوماً قادماً لإغلاق التصويت");
+        item = { ...base, kind: "poll", text: str(inp.text, 140) || "ماذا نقرأ بعد هذا الكتاب؟", opts, until };
+      } else {
+        const re = String(inp.re || "").slice(0, 140), of = (await data(D.notes(code, fromUk(re.split(".")[0] || ""))))?.items?.find((n) => n.id === re);
+        if (of?.kind !== (inp.kind === "vote" ? "poll" : "meet")) fail(404, inp.kind === "vote" ? "حُذف هذا التصويت" : "أُلغي هذا اللقاء");
+        const v = Math.round(Number(inp.v));
+        if (inp.kind === "vote" && (of.closed || of.until < todayUTC())) fail(400, "أُغلق التصويت");
+        if (!(v >= 0 && v < (inp.kind === "vote" ? of.opts.length : 2))) fail(400, "اختيار غير صالح");
+        rec.items = rec.items.filter((n) => !(n.kind === inp.kind && n.re === re)); // يُستبدل الصوت السابق
+        item = { ...base, kind: inp.kind, re, v };
+      }
+      if (rec.items.length >= 420) fail(400, "وصلت للحد الأعلى في هذه الغرفة");
+      rec.displayName = user.displayName;
+      rec.items.push(item);
+      await setDoc(D.notes(code, me), rec);
+      return { note: { ...item, username: me, displayName: user.displayName, likes: [] } };
+    }
+    if (c === "notes" && d && e === "close" && M === "POST") {
+      needAdmin();
+      const owner = fromUk(d.split(".")[0] || ""), rec = await data(D.notes(code, owner));
+      const n = rec?.items?.find((x) => x.id === d && x.kind === "poll");
+      if (!n) fail(404, "حُذف هذا التصويت");
+      n.closed = todayUTC();
+      await setDoc(D.notes(code, owner), rec);
+      return { ok: true, closed: n.closed };
+    }
     if (c === "notes" && !d && M === "POST") {
       needMember();
       const text = str(inp.text, 600);
@@ -1084,6 +1127,23 @@ async function route(path, M, inp) {
   }
 
   /* ---------- المتابعة ---------- */
+  // سجل القراءة (log) وفوائد القارئ (mynotes) في كتبه كلها: يقرأ كلٌّ ما يخصه وحده
+  if ((a === "log" || a === "mynotes") && M === "GET") {
+    const codes = (await data(D.user(me)))?.rooms || [];
+    const rooms = await Promise.all(codes.map(async (code) => {
+      try {
+        const [raw, mine, rec] = await Promise.all([data(D.room(code)), a === "log" ? data(D.member(code, me)) : null, a === "log" ? null : data(D.notes(code, me))]);
+        if (!raw) return null;
+        const r = unpackRoom(raw), base = { code, name: r.name, title: r.book?.title || r.name, author: r.book?.author || "", private: !!r.private };
+        if (a === "mynotes") return { ...base, items: (rec?.items || []).filter((n) => !n.kind).map(({ id, date, from, to, text, createdAt }) => ({ id, date, from, to, text, createdAt })) };
+        if (!mine) return null;
+        const done = new Set(mine.done || []);
+        return { ...base, sched: r.schedule.map((d) => ({ d: d.date, f: d.from, t: d.to, ok: done.has(d.date) })) };
+      } catch { return null; }
+    }));
+    return { rooms: rooms.filter(Boolean) };
+  }
+
   if (a === "track") {
     if (M === "GET") return { data: await data(D.track(me)) };
     if (M === "PUT") {

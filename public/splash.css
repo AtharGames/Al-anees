@@ -69,6 +69,16 @@ html.splash-on, html.splash-on body { overflow: hidden; }
 .sp-verse { font-family: "Amiri", serif; color: rgba(247, 236, 210, .72); font-size: max(13px, calc(var(--sw) * .085)); margin-top: 6px; animation: sp-rise .55s ease-out 2.3s both; }
 .sp-skip { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); left: 0; right: 0; font: 500 12px "Tajawal", sans-serif; color: rgba(247, 236, 210, .45); animation: sp-rise .4s ease-out 1.4s both; }
 
+/* يظهر فقط حين يمنع المتصفح الصوت قبل أول لمسة (الآيفون غالباً) */
+.sp-hear {
+  position: absolute; bottom: calc(50px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
+  display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(240, 207, 133, .4); background: rgba(240, 207, 133, .1); color: #f0cf85; font: 700 13.5px "Tajawal", sans-serif; white-space: nowrap;
+}
+.sp-hear svg { width: 18px; height: 18px; }
+.splash.is-muted .sp-hear { display: inline-flex; animation: sp-fadein .3s ease-out both; }
+
+@keyframes sp-fadein { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sp-draw { to { stroke-dashoffset: 0; } }
 @keyframes sp-lamp { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes sp-halo { 0% { transform: scale(.2); opacity: 0; } 35% { opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
