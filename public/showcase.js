@@ -29,6 +29,7 @@ export function createShowcase({ S, roomSummary }) {
     built = S.todayISO();
     books = null;
     /* غرفة يقرأ فيها مع رفقته: أتمّ ورد اليوم فظهرت له وقفة الورد */
+    const meet = at(((4 - S.fromISO(day(0)).getDay() + 7) % 7) || 7) - 6e5; // الخميس القادم مساءً
     const g = plan(-8, 46, 115, 4), T0 = 8;
     rooms[SHOW.group] = room(SHOW.group, { name: "حلقة الأربعين", owner: "abu-omar", description: "نقرأ أربع صفحات كل يوم، ونتدارس ما قرأنا مساء كل خميس.", book: { title: "الأربعون النووية", author: "النووي", shamela: { id: 12836 } }, schedule: g });
     members[SHOW.group] = [
@@ -47,6 +48,8 @@ export function createShowcase({ S, roomSummary }) {
       ["s4", ME, 6, "القراءة بعد الفجر أهدأ لي من آخر الليل.", { likes: ["khalid", "rayan"] }],
       ["s5", "khalid", 5, "القليل كل يوم أثبت معي من جلسة طويلة ثم انقطاع.", { likes: ["majed", "yousef", "abu-omar"] }],
       ["s6", "rayan", 4, "أعجبني أن أوراد الأسبوع قصيرة، فلحقت بها رغم الاختبارات."],
+      ["s7", "abu-omar", T0, "مدارسة ورد الأسبوع", { kind: "meet", at: meet, mins: 60, place: "مجلس أبي عمر", link: "" }],
+      ...["abu-omar", "khalid", "yousef"].map((u, i) => [`s8${i}`, u, T0, "", { kind: "rsvp", re: "s7", v: 1 }]),
     ]);
     /* غرفة يشرف عليها: ما يراه المشرف من حال غرفته */
     const l = plan(-11, 1, 180, 6), T1 = 11, ws = day(-S.fromISO(day(0)).getDay());
@@ -58,6 +61,8 @@ export function createShowcase({ S, roomSummary }) {
     notes[SHOW.lead] = N(SHOW.lead, [
       ["m1", ME, T1, "لو لخّصت ورد اليوم في سطر واحد، ماذا تكتب؟", { kind: "q", h: 6 }],
       ["m2", "salman", T1, "رسمت خريطة صغيرة للأماكن، فصار الترتيب أوضح.", { re: "m1", h: 8, likes: ["anas"] }],
+      ["m4", ME, T1, "ماذا نقرأ بعد هذا الكتاب؟", { kind: "poll", opts: ["مختصر زاد المعاد", "الأربعون النووية", "صيد الخاطر"], until: day(3) }],
+      ...[["salman", 0], ["anas", 2], ["hamad", 0], ["fahd", 0], [ME, 0]].map(([u, v], i) => [`m5${i}`, u, T1, "", { kind: "vote", re: "m4", v }]),
       ["m3", "anas", 9, "ملخص اللقاء الماضي عندي، أقرؤه عليكم في أول المجلس.", { likes: ["salman", "hamad"] }],
     ]);
     /* قراءة لنفسه، وورد اليوم فيها ينتظره */
