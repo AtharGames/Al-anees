@@ -53,7 +53,7 @@ const sWidget = () => {
     ${TAP(170, 178, 0.45)}
     <g class="pop" ${at(1.2)}><rect x="70" y="44" width="200" height="96" rx="20" fill="#fffaf0"/>
       <circle cx="101" cy="82" r="21" fill="none" stroke="#e8e0cd" stroke-width="6"/><rect x="138" y="53" width="123" height="38" rx="11" fill="#f3ead4"/><rect x="235" y="59" width="19" height="26" rx="3" fill="#8a6420"/><rect x="250.5" y="59" width="3.5" height="26" rx="1.5" fill="rgba(0,0,0,.22)"/><path d="M243 67.5 l3 4.5 l-3 4.5 l-3 -4.5 Z" fill="#f0cf85"/>
-      ${["mihrab", "quran", "water"].map((n, i) => `<image href="widget/${n}.png?v=1" x="${231 - i * 46.5}" y="99" width="30" height="30"/>`).join("")}</g>
+      ${["salah", "quran", "water"].map((n, i) => `<image href="widget/${n}.png?v=1" x="${231 - i * 46.5}" y="99" width="30" height="30"/>`).join("")}</g>
     <g class="up" ${at(2.4)}>${T(187, 67, "وِرد اليوم", 10.5, "gold b")}${T(187, 84, "45 – 52", 16, "dk b")}</g>
     ${[0, 1].map((i) => CHECK(234 - i * 46.5, 101, 7.5, 2.75 + i * 0.22)).join("")}
     <path class="draw" ${at(2.75, "stroke-dasharray:89;--len:89")} d="M101 61 A21 21 0 1 0 119.4 92.1" fill="none" stroke="#d9ad52" stroke-width="6"/><g class="pop" ${at(3)}>${T(101, 86.5, "67%", 12.5, "dk b")}${T(101, 126, "2 من 3", 10.5, "mut b")}</g>
