@@ -17,6 +17,6 @@
 | 0.28 نقطة النون | انبثاق | Pop sounds (pop5) — cogitollc، مسجّل بآيفون SE — https://opengameart.org/content/pop-sounds |
 | 0.50 ظهور الكتاب | انبثاق أعمق | Pop sounds (pop8) — المصدر نفسه |
 | 0.47 فتح الورق | حفيف ورقة | Page Turn 2 — Benjamin Burnes (Abstraction)، حزمة «Books, Paper, Writing (Jan 2021)» — نسخة عامة في https://github.com/lavenderdotpet/CC0-Public-Domain-Sounds |
-| 1.10 كتابة الاسم | قلم حبر على ورق | Fine Felt Tip Scribbles 2 — الحزمة نفسها |
-| 1.92 الخط تحت الشعار | جرّة قلم | Fine Felt Tip Lines — الحزمة نفسها |
+| 1.08 كتابة الاسم | قلم رصاص على ورق | Pencil Strokes — ani_music — https://freesound.org/people/ani_music/sounds/632476 |
+| 1.92 الخط تحت الشعار | جرّة قلم رصاص | Mech Pencil Lines 2 — Benjamin Burnes، الحزمة نفسها |
 | 3.02 قلب الغلاف | قلب صفحة | Page Flip — qubodup — https://freesound.org/people/qubodup/sounds/454707، ومعه Page Turn 1 من الحزمة نفسها |
