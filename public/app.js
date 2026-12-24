@@ -1,16 +1,16 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { ic, pic, medal } from "./art.js?v=31";
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=31";
-import * as S from "./schedule.js?v=31";
-import { createTracker } from "./track.js?v=31";
-import { createNotify } from "./notify.js?v=31";
-import { createIntro } from "./intro.js?v=31";
-import { createReading } from "./reading.js?v=31";
-import { createInsights } from "./insights.js?v=31";
-import { createGather, isGather } from "./gather.js?v=31";
-import { createWidget } from "./widget-page.js?v=31";
-import { createShowcase, SHOW } from "./showcase.js?v=31";
-import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=31";
+import { ic, pic, medal } from "./art.js?v=32";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=32";
+import * as S from "./schedule.js?v=32";
+import { createTracker } from "./track.js?v=32";
+import { createNotify } from "./notify.js?v=32";
+import { createIntro } from "./intro.js?v=32";
+import { createReading } from "./reading.js?v=32";
+import { createInsights } from "./insights.js?v=32";
+import { createGather, isGather } from "./gather.js?v=32";
+import { createWidget } from "./widget-page.js?v=32";
+import { createShowcase, SHOW } from "./showcase.js?v=32";
+import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=32";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);

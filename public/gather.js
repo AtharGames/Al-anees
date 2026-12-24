@@ -1,5 +1,5 @@
 // لقاء الغرفة والتصويت: يكتبهما المشرف، ويجيب كل عضو عن نفسه. لا يُعرض اسم من لم يجب ولا من اعتذر
-import { ic } from "./art.js?v=31";
+import { ic } from "./art.js?v=32";
 const KINDS = new Set(["meet", "poll", "rsvp", "vote"]);
 export const isGather = (n) => KINDS.has(n.kind);
 export function createGather(K) {

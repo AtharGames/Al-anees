@@ -43,6 +43,23 @@ const s4 = () => {
     <path class="draw arc" ${at(1.7)} d="M${X(1)} 88 C${X(2)} 40 ${X(4)} 40 ${X(5)} 86" fill="none" stroke="#f0cf85" stroke-width="2" stroke-linecap="round"/>
     <g class="pop" ${at(3.9)}><rect x="98" y="198" width="144" height="36" rx="18" fill="#1f9d6b"/>${T(170, 221, "لحقت بالموعد", 14.5, "wh b")}</g>`;
 };
+// ودجت الآيفون: ضغطة مطوّلة، فتفسح الأيقونات المكان، وينزل الودجت ثم يمتلئ مع ذكر الورد والعادات
+const sWidget = () => {
+  const X = [246, 195.3, 144.7, 94], C = ["#2d4a6e", "#7a2e2e", "#3f6b4f", "#8a6420", "#55386b", "#1d6f78", "#6b5a3a"];
+  const app = (n) => { const x = X[n % 4] - 18, y = 152 + (n >> 2) * 48; return n === 1 ? `<image href="icons/icon-192.png" x="${x}" y="${y}" width="36" height="36" clip-path="url(#inApp)"/>` : `<rect x="${x}" y="${y}" width="36" height="36" rx="10" fill="${C[n > 1 ? n - 1 : n]}" opacity=".8"/>`; };
+  return `<defs><linearGradient id="inWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a6a61"/><stop offset="1" stop-color="#123c39"/></linearGradient><linearGradient id="inFadeG" gradientUnits="userSpaceOnUse" x1="0" y1="196" x2="0" y2="268"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="inPhone" maskUnits="userSpaceOnUse" x="30" y="-10" width="280" height="290"><rect x="30" y="-10" width="280" height="290" fill="url(#inFadeG)"/></mask><clipPath id="inApp"><rect x="${X[1] - 18}" y="152" width="36" height="36" rx="10"/></clipPath></defs>
+    <g class="up" ${at(0.1)}><g mask="url(#inPhone)"><rect x="52" y="4" width="236" height="300" rx="38" fill="#0a2322" stroke="#d9ad52" stroke-opacity=".7" stroke-width="2"/><rect x="59" y="11" width="222" height="300" rx="32" fill="url(#inWall)"/><rect x="146" y="20" width="48" height="13" rx="6.5" fill="#0a2322"/>
+      <g class="room" ${at(0.95)}>${[0, 1, 2, 3, 4, 5, 6, 7].map(app).join("")}</g></g></g>
+    ${TAP(170, 178, 0.45)}
+    <g class="pop" ${at(1.2)}><rect x="70" y="44" width="200" height="96" rx="20" fill="#fffaf0"/>
+      <circle cx="101" cy="82" r="21" fill="none" stroke="#e8e0cd" stroke-width="6"/><rect x="138" y="53" width="123" height="38" rx="11" fill="#f3ead4"/><rect x="235" y="59" width="19" height="26" rx="3" fill="#8a6420"/><rect x="250.5" y="59" width="3.5" height="26" rx="1.5" fill="rgba(0,0,0,.22)"/><path d="M243 67.5 l3 4.5 l-3 4.5 l-3 -4.5 Z" fill="#f0cf85"/>
+      ${["salah", "quran", "water"].map((n, i) => `<image href="widget/${n}.png?v=1" x="${231 - i * 46.5}" y="99" width="30" height="30"/>`).join("")}</g>
+    <g class="up" ${at(2.4)}>${T(187, 67, "وِرد اليوم", 10.5, "gold b")}${T(187, 84, "45 – 52", 16, "dk b")}</g>
+    ${[0, 1].map((i) => CHECK(234 - i * 46.5, 101, 7.5, 2.75 + i * 0.22)).join("")}
+    <path class="draw" ${at(2.75, "stroke-dasharray:89;--len:89")} d="M101 61 A21 21 0 1 0 119.4 92.1" fill="none" stroke="#d9ad52" stroke-width="6"/><g class="pop" ${at(3)}>${T(101, 86.5, "67%", 12.5, "dk b")}${T(101, 126, "2 من 3", 10.5, "mut b")}</g>
+    ${spark(284, 48, 3.1)}${spark(54, 134, 3.25)}
+    <g class="up" ${at(4.3)}><rect x="78" y="232" width="184" height="42" rx="21" fill="#d9ad52"/>${T(158, 258, "صفحة المتابعة", 15, "dk b")}<g fill="none" stroke="#12302e" stroke-width="2.2"><circle cx="232" cy="253" r="9"/><circle cx="232" cy="253" r="4.2"/></g></g>${TAP(232, 253, 5)}`;
+};
 const s5 = () => `<g class="spin" ${at(0.2)}><rect class="draw" ${at(0.2)} x="102" y="62" width="136" height="136" rx="6" fill="none" stroke="#d9ad52" stroke-width="3"/><path class="draw" ${at(0.38)} d="M170 34 L266 130 L170 226 L74 130 Z" stroke-linejoin="round" fill="none" stroke="#d9ad52" stroke-width="3"/></g>
     <circle class="halo" ${at(1.1)} cx="170" cy="130" r="46" fill="#f0cf85"/><g class="pop" ${at(0.9)}>${book(142, 88, 56, 84, "#8a6420")}</g>${CHECK(198, 172, 15, 1.5)}
     ${[[56, 70], [284, 66], [48, 190], [292, 186], [170, 12]].map(([x, y], i) => spark(x, y, 1.6 + i * 0.12)).join("")}<g class="up" ${at(1.9)}>${T(170, 256, "ختمتَ كتابك", 19, "gold2 b")}</g>`;
@@ -75,20 +92,21 @@ const t4 = () => {
     <rect class="pop" ${at(1.7)} x="221" y="66" width="98" height="148" rx="20" fill="none" stroke="#1f9d6b" stroke-width="4"/>${TAP(270, 150, 1.2)}${CHECK(314, 70, 14, 1.85)}${spark(330, 110, 2)}${spark(214, 60, 2.1)}${spark(226, 228, 2.2)}`;
 };
 
-// كل مشهد: الرسم، العنوان، السطر، مدته صامتاً، مدة الصوت بالثواني، تمديد الحركة مع الصوت
+// كل مشهد: الرسم، العنوان، السطر، مدته صامتاً، مدة الصوت بالثواني، تمديد الحركة مع الصوت، اسم ملف الصوت إن خالف الترتيب
 const STORIES = {
   site: {
-    label: "فكرة الأنِيس", key: "introSeen", hello: "تعرّف على الأنِيس", time: "خمسة مشاهد في أقل من دقيقة",
+    label: "فكرة الأنِيس", key: "introSeen", hello: "تعرّف على الأنِيس", time: "في أقل من دقيقة",
     scenes: [
       [s1, "اختر كتابك، ونقسّمه لك أوراداً", "آلاف الكتب بفهارسها، وكل كتاب موزّع على أيامك.", 6.2, 7.7, 1.95],
       [s2, "وِرد كل يوم أمامك", "تفتح فتجد صفحاتك، وتسجّلها بضغطة واحدة.", 5.2, 9.3, 3.7],
       [s3, "ومع صحبتك أقرب إلى الختم", "غرفة برمز خاص، تجمع صفحاتكم نحو هدف واحد.", 6, 7, 1.6],
       [s4, "فاتك يوم؟ العودة سهلة", "نوزّع ما فاتك على أيام خفيفة، بخطة خاصة بك.", 6, 7.8, 1.55],
-      [s5, "وِرد بعد وِرد، حتى تختم", "ابدأ اليوم ولو بصفحات قليلة.", 0, 6.4, 1.6],
+      [sWidget, "وِردك على شاشة آيفونك", "أضف ودجت الأنِيس مرة واحدة من صفحة «المتابعة».", 6.6, 9.5, 1.65, "site-widget"],
+      [s5, "وِرد بعد وِرد، حتى تختم", "ابدأ اليوم ولو بصفحات قليلة.", 0, 6.4, 1.6, "site-5"],
     ],
   },
   track: {
-    label: "فكرة المتابعة", key: "trackIntro", hello: "تعرّف على المتابعة", time: "أربعة مشاهد في نصف دقيقة",
+    label: "فكرة المتابعة", key: "trackIntro", hello: "تعرّف على المتابعة", time: "في نصف دقيقة",
     scenes: [
       [t1, "علّم ما أتممته، خانةً خانة", "الصلوات الخمس وأكواب الماء، لكل واحدة علامتها.", 6, 7.2, 1.8],
       [t2, "سلسلة ترحمك إن تعثّرت", "يوما سماح كل شهر، ومن عاد بعد انقطاع قصير عادت سلسلته.", 6, 7.7, 2.1],
@@ -97,6 +115,10 @@ const STORIES = {
     ],
   },
 };
+
+const COUNT = { 4: "أربعة", 5: "خمسة", 6: "ستة" };
+// الودجت للآيفون والآيباد، فلا يُعرض مشهده على أندرويد
+const scenesOf = (kind) => STORIES[kind].scenes.filter((s) => s[0] !== sWidget || !/Android/i.test(navigator.userAgent));
 
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 const SPEAKER = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><g class="v1"><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.3a8 8 0 0 1 0 11.4"/></g><path class="v0" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
@@ -108,16 +130,17 @@ export function createIntro({ $, LS, sfx, reducedMotion }) {
   const player = new Audio(), clips = {};
   player.preload = "auto";
   const voiceOn = () => LS.get("introVoice", LS.get("sound", true));
-  const clip = (kind, i) => (clips[kind + i] ||= fetch(`audio/${kind}-${i + 1}.mp3?v=1`).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => URL.createObjectURL(b)).catch(() => { delete clips[kind + i]; return null; }));
+  const clip = (name) => (clips[name] ||= fetch(`audio/${name}.mp3?v=1`).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => URL.createObjectURL(b)).catch(() => { delete clips[name]; return null; }));
   const within = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(ok, ms, null))]);
   const unlock = () => { player.src = SILENT; player.play().catch(() => {}); };
   const seen = (kind) => !!LS.get(STORIES[kind].key);
   /** يعرض الشرح، ويرجع حين يُغلق. cta نص زر النهاية */
   function show(kind, { cta = "ابدأ", onDone = () => {} } = {}) {
     if (open) return;
-    const { label, key, scenes, hello, time } = STORIES[kind], calm = reducedMotion();
+    const { label, key, hello, time } = STORIES[kind], scenes = scenesOf(kind), calm = reducedMotion();
+    const sound = (k) => clip(scenes[k][6] || `${kind}-${k + 1}`);
     let voice = voiceOn(), seq = 0;
-    if (voice) scenes.forEach((_, k) => clip(kind, k));
+    if (voice) scenes.forEach((_, k) => sound(k));
     LS.set(key, true);
     const el = document.createElement("div"), back = document.activeElement;
     el.className = `intro${calm ? " calm" : ""}`;
@@ -136,11 +159,11 @@ export function createIntro({ $, LS, sfx, reducedMotion }) {
     function poster() {
       clearTimeout(timer); seq++; i = -1; stretch = 1;
       el.classList.add("hello");
-      stage.innerHTML = `<div class="in-scene"><img src="brand/logo.svg" alt="" class="in-mark"><h2>${hello}</h2><p style="--d:.2s">${time}</p><div class="in-start"><button type="button" class="btn btn-gold btn-block" data-in="start">${SPEAKER} شغّل الشرح بالصوت</button><button type="button" class="in-btn" data-in="mute">بلا صوت</button></div></div>`;
+      stage.innerHTML = `<div class="in-scene"><img src="brand/logo.svg" alt="" class="in-mark"><h2>${hello}</h2><p style="--d:.2s">${COUNT[scenes.length]} مشاهد ${time}</p><div class="in-start"><button type="button" class="btn btn-gold btn-block" data-in="start">${SPEAKER} شغّل الشرح بالصوت</button><button type="button" class="in-btn" data-in="mute">بلا صوت</button></div></div>`;
       bars.forEach((b) => (b.className = ""));
     }
     async function speak(n) {
-      const me = seq, url = await within(clip(kind, n), 2500);
+      const me = seq, url = await within(sound(n), 2500);
       if (me !== seq || !voice) return;
       if (!url) return; // تعذّر التحميل: يكمل المشهد صامتاً بمدته
       player.src = url;
