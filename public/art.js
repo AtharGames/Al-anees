@@ -1,7 +1,6 @@
 // صور العادات وأيقونات الواجهة. لا رموز تعبيرية في الموقع: الصور من Unsplash (رخصتها تتيح الاستعمال والتعديل بلا نسبة)،
 // والأيقونات الخطية من Lucide (رخصة ISC)، والأوسمة مرسومة هنا.
-const V = 2; // زده إن تغيّرت صورة في مجلد pics
-const EXT = "svg"; // svg: الأيقونات المرسومة، webp: الصور الحقيقية. الأسماء واحدة في الشكلين
+const V = 3; // زده إن تغيّرت أيقونة في مجلد pics
 
 /* ---------- أيقونات خطية ---------- */
 const PATHS = {
@@ -60,75 +59,34 @@ const PATHS = {
 };
 export const ic = (name, size = 18, cls = "") => `<svg class="lx ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] || PATHS.leaf}</svg>`;
 
-/* ---------- صور العادات ---------- */
+/* ---------- أيقونات العادات ---------- */
 export const PICS = {
-  quran: "المصحف",
-  mushaf: "مصحف مذهّب",
-  mushaf2: "مصحف أخضر",
-  rihal: "رحل المصحف",
-  cave: "ضوء الكهف",
-  kaaba: "الكعبة",
-  madinah: "المسجد النبوي",
-  masjid: "المسجد",
-  sajjada: "سجادة الصلاة",
-  mihrab: "المحراب ليلاً",
-  sunrise: "الشروق",
-  sunset: "الغروب",
-  moon: "الهلال",
-  stars: "نجوم الليل",
-  duha: "شمس الضحى",
-  misbaha: "المسبحة",
-  dates: "التمر",
-  coins: "الصدقة",
-  dumbbell: "الأثقال",
-  path: "طريق المشي",
-  water: "الماء",
-  bed: "النوم",
-  apple: "تفاحة",
-  phone: "الجوال",
-  shelf: "رفوف الكتب",
-  books: "كتب",
-  manuscript: "مخطوط",
-  headphones: "سماعة",
-  tools: "أدوات",
-  code: "برمجة",
-  earth: "الأرض",
-  notes: "مذاكرة",
-  pen: "كتابة",
-  checklist: "قائمة اليوم",
-  calendar: "تقويم",
-  dallah: "دلة القهوة",
-  coffee: "ضيافة",
-  flowers: "زهور",
-  home: "البيت",
-  seedlings: "غرس",
-  alarm: "منبّه",
-  hourglass: "ساعة رملية",
-  ball: "كرة القدم",
-  bike: "دراجة",
-  swim: "سباحة",
-  horse: "خيل",
-  medicine: "دواء",
-  fruits: "فواكه",
-  mountain: "قمة",
-  leaves: "ورق أخضر",
+  salah: "مصلٍّ في المحراب", masjid: "المسجد", rawatib: "السجود", duhaa: "صلاة الضحى", witr: "دعاء القنوت", qiyam: "قيام الليل", kaaba: "الكعبة", madinah: "المسجد النبوي", mihrab: "المحراب", sajjada: "سجادة الصلاة",
+  quran: "المصحف المفتوح", hifz: "وجه محفوظ", muraja: "مراجعة المحفوظ", tadabbur: "التدبر", cave: "الكهف", mushaf: "مصحف مذهّب", mushaf2: "مصحف أخضر", rihal: "رحل المصحف",
+  dhikram: "أذكار الصباح", dhikrpm: "أذكار المساء", dua: "الدعاء والاستغفار", misbaha: "المسبحة", iftar: "إفطار الصائم", dates: "النخلة", box: "صندوق الصدقة", coins: "المال",
+  dumbbell: "التمرين", shoe: "المشي", path: "الطريق", water: "الماء", bed: "النوم", nosugar: "بلا سكريات", apple: "تفاحة", fruits: "فواكه", phone: "تقليل الجوال", medicine: "دواء", ball: "كرة القدم", bike: "دراجة", swim: "سباحة", horse: "خيل",
+  reading: "القراءة", matn: "حفظ متن", lesson: "درس علمي", skill: "تعلّم مهارة", lang: "تعلّم لغة", notes: "مذاكرة", checklist: "تخطيط اليوم", calendar: "مراجعة الأسبوع", shelf: "رفوف الكتب", books: "كتب", manuscript: "مخطوط", pen: "كتابة", headphones: "سماعة", code: "برمجة", tools: "أدوات", earth: "الأرض",
+  parents: "الوالدان", rahim: "صلة الرحم", home: "البيت والأسرة", kind: "عمل خير", flowers: "زهور", dallah: "دلة القهوة", coffee: "ضيافة",
+  sunrise: "الشروق", duha: "الشمس", sunset: "الغروب", moon: "الهلال", stars: "نجوم الليل", alarm: "منبّه", hourglass: "ساعة رملية", seedlings: "غرس", leaves: "ورق أخضر", mountain: "قمة",
 };
-// العادات المحفوظة قبل الصور تحمل رمزاً، فيُعرض مكانه ما يقابله. لا يتغير المحفوظ حتى يعدّله صاحبه
+// العادات المحفوظة قبل الأيقونات تحمل رمزاً، فيُعرض مكانه ما يقابله. لا يتغير المحفوظ حتى يعدّله صاحبه
 const TPL = {
-  wird: "quran", hifz: "mushaf2", muraja: "mushaf", tadabbur: "rihal", kahf: "cave", salah: "kaaba", masjid: "masjid", rawatib: "sajjada", "adhkar-am": "sunrise", "adhkar-pm": "sunset", witr: "moon", qiyam: "mihrab", duha: "duha",
-  istighfar: "misbaha", sawm: "dates", sadaqa: "coins", exercise: "dumbbell", walk: "path", water: "water", sleep: "bed", nosugar: "apple", screen: "phone", read: "shelf", matn: "manuscript", lesson: "headphones", skill: "tools",
-  lang: "earth", study: "notes", plan: "checklist", review: "calendar", parents: "flowers", rahim: "coffee", family: "home", kind: "seedlings",
+  wird: "quran", hifz: "hifz", muraja: "muraja", tadabbur: "tadabbur", kahf: "cave", salah: "salah", masjid: "masjid", rawatib: "rawatib", "adhkar-am": "dhikram", "adhkar-pm": "dhikrpm", witr: "witr", qiyam: "qiyam", duha: "duhaa", istighfar: "dua", sawm: "iftar", sadaqa: "box", exercise: "dumbbell", walk: "shoe", water: "water", sleep: "bed", nosugar: "nosugar", screen: "phone", read: "reading", matn: "matn", lesson: "lesson", skill: "skill", lang: "lang", study: "notes", plan: "checklist", review: "calendar", parents: "parents", rahim: "rahim", family: "home", kind: "kind",
 };
 const OLD = {
-  "📖": "quran", "🧠": "mushaf2", "🔁": "mushaf", "💡": "rihal", "🕌": "masjid", "🕋": "kaaba", "✨": "sajjada", "🌅": "sunrise", "🌄": "sunrise", "🌇": "sunset", "🌆": "sunset", "🌙": "moon", "🌌": "stars", "☀": "duha", "🌞": "duha", "📿": "misbaha", "🌾": "dates", "🌴": "dates",
-  "🤲": "mihrab", "🏋": "dumbbell", "💪": "dumbbell", "🚶": "path", "🏃": "path", "💧": "water", "😴": "bed", "🛌": "bed", "🍎": "apple", "🥗": "fruits", "📵": "phone", "📱": "phone", "📚": "shelf", "📕": "books", "📗": "books", "📘": "books", "📜": "manuscript", "🎧": "headphones", "🛠": "tools",
-  "🔧": "tools", "💻": "code", "🗣": "earth", "🌍": "earth", "✏": "notes", "✍": "pen", "📝": "checklist", "✅": "checklist", "🗓": "calendar", "📅": "calendar", "❤": "flowers", "🌹": "flowers", "📞": "coffee", "☕": "dallah", "🏡": "home", "🏠": "home", "🌱": "seedlings", "🌿": "leaves", "⏰": "alarm", "⏳": "hourglass", "⚽": "ball", "🚴": "bike", "🏊": "swim", "🐎": "horse", "💊": "medicine", "💰": "coins", "🏔": "mountain", "🎯": "mountain",
+  "📖": "quran", "🧠": "hifz", "🔁": "muraja", "💡": "tadabbur", "🕌": "masjid", "🕋": "salah", "✨": "rawatib", "🌅": "dhikram", "🌄": "sunrise", "🌇": "dhikrpm", "🌆": "dhikrpm", "🌙": "moon", "🌌": "stars", "☀": "duhaa", "🌞": "duha", "📿": "dua", "🌾": "iftar", "🌴": "iftar",
+  "🤲": "dua", "🏋": "dumbbell", "💪": "dumbbell", "🚶": "shoe", "🏃": "shoe", "💧": "water", "😴": "bed", "🛌": "bed", "🍎": "apple", "🥗": "fruits", "📵": "phone", "📱": "phone", "📚": "reading", "📕": "books", "📗": "books", "📘": "books", "📜": "matn", "🎧": "lesson", "🛠": "skill",
+  "🔧": "tools", "💻": "code", "🗣": "lang", "🌍": "earth", "✏": "notes", "✍": "pen", "📝": "checklist", "✅": "checklist", "🗓": "calendar", "📅": "calendar", "❤": "parents", "🌹": "flowers", "📞": "rahim", "☕": "dallah", "🏡": "home", "🏠": "home", "🌱": "kind", "🌿": "leaves", "⏰": "alarm", "⏳": "hourglass", "⚽": "ball", "🚴": "bike", "🏊": "swim", "🐎": "horse", "💊": "medicine", "💰": "coins", "🏔": "mountain", "🎯": "mountain",
 };
+// كلمات كاملة لا أجزاء، فلا يلتقط «وتر» كلمة «كمبيوتر» ولا «كره» كلمة «فكره». الأخص أولاً
+const W = (list) => new RegExp(`(?:^|[^\\p{L}])(?:و|ب|ل|لل)?(?:ال)?(?:${list})(?=$|[^\\p{L}])`, "u");
 const WORDS = [
-  [/قران|مصحف|سوره|جزء|تلاوه|ورد/, "quran"], [/حفظ/, "mushaf2"], [/كهف/, "cave"], [/كعبه|عمره|حج/, "kaaba"], [/مسجد|جماعه|جمعه/, "masjid"], [/صلاه|صلوات|فجر|سنن|رواتب/, "sajjada"], [/قيام|تهجد/, "mihrab"], [/وتر/, "moon"], [/ضحى|ضحي/, "duha"], [/صباح|استيقاظ|بكور/, "sunrise"], [/مساء/, "sunset"],
-  [/استغفار|تسبيح|ذكر|اذكار/, "misbaha"], [/صيام|صوم/, "dates"], [/صدقه|ادخار|مال/, "coins"], [/تمرين|رياضه|نادي|حديد/, "dumbbell"], [/مشي|جري|ركض/, "path"], [/ماء|شرب/, "water"], [/نوم/, "bed"], [/سكر|اكل|غذاء|فاكه/, "apple"], [/جوال|شاشه|تواصل/, "phone"], [/قراءه|كتاب/, "shelf"], [/متن|مخطوط/, "manuscript"], [/درس|سماع|محاضره|بودكاست/, "headphones"],
-  [/برمج|كود|تطوير/, "code"], [/لغه|انجليز/, "earth"], [/مذاكره|واجب|دراسه|بحث/, "notes"], [/كتابه|خط/, "pen"], [/تخطيط|مهام/, "checklist"], [/والد|امي|ابي/, "flowers"], [/رحم|زياره|اقارب/, "coffee"], [/اسره|بيت|عائله|ترتيب/, "home"], [/دواء|علاج/, "medicine"], [/كره/, "ball"], [/دراجه/, "bike"], [/سباح/, "swim"], [/قهوه/, "dallah"],
-];
+  ["كهف", "cave"], ["متن|متون|منظومه", "matn"], ["حفظ|تسميع", "hifz"], ["تدبر|تفسير|تامل", "tadabbur"], ["قران|مصحف|سوره|جزء|تلاوه|ورد|وجه", "quran"], ["كعبه|عمره|حج", "kaaba"], ["قيام|تهجد", "qiyam"], ["وتر|قنوت", "witr"], ["ضحى|ضحي", "duhaa"], ["سنن|سنه|رواتب|راتبه|نافله|نوافل", "rawatib"],
+  ["مسجد|جماعه|جمعه", "masjid"], ["صلاه|صلوات|فجر|ظهر|عصر|مغرب|عشاء", "salah"], ["مساء", "dhikrpm"], ["اذكار|صباح", "dhikram"], ["دعاء|استغفار|استغفر|تسبيح|ذكر", "dua"], ["صيام|صوم|افطار", "iftar"], ["صدقه|تبرع|زكاه", "box"], ["ادخار|مال|توفير", "coins"],
+  ["تمرين|تمارين|رياضه|نادي|حديد", "dumbbell"], ["مشي|جري|ركض", "shoe"], ["ماء|شرب|مويه", "water"], ["نوم", "bed"], ["استيقاظ|بكور", "alarm"], ["سكر|سكريات|حلا|حلويات", "nosugar"], ["اكل|غذاء|فاكهه|فواكه", "fruits"], ["جوال|شاشه|تواصل", "phone"], ["دواء|علاج|فيتامين", "medicine"], ["كره", "ball"], ["دراجه", "bike"], ["سباحه", "swim"], ["خيل|فروسيه", "horse"],
+  ["تخطيط|مهام|خطه", "checklist"], ["قراءه|كتاب|كتب", "reading"], ["درس|دروس|محاضره|بودكاست", "lesson"], ["برمجه|كود|تطوير", "code"], ["لغه|انجليزي|انجليزيه", "lang"], ["مذاكره|واجب|واجبات|دراسه|بحث", "notes"], ["كتابه|خط|تدوين", "pen"], ["مهاره|مهارات", "skill"], ["مراجعه", "muraja"],
+  ["والدين|والدي|والدتي|امي|ابي|بر", "parents"], ["رحم|ارحام|زياره|اقارب", "rahim"], ["اسره|اهل|عائله|بيت|ترتيب", "home"], ["خير|تطوع|مساعده", "kind"], ["قهوه", "dallah"], ["زرع|زراعه", "seedlings"],
+].map(([w, k]) => [W(w), k]);
 const plain = (s) => String(s || "").replace(/[\u064B-\u0652\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه");
 export const picOf = (h) => {
   const v = String(h?.icon || "");
@@ -139,7 +97,7 @@ export const picOf = (h) => {
   const n = plain(h?.name);
   return WORDS.find(([r]) => r.test(n))?.[1] || null;
 };
-export const pic = (key, size = 44, cls = "") => `<img class="pic ${cls}" src="pics/${key}.${EXT}?v=${V}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" draggable="false">`;
+export const pic = (key, size = 44, cls = "") => `<img class="pic ${cls}" src="pics/${key}.svg?v=${V}" alt="" width="${size}" height="${size}" loading="lazy" decoding="async" draggable="false">`;
 // ما لا صورة له يأخذ أول حرف من اسمه
 export const habitPic = (h, size = 44, cls = "") => {
   const k = picOf(h);

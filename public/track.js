@@ -664,7 +664,7 @@ export function createTracker(K) {
     const x = h || { name: tpl?.name || "", icon: tpl?.icon || "", freq: tpl?.freq || "daily", times: tpl?.times || 3, wdays: [0, 1, 2, 3, 4, 5, 6], mini: tpl?.mini || "", goalId: null };
     openModal(`<h2>${h ? "تعديل العادة" : "عادة جديدة"}</h2>
       <form class="stack" id="hf">
-        <div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="pic-btn" id="pic-btn" aria-label="تغيير صورة العادة" aria-expanded="false">${habitPic(x, 58)}<i>${ic("pencil", 13)}</i></button><input type="hidden" name="icon" value="${esc(picOf(x) || "")}">
+        <div class="row" style="gap:8px;flex-wrap:nowrap"><button type="button" class="pic-btn" id="pic-btn" aria-label="تغيير أيقونة العادة" aria-expanded="false">${habitPic(x, 58)}<i>${ic("pencil", 13)}</i></button><input type="hidden" name="icon" value="${esc(picOf(x) || "")}">
         <label class="field" style="flex:1"><span>اسم العادة</span><input class="input" name="name" required maxlength="60" value="${esc(x.name)}" placeholder="مثال: ورد القرآن"></label></div>
         <div class="pic-grid" id="pic-grid" hidden>${Object.entries(PICS).map(([k, l]) => `<button type="button" data-pic="${k}" class="${picOf(x) === k ? "on" : ""}" aria-label="${esc(l)}" title="${esc(l)}">${pic(k, 56)}</button>`).join("")}</div>
         <div class="seg"><button type="button" class="${x.freq !== "weekly" ? "on" : ""}" data-fq="daily">يومية</button><button type="button" class="${x.freq === "weekly" ? "on" : ""}" data-fq="weekly">أسبوعية</button></div>
@@ -682,7 +682,7 @@ export function createTracker(K) {
         <div class="row" style="gap:8px">${h ? `<button type="button" class="btn btn-danger btn-sm" id="h-arch">أرشفة</button>` : ""}<span style="flex:1"></span><button type="button" class="btn btn-ghost" data-close>إلغاء</button><button class="btn btn-primary">${h ? "حفظ" : "إضافة"}</button></div>
       </form>`, (m, close) => {
       let fq = x.freq, sl = x.slot || "day", chosen = !!h || !!tpl;
-      // الصورة: تُقترح من اسم العادة حتى يختار بنفسه
+      // الأيقونة: تُقترح من اسم العادة حتى يختار بنفسه
       const icon = $("[name=icon]", m), grid = $("#pic-grid", m), btn = $("#pic-btn", m);
       const showPic = (o) => { btn.firstElementChild.outerHTML = habitPic(o, 58); $$("[data-pic]", grid).forEach((b) => b.classList.toggle("on", b.dataset.pic === picOf(o))); };
       btn.onclick = () => { grid.hidden = !grid.hidden; btn.setAttribute("aria-expanded", String(!grid.hidden)); };

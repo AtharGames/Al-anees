@@ -30,7 +30,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.origin !== location.origin) return;
-  // صور العادات لا تتغير إلا برقم جديد في رابطها: من الذاكرة أولاً
+  // أيقونات العادات لا تتغير إلا برقم جديد في رابطها: من الذاكرة أولاً
   if (/\/pics\//.test(url.pathname)) {
     e.respondWith(caches.open(VERSION).then(async (c) => { const hit = await c.match(req); if (hit) return hit; const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res; }));
     return;
