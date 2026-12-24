@@ -1,9 +1,9 @@
 // لقاء الغرفة والتصويت: يكتبهما المشرف، ويجيب كل عضو عن نفسه. لا يُعرض اسم من لم يجب ولا من اعتذر
-import { ic } from "./art.js?v=30";
+import { ic } from "./art.js?v=31";
 const KINDS = new Set(["meet", "poll", "rsvp", "vote"]);
 export const isGather = (n) => KINDS.has(n.kind);
 export function createGather(K) {
-  const { $, $$, esc, S, I, state, api, toast, openModal, confirmBox, copyText, setBusy, sfx, hijri, D, plural, daysWord, fWeekday, fFull, redraw } = K;
+  const { LS, $, $$, esc, S, I, state, api, toast, openModal, confirmBox, copyText, setBusy, sfx, hijri, D, plural, daysWord, fWeekday, fFull, redraw, redrawHome } = K;
   const fTime = new Intl.DateTimeFormat("ar-u-nu-latn", { hour: "numeric", minute: "2-digit" });
   const all = () => state.gather || [], me = () => state.user.username, admin = () => state.me.isAdmin && !state.room.private;
   const lead = (n) => n.username === state.room.owner || (state.room.admins || []).includes(n.username);
@@ -92,12 +92,47 @@ export function createGather(K) {
     });
   }
 
+  /* ============ أقرب لقاء في صفحة «اليوم» ============ */
+  // نسخة محفوظة على الجهاز تتجدد كل عشرين دقيقة، فلا يُقرأ من الخادم عند كل فتح
+  const saved = () => { const c = LS.get("meets"); return c?.u === state.user?.username ? c : null; };
+  let busy = false;
+  function refresh() {
+    if (busy) return;
+    busy = true;
+    const u = me();
+    api("meets").then((r) => { if (state.user?.username !== u) return; const old = JSON.stringify(saved()?.list || []); LS.set("meets", { u, at: Date.now(), list: r.meets }); if (JSON.stringify(r.meets) !== old) redrawHome(); }, () => {}).finally(() => setTimeout(() => (busy = false), 6e4));
+  }
+  const stale = () => LS.set("meets", null);
+  function homeHTML() {
+    if (!state.user || state.demo || !(state.rooms || []).some((r) => !r.private)) return "";
+    const c = saved();
+    if (!c || Date.now() - c.at > 12e5) refresh();
+    const n = (c?.list || []).filter((x) => x.at + x.mins * 6e4 > Date.now() && x.at - Date.now() < 3 * 864e5 && x.v !== 0)[0]; // من اعتذر لا يُذكَّر
+    if (!n) return "";
+    const w = whenOf(n), h = hijri(w.iso).split(" "), soon = n.at - Date.now() < 36e5;
+    return `<section class="card meet mt-home"><a class="mt-h" href="#/room/${esc(n.code)}"><div class="mt-d" aria-hidden="true"><b>${esc(h[0])}</b><small>${esc(h.slice(1).join(" "))}</small></div>
+        <div><small class="mt-l">${esc(w.left)}، ${esc(w.time)}</small><h3>${esc(n.text)}</h3><p class="muted">${esc([n.room, n.place].filter(Boolean).join("، "))}</p></div></a>
+      ${soon && linkOf(n) ? `<a class="btn btn-gold btn-block" style="margin-top:12px" href="${esc(linkOf(n))}" target="_blank" rel="noopener noreferrer">${ic("external-link", 17)} ادخل اللقاء</a>` : ""}
+      ${n.v === null ? `<div class="mt-a" role="group" aria-label="حضورك"><button data-act="hrsvp" data-id="${esc(n.id)}" data-v="1">سأحضر</button><button data-act="hrsvp" data-id="${esc(n.id)}" data-v="0">لا أستطيع</button></div>` : ""}</section>`;
+  }
+  async function homeReply(id, v, draw) {
+    const c = saved(), n = c?.list.find((x) => x.id === id);
+    if (!n) return;
+    const put = (x) => { n.v = x; LS.set("meets", c); draw(); };
+    put(v);
+    sfx.tick();
+    toast(v ? "سُجّل حضورك" : "سُجّل اعتذارك");
+    try { await api(`rooms/${n.code}/notes`, { method: "POST", body: { kind: "rsvp", re: id, v } }); }
+    catch (e) { put(null); toast(e.message, true); }
+  }
+
   /* ============ الإرسال ============ */
   async function send(body, btn, ok) {
     if (btn) setBusy(btn, true);
     try {
       const { note } = await api(`rooms/${state.room.code}/notes`, { method: "POST", body });
       state.gather = [note, ...all().filter((n) => !(n.re && n.re === note.re && n.username === note.username))];
+      stale();
       ok?.();
       redraw();
     } catch (e) {
@@ -110,6 +145,7 @@ export function createGather(K) {
     const before = state.gather;
     state.gather = [{ id: "…", kind, re: id, v, username: me(), displayName: state.user.displayName }, ...all().filter((n) => !(n.re === id && n.username === me()))];
     again = "";
+    if (kind === "rsvp") stale();
     sfx.tick();
     redraw();
     try { const { note } = await api(`rooms/${state.room.code}/notes`, { method: "POST", body: { kind, re: id, v } }); state.gather = state.gather.map((n) => (n.id === "…" && n.re === id ? note : n)); }
@@ -125,9 +161,9 @@ export function createGather(K) {
     meetics: (el) => ics(find(el)),
     meettell: (el) => tell(find(el)),
     pollend: async (el) => { const n = find(el); if (!(await confirmBox("إغلاق التصويت", "لن يستطيع أحد التصويت بعده، وتظهر النتيجة للجميع.", "أغلقه"))) return; try { n.closed = (await api(`rooms/${state.room.code}/notes/${encodeURIComponent(n.id)}/close`, { method: "POST" })).closed; redraw(); } catch (e) { toast(e.message, true); } },
-    gdel: async (el) => { const n = find(el), mt = n.kind === "meet"; if (!(await confirmBox(mt ? "إلغاء اللقاء" : "حذف التصويت", mt ? "يختفي الموعد من صفحة كل الأعضاء. أخبرهم إن كانوا أضافوه إلى تقاويمهم." : "يُحذف التصويت ونتيجته.", mt ? "ألغِ اللقاء" : "حذف", true))) return; try { await api(`rooms/${state.room.code}/notes/${encodeURIComponent(n.id)}`, { method: "DELETE" }); state.gather = all().filter((x) => x.id !== n.id); redraw(); toast(mt ? "أُلغي اللقاء" : "حُذف التصويت"); } catch (e) { toast(e.message, true); } },
+    gdel: async (el) => { const n = find(el), mt = n.kind === "meet"; if (!(await confirmBox(mt ? "إلغاء اللقاء" : "حذف التصويت", mt ? "يختفي الموعد من صفحة كل الأعضاء. أخبرهم إن كانوا أضافوه إلى تقاويمهم." : "يُحذف التصويت ونتيجته.", mt ? "ألغِ اللقاء" : "حذف", true))) return; try { await api(`rooms/${state.room.code}/notes/${encodeURIComponent(n.id)}`, { method: "DELETE" }); state.gather = all().filter((x) => x.id !== n.id); stale(); redraw(); toast(mt ? "أُلغي اللقاء" : "حُذف التصويت"); } catch (e) { toast(e.message, true); } },
   };
   const html = () => (state.room.private ? "" : [...meets().map(meetHTML), ...polls().map(pollHTML)].join(""));
   const tools = () => `<button class="tool" data-act="meet"><b>${ic("calendar-plus", 24)}</b><span>لقاء الغرفة</span></button><button class="tool" data-act="poll"><b>${ic("circle-check", 24)}</b><span>تصويت</span></button>`;
-  return { html, tools, actions };
+  return { html, tools, actions, homeHTML, homeReply };
 }

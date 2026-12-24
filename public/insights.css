@@ -69,3 +69,9 @@
 .hroot small { font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .pl-r i { transition: none; } }
 .card > .row + .summary { margin-top: 14px; }
+
+/* ---------- الكتاب المؤجّل، واللقاء في «اليوم» ---------- */
+.today-card .shelved { padding: 30px 22px 26px; } .shelved h2 { margin-top: 8px; } .shelved p { max-width: 44ch; } .shelved p + p { margin-top: 4px; }
+.today-card .shelved .btn { margin-top: 14px; min-height: 50px; }
+.mt-home { margin-top: 14px; } .mt-home .mt-h { color: inherit; text-decoration: none; } .mt-home h3 { color: var(--strong); }
+.desk-rest a { color: var(--gold-2); font-weight: 800; }

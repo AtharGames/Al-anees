@@ -206,6 +206,14 @@ export function memberStats(schedule, done, today = todayISO(), since = "") {
   };
 }
 
+/* ============ التأجيل ============ */
+/** تواريخ n من الأوراد من يوم معيّن بأيام القراءة وإجازاتها، دون أيام سبق أن سُجّل فيها ورد */
+export function resumeDates(n, plan, start, taken = new Set()) {
+  const p = plan?.weekdays?.length ? plan : { ...plan, weekdays: [0, 1, 2, 3, 4, 5, 6] }, out = [];
+  for (let d = start, i = 0; out.length < n && i < 9000; i++, d = addDays(d, 1)) if (isReadingDay(d, p) && !taken.has(d)) out.push(d);
+  return out;
+}
+
 /* ============ خطة اللحاق ============ */
 /** يوزّع الأوراد السابقة بالترتيب على n يوماً، والأيام الأولى أخف أو مساوية */
 export function spread(list, n) {
