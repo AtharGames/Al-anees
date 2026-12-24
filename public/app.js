@@ -1,14 +1,14 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { ic, pic, medal } from "./art.js?v=28";
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=28";
-import * as S from "./schedule.js?v=28";
-import { createTracker } from "./track.js?v=28";
-import { createNotify } from "./notify.js?v=28";
-import { createIntro } from "./intro.js?v=28";
-import { createReading } from "./reading.js?v=28";
-import { createWidget } from "./widget-page.js?v=28";
-import { createShowcase, SHOW } from "./showcase.js?v=28";
-import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=28";
+import { ic, pic, medal } from "./art.js?v=29";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=29";
+import * as S from "./schedule.js?v=29";
+import { createTracker } from "./track.js?v=29";
+import { createNotify } from "./notify.js?v=29";
+import { createIntro } from "./intro.js?v=29";
+import { createReading } from "./reading.js?v=29";
+import { createWidget } from "./widget-page.js?v=29";
+import { createShowcase, SHOW } from "./showcase.js?v=29";
+import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=29";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -2963,9 +2963,9 @@ function openProfile() {
        <div class="theme-pick" role="radiogroup" aria-label="مظهر الموقع">${THEMES.map((t) => `<button type="button" class="theme-opt ${curTheme() === t.id ? "on" : ""}" data-theme-id="${t.id}" role="radio" aria-checked="${curTheme() === t.id}"><span class="sw sw-${t.id}"></span>${t.name}</button>`).join("")}</div>
        ${prefSwitch("reader", false, "القارئ المدمج", "زر «اقرأ هنا» لقراءة ورد اليوم داخل الموقع (للكتب المرتبطة بالشاملة)")}
        ${prefSwitch("splash", true, "شاشة الترحيب", "تظهر مرة واحدة عند فتح الموقع")}
-       ${prefSwitch("sound", true, "المؤثرات الصوتية", "صوت قلب الصفحة وشاشة الترحيب")}
+       ${prefSwitch("sound", true, "المؤثرات الصوتية", "أصوات الورق والقلم في الموقع وشاشة الترحيب")}
      </div>
-     <div class="psec"><h4>${ic("sparkles")} شرح الأنِيس</h4><div class="row" style="gap:8px"><button type="button" class="btn btn-soft btn-sm" data-intro="site">فكرة الموقع</button><button type="button" class="btn btn-soft btn-sm" data-intro="track">المتابعة والعادات</button></div></div>
+     <div class="psec"><h4>${ic("sparkles")} شرح الأنِيس</h4><div class="row" style="gap:8px"><button type="button" class="btn btn-soft btn-sm" data-intro="site">فكرة الموقع</button><button type="button" class="btn btn-soft btn-sm" data-intro="track">المتابعة والعادات</button><button type="button" class="btn btn-soft btn-sm" data-splash>شاشة الترحيب</button></div></div>
      <div class="psec"><h4>${ic("smartphone")} التطبيق على جوالك</h4><div id="instBox">${installBoxHTML()}</div></div>
      <div class="psec"><h4>${ic("bell")} التذكيرات والرسائل</h4><a class="nt-link" href="#/notify" data-close><span>${esc(notify.summary())}</span><b>ضبط ${I.next}</b></a><a class="nt-link" style="margin-top:8px" href="#/widget" data-close><span>ودجت الشاشة الرئيسية</span><b>إضافة ${I.next}</b></a></div>
      ${authKind() === "google" ? `<div class="psec"><h4>${ic("key-round")} الدخول</h4><div class="muted tiny">حسابك مرتبط بحساب Google، فتدخل به من أي جهاز بلا كلمة مرور.</div></div>` : `<div class="psec"><h4>${ic("key-round")} كلمة المرور</h4>
@@ -3027,6 +3027,7 @@ function openProfile() {
         if (e.target.closest("#instBtn")) installApp();
         const iv = e.target.closest("[data-intro]");
         if (iv) return close(), playIntro(iv.dataset.intro);
+        if (e.target.closest("[data-splash]")) return close(), window.aneesSplash?.play();
         const tb = e.target.closest("[data-theme-id]");
         if (tb) {
           applyTheme(tb.dataset.themeId);
