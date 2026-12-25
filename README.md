@@ -30,6 +30,8 @@
 | `public/sw.js` | يحفظ نسخة للعمل دون اتصال ويحدّث التطبيق المثبّت |
 | `firestore.rules` | قواعد قراءة البيانات وكتابتها |
 | `reminders/apps-script/` | مرسل التذكيرات على Google Apps Script |
+| `tests/` | الفحص الآلي: `python3 tests/run.py`. يعمل تلقائياً في GitHub مع كل رفع، ولا يتصل بقاعدة البيانات |
+| `CLAUDE.md` و`docs/` و`.claude/skills/verify/` | حدود المشروع ومبادئه وطريقة الفحص، يقرؤها Claude في كل جلسة |
 
 مجلدا `netlify/` و`lib/` وملف `netlify.toml` من الاستضافة السابقة، ولا يستعملها الموقع الآن.
 
