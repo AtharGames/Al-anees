@@ -56,7 +56,7 @@ function remind(username, rec, nowDate) {
   const same = rec.trk && rec.trk.date === L.date, sent = same ? (rec.trk.sent || []).slice() : [], before = sent.length;
   let out = [];
   if (needRooms(N, L, sent)) {
-    const rooms = myRooms(username);
+    const rooms = myRooms(username, rec.tz);
     out = readDue(N, rooms, L, sent, QUOTES).concat(weekDue(T, N, rooms, L, sent));
   }
   if (T) out = out.concat(trackDue(T, N, L, sent, QUOTES));
@@ -66,11 +66,11 @@ function remind(username, rec, nowDate) {
   for (const p of out) n += sendAll(username, rec, finishPayload(N, p));
   return n;
 }
-function myRooms(username) {
+function myRooms(username, tz) {
   const u = fsGet("users/" + username), out = [];
   for (const code of (u && u.rooms) || []) {
     const room = fsGet("rooms/" + code), mem = room && fsGet("rooms/" + code + "/members/" + username);
-    if (room && mem) out.push({ code, name: room.name, schedule: room.schedule || [], done: mem.done || [] });
+    if (room && mem) out.push({ code, name: room.name, schedule: room.schedule || [], done: mem.done || [], since: mem.joinedAt ? localHM(tz || "Asia/Riyadh", new Date(mem.joinedAt)).date : "" });
   }
   return out;
 }

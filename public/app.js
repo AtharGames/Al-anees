@@ -1,16 +1,16 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { ic, pic, medal } from "./art.js?v=32";
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=32";
-import * as S from "./schedule.js?v=32";
-import { createTracker } from "./track.js?v=32";
-import { createNotify } from "./notify.js?v=32";
-import { createIntro } from "./intro.js?v=32";
-import { createReading } from "./reading.js?v=32";
-import { createInsights } from "./insights.js?v=32";
-import { createGather, isGather } from "./gather.js?v=32";
-import { createWidget } from "./widget-page.js?v=32";
-import { createShowcase, SHOW } from "./showcase.js?v=32";
-import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=32";
+import { ic, pic, medal } from "./art.js?v=33";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=33";
+import * as S from "./schedule.js?v=33";
+import { createTracker } from "./track.js?v=33";
+import { createNotify } from "./notify.js?v=33";
+import { createIntro } from "./intro.js?v=33";
+import { createReading } from "./reading.js?v=33";
+import { createInsights } from "./insights.js?v=33";
+import { createGather, isGather } from "./gather.js?v=33";
+import { createWidget } from "./widget-page.js?v=33";
+import { createShowcase, SHOW } from "./showcase.js?v=33";
+import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=33";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -234,18 +234,38 @@ function saveAuth(token, user) {
   LS.set("user", user);
   if (user) LS.set("lastUser", user.username);
 }
-function signOut(expired) {
+// تذكيرات صاحب الحساب لا تبقى على جهاز خرج منه
+async function dropPush(expired) {
+  const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription();
+  if (!sub) return;
+  if (!expired) await api("push/unsubscribe", { method: "POST", body: { endpoint: sub.endpoint } }).catch(() => {});
+  await sub.unsubscribe();
+}
+let leaving = false;
+async function signOut(expired) {
+  if (leaving) return;
+  leaving = true;
+  await Promise.race([dropPush(expired).catch(() => {}), new Promise((r) => setTimeout(r, 2500))]);
   if (state.token && !expired) api("auth/logout", { method: "POST" }).catch(() => {});
   saveAuth(null, null);
   LS.set("rooms", null);
   LS.set("mynotes", null);
   LS.set("meets", null);
+  LS.set("session", null); // جلسة القراءة الجارية لصاحبها
   LS.set("siteAdmin", false);
   state.isSiteAdmin = false;
   state.rooms = null;
+  leaving = false;
   if (expired) toast("انتهت الجلسة، سجّل الدخول من جديد", true);
   navigate("#/");
 }
+// تبديل الحساب في لسان آخر: يُعاد فتح هذا اللسان، حتى لا تُكتب متابعة حساب في حساب آخر
+addEventListener("storage", (e) => {
+  if (e.key !== "anees.user") return;
+  let u = null;
+  try { u = JSON.parse(e.newValue); } catch {}
+  if ((u?.username || null) !== (state.user?.username || null)) location.reload();
+});
 
 /* ================= واجهات مساعدة ================= */
 let toastT;
@@ -372,10 +392,12 @@ const printedCover = (id) => {
   return v === -1 ? `covers/tp/${id}.webp` : `covers/${v || id}.webp`;
 };
 
+// الغلاف المرفوع يصل من قاعدة البيانات نصاً: لا يدخل الصفحة إلا إن كان صورة مضمّنة فعلاً
+const coverSrc = (v) => (typeof v === "string" && /^data:image\/(webp|png|jpe?g|gif|avif);base64,[A-Za-z0-9+/=\s]+$/.test(v) ? v : null);
 function coverHTML(room, cls = "") {
   const title = room.book?.title || room.title || room.name || "";
   const sid = shIdOf(room);
-  const src = room.coverV || printedCover(sid);
+  const src = coverSrc(room.coverV) || printedCover(sid);
   return `<div class="cover ${cls}">${
     src
       ? `<img src="${src}" alt="غلاف ${esc(title)}" loading="lazy" />`
@@ -609,6 +631,15 @@ window.addEventListener("hashchange", () => {
   lastPath = p;
   router();
 });
+// التطبيق المثبّت يبقى في الذاكرة أياماً: إن تغيّر اليوم أو طال الغياب نعيد رسم الصفحة
+let seenDay = S.todayISO();
+function freshDay() {
+  if (document.hidden || seenDay === S.todayISO() || $("#modal-root").innerHTML || $(".reader, .ses, .intro") || /TEXTAREA|INPUT/.test(document.activeElement?.tagName)) return;
+  seenDay = S.todayISO();
+  router();
+}
+document.addEventListener("visibilitychange", freshDay);
+setInterval(freshDay, 60_000);
 const tracker = createTracker({
   $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app, WEEKDAYS,
   bcall: backend,
@@ -668,6 +699,8 @@ function playIntro(kind) {
     ? { cta: fresh ? "اختر عاداتي" : "إلى المتابعة", onDone: () => navigate(fresh ? "#/track/habits" : "#/track") }
     : { cta: state.token ? "إلى وِرد اليوم" : "ابدأ الآن", onDone: () => state.token && navigate("#/") });
 }
+// ردّ وصل بعد أن غادر القارئ الصفحة لا يُرسم فوق ما انتقل إليه
+const here = () => { const h = location.hash; return () => location.hash === h; };
 function navigate(h) {
   if (location.hash === h || (h === "#/" && !location.hash)) router();
   else location.hash = h;
@@ -682,7 +715,8 @@ function router() {
   if (!state.token) {
     // الضيف: يتصفح الرئيسية والمكتبة، ويرى غرفاً ومتابعة توضيحية، وما عداها يطلب التسجيل
     if (!parts[0]) maybeIntro("site");
-    if (state.guest && (!parts[0] || guestCanSee(parts))) {
+    const invited = !!sessionStorage.getItem("anees.join");
+    if (state.guest && !(invited && !parts[0]) && (!parts[0] || guestCanSee(parts))) {
       enterShow();
       if (!parts[0]) return renderGuestHome();
       if (parts[0] === "rooms") return renderRooms();
@@ -692,7 +726,7 @@ function router() {
     }
     leaveShow();
     if (state.guest && parts[0] === "library") return parts[1] ? renderLibBook(parts[1]) : renderLibrary();
-    if (state.guest) {
+    if (state.guest && !invited) {
       sessionStorage.setItem("anees.after", location.hash);
       return renderAuth("register", GUEST_REASONS[parts[0]] || "سجّل حسابك لتكمل");
     }
@@ -1070,8 +1104,10 @@ function openAdd() {
     (m) => (m.querySelector('[data-go="join"]').onclick = () => openJoin()));
 }
 
+let lastTick = 0; // آخر تسجيل ورد من الرئيسية
 let lastDone = null; // يبقى الورد الذي أُتمّ للتو في مكانه حتى يرى القارئ علامته
 async function renderHome() {
+  const live = here();
   lastDone = null;
   // تسجيل الورد من الرئيسية مباشرة: يظهر فوراً ثم يُحفظ، ويرجع إن تعذّر الحفظ
   async function tickWird(code) {
@@ -1079,6 +1115,7 @@ async function renderHome() {
     if (!e || r.busy) return;
     const was = !!r.recent[e.date], pct = r.myPercent;
     r.busy = true;
+    lastTick = Date.now();
     if (r.week) r.week.read += (was ? -1 : 1) * pagesOf([e]);
     r.recent[e.date] = was ? 0 : 1;
     r.myPercent = Math.min(100, Math.max(0, Math.round(pct + ((was ? -1 : 1) * (e.to - e.from + 1) * 100) / r.totalPages)));
@@ -1150,6 +1187,7 @@ async function renderHome() {
     }
   }
   const draw = (still) => {
+    if (still && !live()) return;
     const u = state.user;
     const hour = new Date().getHours();
     const greet = hour < 12 ? "صباح الخير" : "مساء الخير";
@@ -1231,7 +1269,9 @@ async function renderHome() {
   }
   if (sessionStorage.getItem("anees.mustChange")) forceChangePassword();
   try {
-    const r = await api("me");
+    const t0 = Date.now(), r = await api("me");
+    if (!live()) return;
+    if (lastTick > t0) return setTimeout(() => live() && router(), 1500); // سجّل ورداً أثناء التحميل: الرد أقدم من ضغطته
     state.rooms = r.rooms.sort((a, b) => (b.startDate || "").localeCompare(a.startDate || ""));
     LS.set("rooms", state.rooms);
     if (r.user) saveAuth(state.token, r.user);
@@ -1313,6 +1353,7 @@ async function loadRoom(code) {
 }
 
 async function renderRoom(code) {
+  const live = here();
   code = code.toUpperCase();
   if (state.room?.code !== code) {
     state.room = null;
@@ -1325,10 +1366,12 @@ async function renderRoom(code) {
   try {
     await loadRoom(code);
   } catch (e) {
+    if (!live()) return;
     toast(e.message, true);
     location.hash = "#/";
     return;
   }
+  if (!live()) return;
   drawRoom(true);
   loadNotes(true);
   if (state.demo) return;
@@ -1361,6 +1404,7 @@ function drawRoom(first) {
         ["room", "الغرفة", I.gear],
       ];
   if ((room.private && state.tab === "members") || (room.paused && state.tab === "schedule")) state.tab = "today";
+  const ta = $("#tb #noteText"), draft = ta?.value ? { text: ta.value, date: $("#tb #noteDate")?.value } : null; // ما كتبه ولم ينشره يبقى بعد إعادة الرسم
   app.innerHTML = `${topbar()}
   <section class="room-hero"><div class="wrap">
     <div class="room-head">
@@ -1385,6 +1429,7 @@ function drawRoom(first) {
         : ""
     }${tabBody()}${demoEnd("room")}</div>
   </main>${navBar("rooms")}`;
+  if (draft && $("#tb #noteText")) { $("#tb #noteText").value = draft.text; if (draft.date) $("#tb #noteDate").value = draft.date; }
   if (st.percent === 100 && state.tab === "today") fillNext();
   actions = {
     session: () => { const e = room.schedule.find((d) => d.date === S.todayISO()); if (e) reading.start({ code: room.code, title: room.book.title, date: e.date, from: Math.max(e.from, tracker.sessions.partOf(room.code, e.date) + 1 || 0), to: e.to, last: room.schedule[room.schedule.length - 1].to }, sessionDone); },
@@ -1940,7 +1985,7 @@ async function toggleDay(date) {
   if (state.demo) return askSignup(whyShow("tick"));
   const mine = state.members.find((m) => m.username === state.user.username);
   if (!mine) return toast("انضم إلى الغرفة أولاً لتسجيل إنجازك", true);
-  const was = mine.done.includes(date);
+  const was = mine.done.includes(date), n = (mine.n = (mine.n || 0) + 1);
   const before = S.memberStats(state.room.schedule, mine.done).percent;
   mine.done = was ? mine.done.filter((d) => d !== date) : [...mine.done, date].sort();
   drawRoom(false);
@@ -1952,7 +1997,7 @@ async function toggleDay(date) {
   }
   try {
     const r = await api(`rooms/${state.room.code}/progress`, { method: "POST", body: { date, done: !was } });
-    mine.done = r.done;
+    if (mine.n === n) mine.done = r.done; // ردّ ضغطة أقدم لا يمحو ما بعدها
   } catch (e) {
     mine.done = was ? [...mine.done, date].sort() : mine.done.filter((d) => d !== date);
     drawRoom(false);
@@ -2110,6 +2155,7 @@ async function renderWizard(code, personal = false) {
         plan: { ...newDraft().plan, ...(r.plan || {}) },
       };
       if (!W.d.plan.endPage) W.d.plan.endPage = r.schedule[r.schedule.length - 1].to;
+      W.keep = { key: planKey(W.d.plan), schedule: r.schedule };
     } catch (e) {
       toast(e.message, true);
       location.hash = "#/";
@@ -2608,8 +2654,14 @@ async function fetchShamelaLabels(manual) {
   if (W.step === 4) drawWizard();
 }
 
-function regenerate() {
+const planKey = (p) => JSON.stringify([+p.startPage, +p.endPage, p.startDate, p.mode, p.mode === "days" ? +p.days : p.mode === "ppd" ? +p.ppd : p.endDate, p.weekdays, p.holidays.filter((h) => h.from), p.useChapters, p.chapterStrength, p.chapterLevel, p.chapters.filter((c) => c.title?.trim() && +c.page > 0).sort((a, b) => a.page - b.page).map((c) => [c.title, +c.page, c.level])]);
+function regenerate(force = false) {
   W.labelsFromShamela = false;
+  if (!force && W.keep?.key === planKey(W.d.plan)) { // عُدّل الاسم أو الغلاف وحده: يبقى الجدول كما هو
+    W.d.schedule = W.keep.schedule.map((d) => ({ ...d }));
+    W.warnings = [];
+    return;
+  }
   const r = S.buildSchedule(W.d.plan);
   W.d.schedule = r.schedule;
   W.warnings = r.warnings;
@@ -2829,7 +2881,7 @@ function bindWizard() {
       drawWizard();
     },
     regen: () => {
-      regenerate();
+      regenerate(true);
       drawWizard();
       toast("أُعيد التقسيم");
     },
@@ -3897,6 +3949,7 @@ async function renderAdmin() {
 
 /* ================= كتبي ================= */
 async function renderBooks() {
+  const live = here();
   let me = null,
     shelf = null;
   // أول رف فيه كتب، ما لم يختر القارئ رفاً بنفسه
@@ -3959,7 +4012,7 @@ async function renderBooks() {
   try {
     [me, shelf] = await Promise.all([api("me"), api("shelf")]);
     state.rooms = me.rooms;
-    draw();
+    if (live()) draw();
   } catch (e) {
     toast(e.message, true);
   }
@@ -4017,7 +4070,7 @@ function genCoverInner(title, author, seed) {
 }
 
 function catCover(b, au, inLib) {
-  const src = inLib?.coverV || printedCover(b.id);
+  const src = coverSrc(inLib?.coverV) || printedCover(b.id);
   return `<div class="cover">${src ? `<img src="${src}" alt="غلاف ${esc(cleanTitle(b.name))}" loading="lazy">` : genCoverInner(b.name, au, b.id)}</div>`;
 }
 function catBookCard(b, lib) {
@@ -4045,6 +4098,7 @@ function popScore(b, lib) {
 }
 
 async function renderLibrary() {
+  const live = here();
   const qp = state.query || new URLSearchParams();
   const view = qp.get("author") ? "author" : qp.get("cat") ? "cat" : "home";
   let lib = null,
@@ -4169,7 +4223,7 @@ async function renderLibrary() {
   libList = libRes.books || [];
   total = libRes.total || 0;
   lib = Object.fromEntries(libList.map((b) => [b.id, b]));
-  draw();
+  if (live()) draw();
 }
 
 function openAddBook() {
@@ -4254,8 +4308,10 @@ function openAddBook() {
 }
 
 async function renderLibBook(id) {
+  const live = here();
   let d = null;
   const draw = () => {
+    if (!live()) return;
     if (!d) {
       app.innerHTML = `${topbar()}<main class="wrap view with-nav"><div class="card empty" style="margin-top:22px"><span class="spin" style="color:var(--gold);width:26px;height:26px;display:inline-block"></span></div></main>${navBar("library")}`;
       return;
@@ -4347,6 +4403,7 @@ async function renderLibBook(id) {
       d = await api(`library/${encodeURIComponent(id)}`);
       draw();
     } catch (e) {
+      if (!live()) return;
       const m = /^sh(\d+)$/.exec(id);
       if (m && /غير موجود/.test(e.message)) {
         // كتاب من فهرس الشاملة لم يُضف بعد: يُجلب بفهرسه ثم يُعرض

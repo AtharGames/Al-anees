@@ -63,6 +63,8 @@
 .hname small { color: var(--muted); font-size: 12.5px; }
 .hchk { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 2px solid var(--line); background: var(--field); color: transparent; display: grid; place-items: center; padding: 0; transition: background 0.25s var(--e-out), border-color 0.25s, color 0.2s, transform var(--t-press); }
 .hchk.sm { width: 28px; height: 28px; }
+/* الدائرة صغيرة، ومساحة اللمس حولها أوسع */
+.hchk.sm::before { content: ""; position: absolute; inset: -6px; }
 .hchk.sm svg { width: 15px; height: 15px; }
 .hchk svg path { stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset 0.32s var(--e-out) 0.05s; }
 .hchk:active { transform: scale(0.88); }
@@ -250,8 +252,8 @@
 .rem-sec small { font-size: 12.5px; }
 .rem-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
 .rem-row.off { opacity: 0.55; }
-.rem-row input[type="time"] { width: 140px; direction: ltr; padding-inline: 8px; font-size: 14.5px; }
-.rem-row select { min-width: 0; padding-inline: 10px; font-size: 14.5px; }
+.rem-row input[type="time"] { width: 140px; direction: ltr; padding-inline: 8px; font-size: 16px; }
+.rem-row select { min-width: 0; padding-inline: 10px; font-size: 16px; }
 .rem-row .x { border: 0; background: none; color: var(--muted); font-size: 22px; padding: 0 4px; }
 .rem-text { grid-column: 1 / -1; }
 .rem-add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -376,6 +378,9 @@
 .g-num .btn { min-height: 44px; min-width: 48px; }
 .g-sug { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
 .g-sug small { flex-basis: 100%; }
+/* عنوان الكتاب قد يطول: ينكسر داخل الزر ولا يمدّ الصفحة */
+.g-sug .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.g-sug .btn svg { flex: none; }
 .g-types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .g-types button { text-align: start; display: grid; gap: 2px; align-content: start; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--warm); color: var(--text); }
 .g-types b { color: var(--strong); font-size: 15.5px; }

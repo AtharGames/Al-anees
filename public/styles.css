@@ -43,6 +43,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
+  overflow-wrap: break-word;
   font-family: var(--ui);
   color: var(--text);
   background:
@@ -100,7 +101,9 @@ a { color: var(--strong-2); }
   display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px;
   border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: #fff; border: 1px solid rgba(255, 255, 255, 0.1);
 }
-.user-chip .av { width: 30px; height: 30px; font-size: 13px; }
+.user-chip .av { width: 30px; height: 30px; font-size: 13px; flex: none; }
+/* الاسم الكامل قد يبلغ ٦٠ حرفاً: يُختصر هنا ولا يمدّ الصفحة */
+.user-chip > span:not(.av) { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- أزرار ---------- */
 .btn {
@@ -132,7 +135,7 @@ a { color: var(--strong-2); }
 .field small { color: var(--muted); font-size: 12px; }
 .input, .select, .textarea {
   width: 100%; padding: 12px 14px; border-radius: 13px; border: 1.5px solid var(--line);
-  background: var(--field); transition: border 0.2s, box-shadow 0.2s; font-size: 15.5px;
+  background: var(--field); transition: border 0.2s, box-shadow 0.2s; font-size: 16px; /* أقل من ١٦ يكبّر الآيفون الصفحة عند الكتابة */
 }
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(217, 173, 82, 0.18); }
 .textarea { min-height: 120px; resize: vertical; line-height: 1.8; }
@@ -402,11 +405,11 @@ a { color: var(--strong-2); }
 
 .toc-table { display: grid; gap: 6px; max-height: 360px; overflow: auto; padding: 2px; }
 .toc-row { display: grid; grid-template-columns: 1fr 86px 72px 36px; gap: 6px; align-items: center; }
-.toc-row .input, .toc-row .select { padding: 8px 10px; font-size: 14px; border-radius: 10px; }
+.toc-row .input, .toc-row .select { padding: 8px 10px; font-size: 16px; border-radius: 10px; }
 .toc-row .btn-icon { width: 36px; height: 36px; }
 
 .holiday { display: grid; grid-template-columns: 1fr 1fr 1fr auto auto; gap: 8px; align-items: center; padding: 10px; border-radius: 14px; background: var(--soft-4); }
-.holiday .input { padding: 9px 10px; font-size: 14px; }
+.holiday .input { padding: 9px 10px; font-size: 16px; }
 .holiday label.rd { display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 700; color: var(--muted); white-space: nowrap; }
 
 .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }

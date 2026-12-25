@@ -1,9 +1,9 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=32";
-import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=32";
-import { habitTimes, notifyPrefs } from "./notify-rules.js?v=32";
-import { fmtTime, alertsWord } from "./notify.js?v=32";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=33";
+import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=33";
+import { habitTimes, notifyPrefs } from "./notify-rules.js?v=33";
+import { fmtTime, alertsWord } from "./notify.js?v=33";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -39,6 +39,7 @@ export function createTracker(K) {
   function save() {
     if (state.demo) return; // متابعة الضيف للعرض، فلا يُحفظ منها شيء
     T.rev = Math.max(Date.now(), (Number(T.rev) || 0) + 1); // يتقدم دائماً ولو اختلفت ساعات الأجهزة
+    markGone(LS.get(key()));
     LS.set(key(), T);
     K.changed?.();
     clearTimeout(saveT);
@@ -57,17 +58,50 @@ export function createTracker(K) {
     clearTimeout(saveT);
     saveT = null;
     try {
-      const { status, j } = await req("PUT", { data: T });
+      const sent = T.rev, { status, j } = await req("PUT", { data: T, base: LS.get(bk(), 0) });
       if (status === 409 && j.data) {
-        T = j.data;
-        LS.set(key(), T);
-        toast("وصلت نسخة أحدث من جهاز آخر، فاعتمدناها");
-        paint(true);
-      } else if (status >= 400) throw new Error(j.error || "تعذّر الحفظ");
+        T = merge(T, j.data);
+        T.rev = Math.max(Date.now(), Number(j.data.rev) + 1);
+        LS.set(key(), T); LS.set(bk(), j.data.rev);
+        paint();
+        return push();
+      }
+      if (status >= 400) throw new Error(j.error || "تعذّر الحفظ");
+      LS.set(bk(), sent);
       syncDot("ok");
     } catch {
       syncDot("err");
     }
+  }
+  // رقم آخر نسخة خادم رآها هذا الجهاز. إن تغيّر الخادم بعدها ضُمّت النسختان، ولا تمحو إحداهما الأخرى
+  const bk = () => "trackbase." + state.user.username, LISTS = ["habits", "goals", "quotes", "nb"];
+  // ما حُذف يُسجَّل رقمه، حتى لا تعيده نسخة قديمة من جهاز آخر عند الضم
+  function markGone(was) {
+    if (!was) return;
+    const now = new Set(LISTS.flatMap((k) => (T[k] || []).map((x) => x.id)));
+    for (const k of LISTS) for (const x of was[k] || []) if (x.id && !now.has(x.id)) (T.gone ||= {})[x.id] = T.rev;
+    if (!T.gone) return;
+    for (const id in T.gone) if (now.has(id)) delete T.gone[id]; // تراجع عن الحذف
+    const l = Object.entries(T.gone);
+    if (l.length > 200) T.gone = Object.fromEntries(l.sort((a, b) => b[1] - a[1]).slice(0, 200));
+  }
+  function merge(a, b) {
+    const [n, o] = Number(a.rev) >= Number(b.rev) ? [a, b] : [b, a], out = { ...o, ...n, days: { ...o.days } };
+    const gone = { ...a.gone, ...b.gone }, byId = (x = [], y = []) => [...new Map([...y, ...x].map((i) => [i.id, i])).values()].filter((i) => !gone[i.id]);
+    for (const d in n.days) {
+      const p = out.days[d], q = n.days[d];
+      out.days[d] = { ...p, ...q };
+      if (p?.tasks && q.tasks) out.days[d].tasks = byId(q.tasks, p.tasks);
+    }
+    if (Object.keys(gone).length) out.gone = gone;
+    for (const k of LISTS) {
+      const m = new Map((n[k] || []).map((x) => [x.id, x]));
+      for (const y of o[k] || []) { const x = m.get(y.id); m.set(y.id, x ? { ...y, ...x, ...(x.log || y.log ? { log: { ...y.log, ...x.log }, pt: { ...y.pt, ...x.pt }, cnt: { ...y.cnt, ...x.cnt } } : {}) } : y); }
+      if (o[k] || n[k]) out[k] = [...m.values()].filter((x) => !gone[x.id]);
+    }
+    for (const k of ["rv", "part", "catchup"]) if (o[k] || n[k]) out[k] = { ...o[k], ...n[k] };
+    if (o.sess || n.sess) { out.sess = { ...o.sess }; for (const c in n.sess) { const l = [...(o.sess?.[c] || []), ...n.sess[c]]; out.sess[c] = l.filter((x, i) => l.findIndex((y) => y.d === x.d && y.s === x.s && y.p === x.p) === i).slice(-200); } }
+    return out;
   }
   async function pull() {
     if (state.demo) return false;
@@ -77,7 +111,7 @@ export function createTracker(K) {
       if (T.fresh && j.data) {
         // ما أضيف هنا قبل وصول نسخة الخادم يُضم إليها ولا يضيع
         const mine = T, add = (k) => { const has = new Set((j.data[k] || []).map((x) => x.id)); return (mine[k] || []).filter((x) => !has.has(x.id)); };
-        T = j.data;
+        T = j.data; LS.set(bk(), j.data.rev);
         const extra = ["habits", "goals", "quotes"].map((k) => [k, add(k)]).filter(([, l]) => l.length);
         extra.forEach(([k, l]) => (T[k] = [...(T[k] || []), ...l]));
         const plan = mine.catchup && Object.keys(mine.catchup).length;
@@ -88,12 +122,18 @@ export function createTracker(K) {
         return true;
       }
       if (T.fresh) { delete T.fresh; LS.set(key(), T); }
-      if (j.data && Number(j.data.rev) > Number(T.rev)) {
-        T = j.data;
-        LS.set(key(), T);
+      // جهاز لم يسجّل رقم الخادم بعد (أول فتح بعد هذا الإصدار): إن كانت نسخته أقدم أخذ نسخة الخادم، وإن كانت هي فلا جديد
+      const srv = Number(j.data?.rev) || 0, known = LS.get(bk()), base = known == null ? (srv === Number(T.rev) ? srv : 0) : Number(known);
+      const dirty = known == null ? Number(T.rev) > srv : Number(T.rev) !== base;
+      if (known == null && base) LS.set(bk(), base);
+      if (j.data && srv > base) { // رد أقدم مما حفظناه للتو لا يُؤخذ به
+        T = dirty ? merge(T, j.data) : j.data;
+        LS.set(bk(), j.data.rev); LS.set(key(), T);
+        load();
+        if (dirty) save();
         return true;
       }
-      if (T.rev && (!j.data || Number(j.data.rev) < Number(T.rev))) push();
+      if (T.rev && dirty) push();
     } catch {}
     return false;
   }
@@ -158,18 +198,21 @@ export function createTracker(K) {
   }
   // السلسلة: يوم السماح يسدّ يوماً واحداً بين يومين ملتزمين (عدد محدود كل شهر)، ويوم الراحة محايد
   // العودة: من انقطع ثلاثة أيام أو أقل ثم التزم ثلاثة متتالية، تعود إليه سلسلته السابقة (مرة كل شهر)
-  const BACK = 3;
+  const BACK = 3, IDLE = 14;
   function streakInfo() {
     const end = today();
     const todayDone = committed(end);
     const stop = todayDone ? end : S.addDays(end, -1);
     let run = 0, best = 0, pending = null, saved = null, restored = null;
     const graceUsed = {}, backUsed = {}, graces = new Set();
+    let idle = 0; // أيام متتالية لا ورد فيها ولا عادة مجدولة: محايدة كيوم الراحة
     const first = T.created < end ? T.created : end;
     for (let d = first; d <= stop; d = S.addDays(d, 1)) {
       if (day(d).rest) continue;
+      if (!dayScore(d).total && !committed(d) && ++idle <= IDLE) continue;
       const m = d.slice(0, 7);
       if (committed(d)) {
+        idle = 0;
         if (pending) { const pm = pending.slice(0, 7); graceUsed[pm] = (graceUsed[pm] || 0) + 1; graces.add(pending); pending = null; }
         run++;
         if (saved && run >= BACK) {
@@ -205,10 +248,10 @@ export function createTracker(K) {
   function chDay(d) {
     const c = T.challenge;
     if (!c || d < c.start) return "future";
-    const hs = T.habits.filter((h) => c.habitIds.includes(h.id));
-    const ok = hs.length ? hs.every((h) => val(h, d)) : committed(d);
+    const all = T.habits.filter((h) => c.habitIds.includes(h.id)), hs = all.filter((h) => alive(h, d) && (onDay(h, d) || val(h, d))); // العادة في أيامها فقط
+    const ok = hs.length ? hs.every((h) => val(h, d)) : !all.length && committed(d);
     if (ok) return "on";
-    if (day(d).rest) return "rest";
+    if (day(d).rest || (all.length && !hs.length && d <= today())) return "rest";
     return d > today() ? "future" : d === today() ? "now" : "miss";
   }
   function chStats() {
@@ -1188,12 +1231,13 @@ export function createTracker(K) {
   });
 
   // بطاقة الرئيسية: عادات اليوم تُسجَّل منها مباشرة
-  let homePulled = null;
-  const firstPull = () => (T.fresh ? (homePulled ||= pull()) : Promise.resolve(false));
+  let homePulled = {};
+  const firstPull = () => { const h = homePulled[key()]; return h && Date.now() - h.at < 6e4 ? h.p : (homePulled[key()] = { at: Date.now(), p: pull() }).p; };
   function homeCard() {
     if (!state.user) return "";
     load();
-    if (T.fresh && !homePulled) {
+    if (state.rooms) syncReading();
+    if (!homePulled[key()]) {
       firstPull().then((ok) => { const el = $(".trk-home"); if (ok && el) { const t = document.createElement("template"); t.innerHTML = homeCard(); el.replaceWith(t.content.firstElementChild); } });
     }
     const t = today(), info = streakInfo(), hs = dailyOn(t), n = hs.filter((h) => val(h, t)).length;

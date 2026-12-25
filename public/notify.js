@@ -1,7 +1,7 @@
 // صفحة «التذكيرات والرسائل»: كل ما يصل القارئ في مكان واحد. تُحفظ في settings.notify داخل وثيقة المتابعة، فهي خاصة بصاحبها
-import { notifyPrefs, notifyPaused, notifyOff, habitTimes, quotePool, quoteOf, quoteLine, readDue, trackDue, finishPayload } from "./notify-rules.js?v=32";
-import { ic, habitPic } from "./art.js?v=32";
-import { BANK, TOPICS } from "./content.js?v=32";
+import { notifyPrefs, notifyPaused, notifyOff, habitTimes, quotePool, quoteOf, quoteLine, readDue, trackDue, finishPayload } from "./notify-rules.js?v=33";
+import { ic, habitPic } from "./art.js?v=33";
+import { BANK, TOPICS } from "./content.js?v=33";
 
 const RKINDS = { start: "بداية اليوم", left: "ما بقي من اليوم", review: "مراجعة المساء", custom: "رسالة خاصة" };
 const RPRESETS = [["start", "06:00"], ["left", "21:00"], ["review", "22:30"]];
