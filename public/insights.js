@@ -1,5 +1,5 @@
 // حصيلتي: تقويم القراءة وأرقامها. ودفتر الفوائد: ما دوّنه القارئ في كتبه كلها، ومراجعته على فترات تتباعد كلما ثبت
-import { ic, pic } from "./art.js?v=32";
+import { ic, pic } from "./art.js?v=33";
 export function createInsights(K) {
   const { $, $$, esc, LS, S, I, app, state, api, toast, openModal, confirmBox, copyText, setBusy, topbar, footer, navBar, tracker, sfx, hijri, D, num, plural, pagesWord, daysWord, mins, WEEKDAYS, fWeekday, fFull, fDayMonth, fMonth } = K;
   const wd = (d) => S.fromISO(d).getDay(), today = () => S.todayISO(), T = () => tracker.cfg.get();
@@ -170,9 +170,10 @@ export function createInsights(K) {
     return rooms;
   }
   const day = (ms) => S.toISO(new Date(ms));
-  const dueOn = (n) => T().rv?.[n.id]?.d || S.addDays(day(n.at), 1);
+  const dueOn = (n, rv) => rv[n.id]?.d || S.addDays(day(n.at), 1);
   const reviewed = () => (T().rvd?.d === today() ? T().rvd.n : 0);
-  const queue = (l) => { const t = today(); return l.filter((n) => dueOn(n) <= t).sort((a, b) => dueOn(a).localeCompare(dueOn(b)) || a.at - b.at).slice(0, Math.max(0, DAILY - reviewed())); };
+  // كل نداء لـT() يقرأ الوثيقة كلها من الجهاز، فتُقرأ مرة واحدة لا مرة لكل فائدة
+  const queue = (l) => { const t = today(), rv = T().rv || {}; return l.map((n) => [dueOn(n, rv), n]).filter(([d]) => d <= t).sort((a, b) => a[0].localeCompare(b[0]) || a[1].at - b[1].at).slice(0, Math.max(0, DAILY - reviewed())).map(([, n]) => n); };
   function grade(id, ok) {
     // العدّاد يُقرأ أولاً: كل نداء لـT() يعيد التحميل، فلا يُنادى بين التعديل والحفظ
     const n = reviewed(), x = T(), was = x.rv?.[id]?.i ?? -1, i = ok ? Math.min(STEPS.length - 1, was + 1) : -1;

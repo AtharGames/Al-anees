@@ -202,7 +202,7 @@ export function memberStats(schedule, done, today = todayISO(), since = "") {
     behind,
     dueDays,
     streak,
-    percent: total ? Math.round((donePages / total) * 100) : 0,
+    percent: !total ? 0 : donePages >= total ? 100 : Math.min(99, Math.round((donePages / total) * 100)),
   };
 }
 

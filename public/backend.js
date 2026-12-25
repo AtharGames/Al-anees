@@ -11,7 +11,7 @@ import {
   collection, getDocs, query, where, runTransaction, writeBatch, getCountFromServer, arrayUnion, arrayRemove, limit,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-import { resumeDates, addDays, todayISO } from "./schedule.js?v=32";
+import { resumeDates, addDays, todayISO, sinceOf } from "./schedule.js?v=33";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAwSljoWldft1xC3_mGoCR7POkQraZr7wg",
@@ -320,20 +320,20 @@ export function roomSummary(room, me, memberCount) {
   const doneSet = new Set(me?.done ?? []);
   const donePages = room.schedule.filter((d) => doneSet.has(d.date)).reduce((s, d) => s + (d.to - d.from + 1), 0);
   const t = Date.parse(todayUTC());
-  const wird = me ? wirdOf(room, me, doneSet) : null;
+  const wird = me ? wirdOf(room, me, doneSet) : null, since = me ? sinceOf(me) : "";
   if (room.paused && wird) wird.next = null; // المؤجّل لا موعد له حتى يستأنفه صاحبه
   return {
     paused: room.paused || null,
     code: room.code, name: room.name, book: room.book, coverV: room.cover || null, owner: room.owner,
     isAdmin: me ? room.owner === me.username || (room.admins || []).includes(me.username) : false,
     days: room.schedule.length, startDate: room.paused && !(room.schedule[0]?.date < room.paused) ? room.paused : room.schedule[0]?.date, endDate: room.paused ? null : room.schedule[room.schedule.length - 1]?.date,
-    lastPage: room.schedule[room.schedule.length - 1]?.to ?? null, totalPages: total, myPercent: total ? Math.round((donePages / total) * 100) : 0, memberCount, private: !!room.private,
+    lastPage: room.schedule[room.schedule.length - 1]?.to ?? null, totalPages: total, myPercent: !total ? 0 : donePages >= total ? 100 : Math.min(99, Math.round((donePages / total) * 100)), memberCount, private: !!room.private,
     libId: room.book?.libId ?? null,
     wird,
     week: wird ? weekOf(room, doneSet, wird.day) : null,
     // أوراد أسبوع مضى وثلاثة قادمة، ليصح الودجت ولو لم يُفتح الموقع
     near: wird ? room.schedule.filter((d) => Math.abs(Date.parse(d.date) - t - 7 * 864e5) <= 14 * 864e5).map((d) => [d.date, d.from, d.to, doneSet.has(d.date) ? 1 : 0]) : [],
-    recent: Object.fromEntries(room.schedule.filter((d) => Math.abs(Date.parse(d.date) - t) <= 2 * 864e5).map((d) => [d.date, doneSet.has(d.date) ? 1 : 0])),
+    recent: Object.fromEntries(room.schedule.filter((d) => (d.date >= since || doneSet.has(d.date)) && Math.abs(Date.parse(d.date) - t) <= 2 * 864e5).map((d) => [d.date, doneSet.has(d.date) ? 1 : 0])),
   };
 }
 
@@ -367,6 +367,7 @@ async function staticBook(id) {
   const p = fetch(`books/sh${id}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
     .then(async (b) => b || (await bookFromFull(id)));
   bookCache.set(id, p);
+  p.then((b) => b || bookCache.delete(id));
   return p;
 }
 function toBook(b) {
@@ -456,7 +457,7 @@ async function bookFromFull(id) {
   };
 }
 let catalogP = null;
-const catalog = () => (catalogP ||= fetch("catalog.json").then((r) => r.json()));
+const catalog = () => (catalogP ||= fetch("catalog.json").then((r) => r.json()).catch((e) => { catalogP = null; throw e; }));
 
 /* ============ المكتبة العامة ============ */
 const cleanToc = (toc) =>
@@ -634,30 +635,29 @@ async function route(path, M, inp) {
   if (a === "me" && !b && M === "GET") {
     const fresh = (await data(D.user(me))) || user;
     m.user = fresh;
-    const codes = fresh.rooms || [];
+    const codes = fresh.rooms || [], gone = [];
     const rooms = (
       await Promise.all(
         codes.map(async (code) => {
           try {
-            const room = await data(D.room(code));
-            if (!room) return null;
-            const mine = await data(D.member(code, me));
-            if (!mine) return null;
+            const room = await data(D.room(code)), mine = room && (await data(D.member(code, me)));
+            if (!mine) return gone.push(code), null; // قراءة نجحت وقالت: لا غرفة أو لست فيها
             return roomSummary(unpackRoom(room), mine, await countOf(D.members(code)));
-          } catch {
-            return null;
+          } catch (e) {
+            if (e?.code === "permission-denied") return null;
+            throw e; // انقطاع أو ضغط: تبقى القائمة المحفوظة كما هي ولا يُمسح منها شيء
           }
         }),
       )
     ).filter(Boolean);
-    const live = rooms.map((r) => r.code);
-    if (live.length !== codes.length) updateDoc(D.user(me), { rooms: live }).catch(() => {});
+    if (gone.length) updateDoc(D.user(me), { rooms: arrayRemove(...gone) }).catch(() => {});
     return { user: publicUser(fresh), rooms, mustChange: !!fresh.mustChange, isSiteAdmin: (await siteAdmins()).includes(me) };
   }
   if (a === "me" && !b && M === "PUT") {
     const displayName = str(inp.displayName, 60);
     if (!displayName) fail(400, "اكتب اسمك");
     await updateDoc(D.user(me), { displayName });
+    await Promise.all(((await data(D.user(me)))?.rooms || []).map((c) => updateDoc(D.member(c, me), { displayName }).catch(() => {}))); // يظهر الاسم الجديد في غرفه مباشرة
     user.displayName = displayName;
     return { user: publicUser(user) };
   }
@@ -897,7 +897,7 @@ async function route(path, M, inp) {
       const all = room.schedule.every((x) => done.has(x.date));
       if (all && !mine.finishedAt) next.finishedAt = Date.now();
       if (!all) next.finishedAt = null;
-      await setDoc(D.member(code, me), next);
+      await updateDoc(D.member(code, me), { done: inp.done ? arrayUnion(...dates) : arrayRemove(...dates), updatedAt: next.updatedAt, displayName: next.displayName, finishedAt: next.finishedAt ?? null });
       return { done: next.done, finishedAt: next.finishedAt ?? null };
     }
     // تأجيل القراءة الفردية: تُنقل الأوراد الباقية إلى موعد بعيد، فلا تتأخر ولا يصل لها تذكير. ثم تعود من يوم يختاره القارئ
@@ -952,13 +952,13 @@ async function route(path, M, inp) {
         const opts = [...new Set((Array.isArray(inp.opts) ? inp.opts : []).map((x) => str(x, 90)).filter(Boolean))].slice(0, 6);
         const until = String(inp.until || "");
         if (opts.length < 2) fail(400, "اكتب خيارين على الأقل");
-        if (!DATE_RE.test(until) || until < todayUTC()) fail(400, "اختر يوماً قادماً لإغلاق التصويت");
+        if (!DATE_RE.test(until) || until < todayISO()) fail(400, "اختر يوماً قادماً لإغلاق التصويت");
         item = { ...base, kind: "poll", text: str(inp.text, 140) || "ماذا نقرأ بعد هذا الكتاب؟", opts, until };
       } else {
         const re = String(inp.re || "").slice(0, 140), of = (await data(D.notes(code, fromUk(re.split(".")[0] || ""))))?.items?.find((n) => n.id === re);
         if (of?.kind !== (inp.kind === "vote" ? "poll" : "meet")) fail(404, inp.kind === "vote" ? "حُذف هذا التصويت" : "أُلغي هذا اللقاء");
         const v = Math.round(Number(inp.v));
-        if (inp.kind === "vote" && (of.closed || of.until < todayUTC())) fail(400, "أُغلق التصويت");
+        if (inp.kind === "vote" && (of.closed || of.until < todayISO())) fail(400, "أُغلق التصويت");
         if (!(v >= 0 && v < (inp.kind === "vote" ? of.opts.length : 2))) fail(400, "اختيار غير صالح");
         rec.items = rec.items.filter((n) => !(n.kind === inp.kind && n.re === re)); // يُستبدل الصوت السابق
         item = { ...base, kind: inp.kind, re, v };
@@ -974,7 +974,7 @@ async function route(path, M, inp) {
       const owner = fromUk(d.split(".")[0] || ""), rec = await data(D.notes(code, owner));
       const n = rec?.items?.find((x) => x.id === d && x.kind === "poll");
       if (!n) fail(404, "حُذف هذا التصويت");
-      n.closed = todayUTC();
+      n.closed = todayISO();
       await setDoc(D.notes(code, owner), rec);
       return { ok: true, closed: n.closed };
     }
@@ -1195,11 +1195,11 @@ async function route(path, M, inp) {
       const dd = inp.data;
       if (!dd || typeof dd !== "object" || dd.v !== 1) fail(400, "بيانات غير صالحة");
       const json = JSON.stringify(dd);
-      if (json.length > 800_000) fail(413, "بيانات المتابعة كبيرة جداً");
+      if (new TextEncoder().encode(json).length > 1_000_000) fail(413, "بيانات المتابعة كبيرة جداً");
       const res = await runTransaction(fs, async (tx) => {
         const s = await tx.get(D.track(me));
         const cur = s.exists() ? s.data() : null;
-        if (cur && Number(cur.rev) > Number(dd.rev)) return { conflict: cur };
+        if (cur && (inp.base == null ? Number(cur.rev) > Number(dd.rev) : Number(cur.rev) !== Number(inp.base))) return { conflict: cur };
         tx.set(D.track(me), JSON.parse(json));
         return { ok: true };
       });

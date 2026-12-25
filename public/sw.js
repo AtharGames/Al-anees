@@ -1,6 +1,6 @@
 // عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
-const VERSION = "anees-v32";
-const SHELL = ["./", "app.js?v=32", "styles.css?v=32", "splash.css?v=32", "splash.js?v=32", "content.js?v=32", "art.js?v=32", "schedule.js?v=32", "track.js?v=32", "track-content.js?v=32", "notify.js?v=32", "showcase.js?v=32", "widget-page.js?v=32", "widget.js?v=32", "notify-rules.js?v=32", "backend.js?v=32", "motion.css?v=32", "track.css?v=32", "intro.js?v=32", "intro.css?v=32", "reading.js?v=32", "insights.js?v=32", "gather.js?v=32", "insights.css?v=32", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "brand/logo.svg", "brand/word.svg", "sfx/splash.mp3", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
+const VERSION = "anees-v33";
+const SHELL = ["./", "app.js?v=33", "styles.css?v=33", "splash.css?v=33", "splash.js?v=33", "content.js?v=33", "art.js?v=33", "schedule.js?v=33", "track.js?v=33", "track-content.js?v=33", "notify.js?v=33", "showcase.js?v=33", "widget-page.js?v=33", "widget.js?v=33", "notify-rules.js?v=33", "backend.js?v=33", "motion.css?v=33", "track.css?v=33", "intro.js?v=33", "intro.css?v=33", "reading.js?v=33", "insights.js?v=33", "gather.js?v=33", "insights.css?v=33", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "brand/logo.svg", "brand/word.svg", "sfx/splash.mp3", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).catch(() => {}));
@@ -8,7 +8,7 @@ self.addEventListener("install", (e) => {
 });
 
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION && k !== "anees-books").map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", (e) => {
@@ -17,7 +17,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin === location.origin && url.pathname.startsWith("/api/")) return; // البيانات دائماً من الشبكة
   // الخطوط: من الذاكرة أولاً
-  if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+  if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname) || url.href.startsWith("https://www.gstatic.com/firebasejs/")) {
     e.respondWith(
       caches.open(VERSION).then(async (c) => {
         const hit = await c.match(req);
@@ -40,7 +40,7 @@ self.addEventListener("fetch", (e) => {
     // no-cache: يسأل الخادم عن النسخة الأحدث، فلا تختلط ملفات إصدارين
     (req.mode === "navigate" ? fetch(req) : fetch(req.url, { cache: "no-cache", credentials: "same-origin" }))
       .then((res) => {
-        if (res.ok) caches.open(VERSION).then((c) => c.put(req, res.clone()));
+        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {}); } // تُنسخ قبل أن يقرأها المتصفح
         return res;
       })
       .catch(async () => (await caches.match(req)) || (req.mode === "navigate" ? caches.match("./") : Response.error())),

@@ -191,7 +191,7 @@ function remind(username, rec, nowDate) {
   const same = rec.trk && rec.trk.date === L.date, sent = same ? (rec.trk.sent || []).slice() : [], before = sent.length;
   let out = [];
   if (needRooms(N, L, sent)) {
-    const rooms = myRooms(username);
+    const rooms = myRooms(username, rec.tz);
     out = readDue(N, rooms, L, sent, QUOTES).concat(weekDue(T, N, rooms, L, sent));
   }
   if (T) out = out.concat(trackDue(T, N, L, sent, QUOTES));
@@ -201,11 +201,11 @@ function remind(username, rec, nowDate) {
   for (const p of out) n += sendAll(username, rec, finishPayload(N, p));
   return n;
 }
-function myRooms(username) {
+function myRooms(username, tz) {
   const u = fsGet("users/" + username), out = [];
   for (const code of (u && u.rooms) || []) {
     const room = fsGet("rooms/" + code), mem = room && fsGet("rooms/" + code + "/members/" + username);
-    if (room && mem) out.push({ code, name: room.name, schedule: room.schedule || [], done: mem.done || [] });
+    if (room && mem) out.push({ code, name: room.name, schedule: room.schedule || [], done: mem.done || [], since: mem.joinedAt ? localHM(tz || "Asia/Riyadh", new Date(mem.joinedAt)).date : "" });
   }
   return out;
 }
@@ -271,7 +271,7 @@ function tailQuote(N, bank, date) {
 // هل حان وقت يحتاج قراءة الغرف؟ حتى لا يقرأها المرسل كل عشر دقائق بلا حاجة
 const readTimes = (N) => (N.read.on ? [N.read.time, N.read.again].filter((t, i, l) => t && l.indexOf(t) === i) : []);
 const needRooms = (N, L, sent) => !notifyOff(N, L) && (readTimes(N).some((t) => nIn(t, L.min) && !sent.includes("r:" + t)) || (N.week.on && N.week.day === L.wd && nIn(N.week.time, L.min) && !sent.includes("w")));
-// rooms: [{ code, name, schedule: [{ date, from, to }], done: [تواريخ] }]
+// rooms: [{ code, name, schedule: [{ date, from, to }], done: [تواريخ], since: يوم الانضمام }]
 function readDue(N, rooms, L, sent, bank) {
   const out = [];
   if (notifyOff(N, L)) return out;
@@ -282,7 +282,7 @@ function readDue(N, rooms, L, sent, bank) {
     const due = on.map((r) => ({ r, e: (r.schedule || []).find((d) => d.date === L.date) })).filter((x) => x.e && !(x.r.done || []).includes(L.date));
     if (!due.length) continue;
     // كم ورداً متتالياً فاته قبل اليوم؟ من قرأ في غرفة واحدة لا يُعدّ منقطعاً
-    const missed = Math.min.apply(null, due.map(({ r }) => { let n = 0; for (const d of (r.schedule || []).filter((x) => x.date < L.date).sort((a, b) => (a.date < b.date ? 1 : -1))) { if ((r.done || []).includes(d.date)) break; n++; } return n; }));
+    const missed = Math.min.apply(null, due.map(({ r }) => { let n = 0; for (const d of (r.schedule || []).filter((x) => x.date < L.date && x.date >= (r.since || "")).sort((a, b) => (a.date < b.date ? 1 : -1))) { if ((r.done || []).includes(d.date)) break; n++; } return n; }));
     if (N.ease.on && missed >= N.ease.after) {
       if (t !== N.read.time || (missed - N.ease.after) % 7) continue;
       out.push({ title: "كتابك ينتظرك", body: "افتح وِرد اليوم وابدأ منه، وما فات نوزّعه على أيام خفيفة.", url: due.length === 1 ? "#/room/" + due[0].r.code : "#/", tag: "anees-daily" });
