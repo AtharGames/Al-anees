@@ -1,5 +1,5 @@
 // حصيلتي: تقويم القراءة وأرقامها. ودفتر الفوائد: ما دوّنه القارئ في كتبه كلها، ومراجعته على فترات تتباعد كلما ثبت
-import { ic, pic } from "./art.js?v=34";
+import { ic, pic } from "./art.js?v=35";
 export function createInsights(K) {
   const { $, $$, esc, LS, S, I, app, state, api, toast, openModal, confirmBox, copyText, setBusy, topbar, footer, navBar, tracker, sfx, hijri, D, num, plural, pagesWord, daysWord, mins, WEEKDAYS, fWeekday, fFull, fDayMonth, fMonth } = K;
   const wd = (d) => S.fromISO(d).getDay(), today = () => S.todayISO(), T = () => tracker.cfg.get();

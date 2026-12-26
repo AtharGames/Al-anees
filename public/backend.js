@@ -9,9 +9,11 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc,
   collection, getDocs, query, where, runTransaction, writeBatch, getCountFromServer, arrayUnion, arrayRemove, limit,
+  onSnapshot, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-import { resumeDates, addDays, todayISO, sinceOf } from "./schedule.js?v=34";
+import { resumeDates, addDays, todayISO, sinceOf } from "./schedule.js?v=35";
+import { alarmKey } from "./notify-rules.js?v=35";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAwSljoWldft1xC3_mGoCR7POkQraZr7wg",
@@ -212,10 +214,9 @@ const cleanCode = (c) => {
 async function loadRoom(code) {
   const room = await data(D.room(code)).catch((e) => (e.code === "permission-denied" ? fail(404, "لا توجد غرفة بهذا الرمز") : Promise.reject(e)));
   if (!room) fail(404, "لا توجد غرفة بهذا الرمز");
-  room.admins ??= [];
-  room.banned ??= [];
-  return room;
+  return fillRoom(room);
 }
+const fillRoom = (room) => ({ ...room, admins: room.admins ?? [], banned: room.banned ?? [] });
 const loadMembers = async (code) => (await getDocs(D.members(code))).docs.map((d) => d.data());
 const countOf = async (col) => {
   try {
@@ -347,7 +348,9 @@ async function removeMember(code, target) {
 
 const benefits = (items) => items.filter((n) => !n.kind).length; // الأسئلة واللقاءات والتصويت لا تُعدّ في الفوائد
 async function loadNotes(code) {
-  const [ns, ls] = await Promise.all([getDocs(D.notesCol(code)), getDocs(D.likesCol(code))]);
+  return notesOf(...(await Promise.all([getDocs(D.notesCol(code)), getDocs(D.likesCol(code))])));
+}
+function notesOf(ns, ls) {
   const likes = {};
   for (const d of ls.docs) for (const id of d.data().ids || []) (likes[id] ??= []).push(d.id);
   const notes = [];
@@ -358,6 +361,38 @@ async function loadNotes(code) {
   notes.sort((a, b) => b.createdAt - a.createdAt);
   return notes;
 }
+
+/* ============ الغرفة المفتوحة ============ */
+// ما دام القارئ في غرفته يصلنا ما تغيّر فيها فقط، بدل قراءة أعضائها وفوائدها كلها كل 25 ثانية (كل وثيقة تُقرأ تُحسب من الحد اليومي).
+// التحديث التلقائي يقرأ من هنا إذا اكتمل، وإلا قرأ من الخادم كالمعتاد
+let live = null, liveSeq = 0;
+export function unwatchRoom() {
+  liveSeq++;
+  live?.stop();
+  live = null;
+}
+export async function watchRoom(code) {
+  if (live?.code === code) return;
+  unwatchRoom();
+  const seq = liveSeq, m = await current(), isSite = (await siteAdmins()).includes(m?.username);
+  if (!m || seq !== liveSeq) return; // غادر الغرفة قبل أن نبدأ
+  const w = { code, me: m.username, isSite, got: {}, fresh: {}, off: [], stop: () => w.off.splice(0).forEach((f) => f()) };
+  const drop = () => { w.stop(); if (live === w) live = null; };
+  for (const [k, ref] of [["room", D.room(code)], ["members", D.members(code)], ["notes", D.notesCol(code)], ["likes", D.likesCol(code)]])
+    w.off.push(onSnapshot(ref, { includeMetadataChanges: true }, (s) => { w.got[k] = s; if (!s.metadata.fromCache) w.fresh[k] = true; }, drop));
+  live = w;
+}
+// ما وصل من الغرفة إن اكتمل من الخادم، وإلا null. من أُزيل من الغرفة يعود إلى القراءة المعتادة فتُمنع عنه
+function liveRoom(code, me) {
+  const w = live;
+  if (w?.code !== code || w.me !== me || Object.keys(w.fresh).length < 4) return null;
+  const members = w.got.members.docs.map((d) => d.data()), room = w.got.room.exists() && w.got.room.data(), mine = members.find((x) => x.username === me) || null;
+  if (!room || (!mine && !w.isSite)) return unwatchRoom(), null;
+  return { room: fillRoom(room), members, mine, isSite: w.isSite, notes: () => notesOf(w.got.notes, w.got.likes) };
+}
+// صفحة في الخلفية دقيقة كاملة لا تحتاج المتابعة، وتُستأنف مع أول تحديث بعد عودة القارئ
+let hideT = 0;
+document.addEventListener("visibilitychange", () => { clearTimeout(hideT); if (document.hidden) hideT = setTimeout(unwatchRoom, 60_000); });
 
 /* ============ كتب تراث (ملفات ثابتة) ============ */
 const bookCache = new Map();
@@ -678,6 +713,7 @@ async function route(path, M, inp) {
   }
 
   /* ---------- الإشعارات ---------- */
+  // sAt: متى غيّر القارئ أجهزته أو مواعيده، بتوقيت الخادم. به يعرف مرسل التذكيرات ما يقرؤه من جديد
   if (a === "push") {
     const rec = await data(D.push(me));
     if (b === "status") return { exists: !!rec, enabled: !!rec?.enabled, readOn: rec ? rec.readOn !== false : false, hour: rec?.hour ?? 20, devices: rec?.subs?.length || 0, available: !!(await vapidKey()) };
@@ -693,7 +729,7 @@ async function route(path, M, inp) {
       r.tz = str(inp.tz, 60) || "Asia/Riyadh";
       r.enabled = true;
       delete r.lastSent;
-      await setDoc(D.push(me), r);
+      await setDoc(D.push(me), { ...r, sAt: serverTimestamp() });
       return { ok: true };
     }
     if (b === "settings") {
@@ -701,14 +737,14 @@ async function route(path, M, inp) {
       if (inp.hour !== undefined) { rec.hour = Math.min(23, Math.max(0, int(inp.hour))); delete rec.lastSent; }
       if (inp.enabled !== undefined) rec.enabled = !!inp.enabled;
       if (inp.readOn !== undefined) rec.readOn = !!inp.readOn;
-      await setDoc(D.push(me), rec);
+      await setDoc(D.push(me), { ...rec, sAt: serverTimestamp() });
       return { ok: true };
     }
     if (b === "unsubscribe") {
       if (rec) {
         rec.subs = (rec.subs || []).filter((s) => s.endpoint !== inp.endpoint);
         if (!rec.subs.length) rec.enabled = false;
-        await setDoc(D.push(me), rec);
+        await setDoc(D.push(me), { ...rec, sAt: serverTimestamp() });
       }
       return { ok: true };
     }
@@ -803,11 +839,11 @@ async function route(path, M, inp) {
     return { room: { ...roomSummary(room, null, count), locked: !!room.locked } };
   }
   if (a === "rooms" && b) {
-    const code = cleanCode(b);
-    const isSite = (await siteAdmins()).includes(me);
-    const mine = await data(D.member(code, me)).catch(() => null);
+    const code = cleanCode(b), now = M === "GET" ? liveRoom(code, me) : null;
+    const isSite = now ? now.isSite : (await siteAdmins()).includes(me);
+    const mine = now ? now.mine : await data(D.member(code, me)).catch(() => null);
     if (!mine && !isSite) fail(403, "لست عضواً في هذه الغرفة — ادخلها بالرمز أولاً");
-    const room = unpackRoom(await loadRoom(code));
+    const room = unpackRoom(now ? now.room : await loadRoom(code));
     const isMember = !!mine;
     const needMember = () => !isMember && fail(403, "انضم إلى الغرفة أولاً");
     const isOwner = room.owner === me || isSite;
@@ -816,7 +852,7 @@ async function route(path, M, inp) {
     const save = (patch) => updateDoc(D.room(code), { ...patch, updatedAt: Date.now() });
 
     if (!c && M === "GET") {
-      const members = await loadMembers(code);
+      const members = now ? now.members : await loadMembers(code);
       room.coverV = room.cover || null;
       return {
         room,
@@ -934,7 +970,7 @@ async function route(path, M, inp) {
       await updateDoc(D.user(me), { rooms: arrayRemove(code) });
       return { ok: true };
     }
-    if (c === "notes" && !d && M === "GET") return { notes: await loadNotes(code) };
+    if (c === "notes" && !d && M === "GET") return { notes: now ? now.notes() : await loadNotes(code) };
     // لقاء الغرفة والتصويت: يكتبهما المشرف في مستنده، والحضور والصوت في مستند صاحبهما، فلا يكتب أحد عن غيره
     if (c === "notes" && !d && M === "POST" && ["meet", "poll", "rsvp", "vote"].includes(inp.kind)) {
       needMember();
@@ -1190,7 +1226,9 @@ async function route(path, M, inp) {
   }
 
   if (a === "track") {
-    if (M === "GET") return { data: await data(D.track(me)) };
+    // sAt لمرسل التذكيرات وحده، ولا يدخل في نسخة القارئ
+    const own = (d) => { if (d) delete d.sAt; return d; };
+    if (M === "GET") return { data: own(await data(D.track(me))) };
     if (M === "PUT") {
       const dd = inp.data;
       if (!dd || typeof dd !== "object" || dd.v !== 1) fail(400, "بيانات غير صالحة");
@@ -1199,8 +1237,9 @@ async function route(path, M, inp) {
       const res = await runTransaction(fs, async (tx) => {
         const s = await tx.get(D.track(me));
         const cur = s.exists() ? s.data() : null;
-        if (cur && (inp.base == null ? Number(cur.rev) > Number(dd.rev) : Number(cur.rev) !== Number(inp.base))) return { conflict: cur };
-        tx.set(D.track(me), JSON.parse(json));
+        if (cur && (inp.base == null ? Number(cur.rev) > Number(dd.rev) : Number(cur.rev) !== Number(inp.base))) return { conflict: own(cur) };
+        const next = JSON.parse(json), same = cur?.sAt?.toMillis && alarmKey(cur) === alarmKey(next);
+        tx.set(D.track(me), { ...next, sAt: same ? cur.sAt : serverTimestamp() });
         return { ok: true };
       });
       if (res.conflict) { const er = new HttpError(409, "نسخة أحدث"); er.data = res.conflict; throw er; }

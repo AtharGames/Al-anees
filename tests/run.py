@@ -24,7 +24,7 @@ def static():
     out('ملفات العمل دون اتصال', [f'{u} غير موجود' for u in shell if u != './' and not (PUB / u.split('?')[0]).exists()]
         + [f'{f} غير محفوظ في sw.js' for _, f, _ in refs if f not in {u.split('?')[0] for u in shell} and f != 'sw.js'])
     r = subprocess.run(['node', '--test', *map(str, (ROOT / 'tests').glob('*.test.mjs'))], cwd=ROOT, capture_output=True, text=True)
-    out("حساب الأوراد والمزامنة بين جهازين", re.findall(r'^\s*not ok \d+ - (.+)$', r.stdout, re.M) or re.findall(r'✖ (.+?) \(', r.stdout) or (['node --test فشل'] if r.returncode else []))
+    out("حساب الأوراد والمزامنة بين جهازين ومرسل التذكيرات", re.findall(r'^\s*not ok \d+ - (.+)$', r.stdout, re.M) or re.findall(r'✖ (.+?) \(', r.stdout) or (['node --test فشل'] if r.returncode else []))
 
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
