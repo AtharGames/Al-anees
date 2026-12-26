@@ -27,6 +27,7 @@
 | `public/backend.js` | طبقة البيانات: تخاطب Firebase من المتصفح |
 | `public/schedule.js` | حساب الأوراد والإجازات والسابق منها |
 | `public/content.js` و`track-content.js` | الأقوال والأبيات بمصادرها |
+| `public/visits.js` | عدّاد الزيارات (Google Analytics بنفس حساب أثَر): يحسب فتح التطبيق فقط، بلا رمز غرفة ولا بيان قارئ. فحصه `tests/visits.py` |
 | `public/sw.js` | يحفظ نسخة للعمل دون اتصال ويحدّث التطبيق المثبّت |
 | `firestore.rules` | قواعد قراءة البيانات وكتابتها |
 | `reminders/apps-script/` | مرسل التذكيرات على Google Apps Script |

@@ -11,7 +11,7 @@ import {
   collection, getDocs, query, where, runTransaction, writeBatch, getCountFromServer, arrayUnion, arrayRemove, limit,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-import { resumeDates, addDays, todayISO, sinceOf } from "./schedule.js?v=33";
+import { resumeDates, addDays, todayISO, sinceOf } from "./schedule.js?v=34";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAwSljoWldft1xC3_mGoCR7POkQraZr7wg",
