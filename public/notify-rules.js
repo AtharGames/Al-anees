@@ -28,6 +28,29 @@ export function notifyPrefs(raw, rec) {
 export const notifyPaused = (N, ms) => N.pause === -1 || N.pause > ms;
 export const notifyOff = (N, L) => notifyPaused(N, L.ms) || !N.days.includes(L.wd);
 
+/* ---------- مواعيد القارئ ---------- */
+// كل موعد { k: مفتاحه في sent، t: وقته، w: يومه إن كان أسبوعياً }. يحفظها المرسل فلا يقرأ وثائق القارئ إلا حين يحين أحدها.
+// كل تذكير جديد في readDue أو trackDue أو weekDue يُضاف هنا بالمفتاح نفسه، وإلا لم يصل
+export function alarmsOf(T, N) {
+  const l = readTimes(N).map((t) => ({ k: "r:" + t, t }));
+  if (N.week.on) l.push({ k: "w", t: N.week.time, w: N.week.day });
+  if (!T) return l;
+  if (N.habits) for (const h of T.habits || []) if (!h.archivedAt) for (const x of habitTimes(h)) l.push({ k: "h:" + h.id + ":" + x.t + (x.p >= 0 ? ":" + x.p : ""), t: x.t });
+  for (const r of (T.settings && T.settings.reminders) || []) if (r.on !== false) l.push({ k: "d:" + r.id, t: r.time });
+  if (N.goals.on) l.push({ k: "g", t: N.goals.time });
+  if (N.quote.on) for (const t of N.quote.times || []) l.push({ k: "q:" + t, t });
+  return l;
+}
+// هل حان موعد لم يُرسل بعد؟ A: { pause, days, list }
+export const alarmDue = (A, L, sent) => !notifyOff(A, L) && A.list.some((x) => nIn(x.t, L.min) && (x.w === undefined || x.w === L.wd) && !sent.includes(x.k));
+// بصمة ما يضبطه القارئ من مواعيد: تتغير حين يغيّر موعداً، ولا تتغير حين ينجز عادة أو يكتب في يومه
+export function alarmKey(T) {
+  try {
+    const N = notifyPrefs(T && T.settings && T.settings.notify, {});
+    return JSON.stringify([N.pause, N.days, alarmsOf(T, N)]);
+  } catch { return NaN; } // لا يساوي نفسه، فتُعدّ متغيرة ولا يتعطل الحفظ
+}
+
 // أوقات تذكير العادة: قائمة { t: الوقت, p: رقم الخانة أو -1 }. وما ضُبط قديماً وقت واحد في remind
 export const habitTimes = (h) => (Array.isArray(h.reminds) ? h.reminds : h.remind ? [{ t: h.remind, p: -1 }] : []);
 

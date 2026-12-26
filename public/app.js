@@ -1,16 +1,16 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { ic, pic, medal } from "./art.js?v=34";
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=34";
-import * as S from "./schedule.js?v=34";
-import { createTracker } from "./track.js?v=34";
-import { createNotify } from "./notify.js?v=34";
-import { createIntro } from "./intro.js?v=34";
-import { createReading } from "./reading.js?v=34";
-import { createInsights } from "./insights.js?v=34";
-import { createGather, isGather } from "./gather.js?v=34";
-import { createWidget } from "./widget-page.js?v=34";
-import { createShowcase, SHOW } from "./showcase.js?v=34";
-import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind } from "./backend.js?v=34";
+import { ic, pic, medal } from "./art.js?v=35";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=35";
+import * as S from "./schedule.js?v=35";
+import { createTracker } from "./track.js?v=35";
+import { createNotify } from "./notify.js?v=35";
+import { createIntro } from "./intro.js?v=35";
+import { createReading } from "./reading.js?v=35";
+import { createInsights } from "./insights.js?v=35";
+import { createGather, isGather } from "./gather.js?v=35";
+import { createWidget } from "./widget-page.js?v=35";
+import { createShowcase, SHOW } from "./showcase.js?v=35";
+import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind, watchRoom, unwatchRoom } from "./backend.js?v=35";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -707,6 +707,7 @@ function navigate(h) {
 }
 function router() {
   clearInterval(state.poll);
+  unwatchRoom();
   $("#modal-root").innerHTML = "";
   actions = {};
   const [path, query] = (location.hash.slice(1) || "/").split("?");
@@ -1375,6 +1376,8 @@ async function renderRoom(code) {
   drawRoom(true);
   loadNotes(true);
   if (state.demo) return;
+  const watch = () => live() && watchRoom(code).catch(() => {});
+  watch();
   state.poll = setInterval(async () => {
     if (document.hidden || $("#modal-root").innerHTML || !location.hash.includes(code)) return;
     if (document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName)) return;
@@ -1382,6 +1385,7 @@ async function renderRoom(code) {
       const changed = await loadRoom(code);
       const notesChanged = await loadNotes(false);
       if (changed || notesChanged) drawRoom(false);
+      watch();
     } catch {}
   }, 25000);
 }
