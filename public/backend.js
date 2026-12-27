@@ -12,8 +12,8 @@ import {
   onSnapshot, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-import { resumeDates, addDays, todayISO, sinceOf } from "./schedule.js?v=35";
-import { alarmKey } from "./notify-rules.js?v=35";
+import { resumeDates, addDays, todayISO, sinceOf } from "./schedule.js?v=36";
+import { alarmKey } from "./notify-rules.js?v=36";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAwSljoWldft1xC3_mGoCR7POkQraZr7wg",
