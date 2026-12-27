@@ -1,6 +1,6 @@
 // عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
-const VERSION = "anees-v35";
-const SHELL = ["./", "app.js?v=35", "styles.css?v=35", "splash.css?v=35", "splash.js?v=35", "visits.js?v=35", "content.js?v=35", "art.js?v=35", "schedule.js?v=35", "track.js?v=35", "track-content.js?v=35", "notify.js?v=35", "showcase.js?v=35", "widget-page.js?v=35", "widget.js?v=35", "notify-rules.js?v=35", "backend.js?v=35", "motion.css?v=35", "track.css?v=35", "intro.js?v=35", "intro.css?v=35", "reading.js?v=35", "insights.js?v=35", "gather.js?v=35", "insights.css?v=35", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "brand/logo.svg", "brand/word.svg", "sfx/splash.mp3", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
+const VERSION = "anees-v36";
+const SHELL = ["./", "app.js?v=36", "styles.css?v=36", "splash.css?v=36", "splash.js?v=36", "visits.js?v=36", "content.js?v=36", "art.js?v=36", "schedule.js?v=36", "track.js?v=36", "track-content.js?v=36", "notify.js?v=36", "showcase.js?v=36", "widget-page.js?v=36", "widget.js?v=36", "notify-rules.js?v=36", "backend.js?v=36", "motion.css?v=36", "track.css?v=36", "intro.js?v=36", "intro.css?v=36", "reading.js?v=36", "insights.js?v=36", "gather.js?v=36", "insights.css?v=36", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "brand/logo.svg", "brand/word.svg", "sfx/splash.mp3", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).catch(() => {}));
