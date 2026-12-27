@@ -1,6 +1,6 @@
 // عامل الخدمة للأنِيس: تشغيل دون اتصال للواجهة + استقبال إشعارات التذكير
-const VERSION = "anees-v36";
-const SHELL = ["./", "app.js?v=36", "styles.css?v=36", "splash.css?v=36", "splash.js?v=36", "visits.js?v=36", "content.js?v=36", "art.js?v=36", "schedule.js?v=36", "track.js?v=36", "track-content.js?v=36", "notify.js?v=36", "showcase.js?v=36", "widget-page.js?v=36", "widget.js?v=36", "notify-rules.js?v=36", "backend.js?v=36", "motion.css?v=36", "track.css?v=36", "intro.js?v=36", "intro.css?v=36", "reading.js?v=36", "insights.js?v=36", "gather.js?v=36", "insights.css?v=36", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "brand/logo.svg", "brand/word.svg", "sfx/splash.mp3", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
+const VERSION = "anees-v37";
+const SHELL = ["./", "app.js?v=37", "styles.css?v=37", "splash.css?v=37", "splash.js?v=37", "visits.js?v=37", "content.js?v=37", "art.js?v=37", "schedule.js?v=37", "track.js?v=37", "track-content.js?v=37", "notify.js?v=37", "showcase.js?v=37", "widget-page.js?v=37", "widget.js?v=37", "notify-rules.js?v=37", "backend.js?v=37", "motion.css?v=37", "track.css?v=37", "intro.js?v=37", "intro.css?v=37", "reading.js?v=37", "insights.js?v=37", "gather.js?v=37", "garden.js?v=37", "garden-map.js?v=37", "garden.css?v=37", "insights.css?v=37", "favicon.svg", "manifest.webmanifest", "icons/icon-192.png", "brand/mark.svg", "brand/logo.svg", "brand/word.svg", "sfx/splash.mp3", "sfx/tick.mp3", "sfx/stamp.mp3", "sfx/page.mp3", "sfx/slide.mp3"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).catch(() => {}));
@@ -31,7 +31,7 @@ self.addEventListener("fetch", (e) => {
   }
   if (url.origin !== location.origin) return;
   // أيقونات العادات لا تتغير إلا برقم جديد في رابطها: من الذاكرة أولاً
-  if (/\/pics\//.test(url.pathname)) {
+  if (/\/(pics|garden)\//.test(url.pathname)) {
     e.respondWith(caches.open(VERSION).then(async (c) => { const hit = await c.match(req); if (hit) return hit; const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res; }));
     return;
   }

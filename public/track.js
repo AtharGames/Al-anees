@@ -1,9 +1,10 @@
 // الأنِيس — المتابعة والإنتاجية: اليوم، العادات، الأهداف، السلسلة وتحدي التسعين، الرسائل
 // البيانات: مستند واحد لكل مستخدم، يُحفظ محلياً فوراً ويُزامَن مع الخادم بعد ثانية
-import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=36";
-import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=36";
-import { habitTimes, notifyPrefs } from "./notify-rules.js?v=36";
-import { fmtTime, alertsWord } from "./notify.js?v=36";
+import { TQ, CONTEXTS, TOPICS, HABIT_TEMPLATES, HABIT_GROUPS, PACKS, SLOTS, PHASES, TERMS, PRAYERS } from "./track-content.js?v=37";
+import { ic, pic, habitPic, picOf, PICS } from "./art.js?v=37";
+import { habitTimes, notifyPrefs } from "./notify-rules.js?v=37";
+import { fmtTime, alertsWord } from "./notify.js?v=37";
+import { createGarden, speciesOf } from "./garden.js?v=37";
 
 export function createTracker(K) {
   const { $, $$, esc, toast, openModal, confirmBox, topbar, navBar, footer, I, S, state, LS, sfx, hijri, fWeekday, fFull, app } = K;
@@ -14,6 +15,7 @@ export function createTracker(K) {
   const SHORT = ["أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"];
   const TABS = [
     ["today", "اليوم"],
+    ["garden", "البستان"],
     ["habits", "العادات"],
     ["goals", "الأهداف"],
     ["streak", "السلسلة"],
@@ -92,6 +94,7 @@ export function createTracker(K) {
       const p = out.days[d], q = n.days[d];
       out.days[d] = { ...p, ...q };
       if (p?.tasks && q.tasks) out.days[d].tasks = byId(q.tasks, p.tasks);
+      if (p?.foc && q.foc) out.days[d].foc = byId(q.foc, p.foc); // جلسات تركيز من جهازين في يوم واحد
     }
     if (Object.keys(gone).length) out.gone = gone;
     for (const k of LISTS) {
@@ -384,7 +387,7 @@ export function createTracker(K) {
     const p = $("#trk-panel");
     if (!p) return;
     const info = streakInfo();
-    p.innerHTML = { today: pToday, habits: pHabits, goals: pGoals, streak: pStreak, quotes: pQuotes }[tab](info);
+    p.innerHTML = { today: pToday, garden: () => G.html(), habits: pHabits, goals: pGoals, streak: pStreak, quotes: pQuotes }[tab](info);
     if (animate && !reduced()) {
       p.classList.remove("swap");
       void p.offsetWidth;
@@ -394,6 +397,7 @@ export function createTracker(K) {
     $$(".hm-grid, .ch-grid", p).forEach((g) => animate && !reduced() && g.classList.add("cells-in"));
     $$("[data-count]", p).forEach((el) => countUp(el, Number(el.dataset.count)));
     if (animate && !reduced()) $$(".trk-hero h2, .sb-n, .big-n", p).forEach((el, i) => { el.style.animationDelay = 120 + i * 60 + "ms"; el.classList.add("land"); });
+    if (tab === "garden") G.after(p);
     if (flash) {
       const el = p.querySelector(`[data-key="${flash}"]`);
       if (el) { el.classList.add("just"); burst(el.querySelector(".hchk") || el); }
@@ -429,6 +433,7 @@ export function createTracker(K) {
       </div>
       ${weekStrip(info)}
     </section>
+    ${G.peek()}
 
     <section class="trk-card">
       <div class="trk-title"><h3>عادات اليوم</h3><a class="tiny" href="#/track/habits">إدارة العادات</a></div>
@@ -1151,6 +1156,8 @@ export function createTracker(K) {
         if (full) afterDone(prev);
         return;
       }
+      case "gopen": return switchTab("garden");
+      case "gcells": return cellsModal(T.habits.find((y) => y.id === id), t, () => paint());
       case "fixday": return fixDay(b.dataset.d);
       case "hfix": return toggleDay(id, b.dataset.d);
       case "habinfo": return habitInfo(T.habits.find((h) => h.id === id));
@@ -1202,6 +1209,7 @@ export function createTracker(K) {
       case "hideq": { const on = T.hideQ.includes(id); T.hideQ = on ? T.hideQ.filter((y) => y !== id) : [...T.hideQ, id]; save(); paint(); return toast(on ? "عاد النص إلى المختارات" : "لن يظهر لك هذا النص، وتجده في «الموقوفة»"); }
       case "fav": T.fav = T.fav.includes(id) ? T.fav.filter((y) => y !== id) : [...T.fav, id]; save(); paint(); if (T.fav.includes(id)) { burst($(`[data-key="q:${id}"] .fav`)); sfx.sticker(); } return;
       case "delq": return confirmBox("حذف النص", "يُحذف من إضافاتك نهائياً. إن أردت ألا يظهر فقط فاختر «إيقاف».", "احذف").then((ok) => { if (!ok) return; T.hideQ = T.hideQ.filter((y) => y !== id); T.quotes = T.quotes.filter((q) => q.id !== id); T.fav = T.fav.filter((y) => y !== id); save(); paint(); });
+      default: G.act(b, () => paint());
     }
   }
   function onChange(e) {
@@ -1245,7 +1253,7 @@ export function createTracker(K) {
     return `<div class="card trk-home">
       <a class="th-top" href="#/track"><div class="th-flame ${info.cur ? "lit" : ""}">${I.fire}<b>${info.cur}</b></div>
       <div class="th-txt"><b>${hs.length ? (n === hs.length ? "أتممت عادات اليوم" : `عادات اليوم ${n} من ${hs.length}`) : "المتابعة والعادات"}</b><small>${info.back ? `بقي ${nDays(info.back.need)} وتعود سلسلتك` : hs.length ? (day(t).top ? esc(day(t).top) : info.cur ? `سلسلتك ${nDays(info.cur)}` : "سلسلتك تبدأ اليوم") : "ابدأ بعادة واحدة صغيرة"}</small></div>
-      <span class="th-go">${I.next}</span></a>
+      ${G.mini()}<span class="th-go">${I.next}</span></a>
       ${show.length ? `<div class="th-habits">${show.map((h) => `<button class="${val(h, t) ? "on" : ""}" data-act="habtick" data-id="${h.id}" aria-pressed="${!!val(h, t)}"><span class="th-pic">${habitPic(h, 72)}<i>${I.check}</i>${hasCells(h) && val(h, t) !== 1 ? `<small>${cellDone(h, t)}/${cellN(h)}</small>` : ""}</span><span>${esc(h.name)}</span></button>`).join("")}</div>` : ""}</div>`;
   }
   // تسجيل عادة من الرئيسية، وترجع true إن تمت
@@ -1292,6 +1300,48 @@ export function createTracker(K) {
     move(code, sched) { load(); const p = T.part?.[code]; if (!p) return; const e = sched.find((x) => x.from <= p.p && p.p < x.to); if (e) p.d = e.date; else delete T.part[code]; save(); },
     partOf(code, date) { load(); const p = T.part?.[code]; return p && p.d === date ? p.p : 0; },
   };
+  /* ============ البستان ============ */
+  // ما غُرس في حوض يوم: k رقم النبتة، sp نوعها، p نموها من 0 إلى 1، due من نصيب اليوم، ok احتُسبت
+  function plotOf(d) {
+    const x = day(d), now = d === today(), items = [], rd = readingOn(d), read = Object.values(T.sess || {}).some((l) => l.some((y) => y.d === d));
+    if (rd?.due || read) items.push({ k: "read", sp: "sidr", n: "ورد القراءة", p: rd?.done ? 1 : read ? 0.5 : 0, due: !!rd?.due, ok: !!rd?.done });
+    for (const h of T.habits) {
+      const v = val(h, d), wk = h.freq === "weekly";
+      if (wk ? !v : !(alive(h, d) && h.created <= d && onDay(h, d)) && !v) continue;
+      const cells = hasCells(h), c = cells ? cellDone(h, d) : h.qty ? cntOf(h, d) : 0, of = cells ? cellN(h) : h.qty ? h.qty.n : 0;
+      items.push({ k: "h:" + h.id, id: h.id, sp: speciesOf(picOf(h)), n: h.name, p: v === 1 ? 1 : Math.max(v, of ? Math.min(0.99, c / of) : 0), due: !wk && alive(h, d) && h.created <= d && onDay(h, d), ok: !!v, act: cells ? "gcells" : "hab", ...(of ? { c, of } : {}) });
+    }
+    if (x.top) items.push({ k: "top", sp: "ward", n: x.top, p: x.topDone ? 1 : 0, act: "topdone" });
+    for (const y of x.tasks || []) items.push({ k: "k:" + y.id, id: y.id, sp: "ward", n: y.t, p: y.done ? 1 : 0, act: "task" });
+    for (const f of x.foc || []) items.push({ k: f.id, sp: "lawz", n: f.n || "جلسة تركيز", p: Math.min(1, f.m / 25), m: f.m });
+    const sc = dayScore(d);
+    return { d, now, items, rest: !!x.rest, full: sc.total > 0 && sc.done === sc.total, on: committed(d), any: items.some((i) => i.p > 0) };
+  }
+  // إتمام ما كانت الجلسة لأجله، أو إضافة دقائقها إلى عادة تُعدّ بالدقائق
+  function markFromFocus(k, d, min = 0) {
+    load();
+    const prev = dayScore(d), id = k.slice(2), h = k.startsWith("h:") && T.habits.find((y) => y.id === id), x = dayW(d);
+    if (h && min) {
+      const c = Math.min(h.qty.n, cntOf(h, d) + min);
+      (h.cnt ||= {})[d] = c; h.log ||= {};
+      if (c >= h.qty.n) h.log[d] = 1; else if (c * 2 >= h.qty.n) h.log[d] = 0.5;
+    } else if (h) markDay(h, d, true);
+    else if (k === "top") x.topDone = true;
+    else { const y = x.tasks?.find((z) => z.id === id); if (y) y.done = true; }
+    save();
+    if (min) return;
+    tick(true);
+    repaint();
+    afterDone(prev);
+  }
+  const repaint = () => { if ($("#trk")) { load(); paint(); } else K.rerender?.(); };
+  const G = createGarden({
+    $, esc, LS, S, I, sfx, toast, openModal, state, hijri, today, plotOf, fixDay, canFix, save, share: K.share, monthName: K.monthName,
+    dayName: (d) => K.WEEKDAYS[wd(d)], dayW: (d) => { load(); return dayW(d); }, habits: () => T.habits, markHabit: markFromFocus, redraw: repaint,
+    days: () => { const t = today(), from = [T.created, ...T.habits.map((h) => h.created), ...T.habits.map((h) => Object.keys(h.log || {}).sort()[0])].filter(Boolean).sort()[0] || t, a = S.addDays(t, -1100), s = from < a ? a : from, n = Math.max(0, S.daysBetween(s, t)); return Array.from({ length: n + 1 }, (_, i) => S.addDays(s, i)); },
+    books: () => (state.rooms || []).filter((r) => !r.paused).map((r) => ({ code: r.code, title: r.book?.title || r.name, pct: r.myPercent })).sort((a, b) => (a.pct >= 100) - (b.pct >= 100) || b.pct - a.pct).slice(0, 12),
+  });
+  const garden = { shelf: () => { load(); return G.shelf(); }, chip: G.chip, paintTree: G.paintTree };
   // أيام القارئ الملتزمة هذا الأسبوع، لبطاقة آخر الأسبوع في الرئيسية
   const weekDays = () => { load(); const t = today(), s = weekStart(t); return Array.from({ length: 7 }, (_, i) => S.addDays(s, i)).filter((d) => d <= t && committed(d)).length; };
   // لصفحة التذكيرات: القراءة والحفظ في الوثيقة نفسها
@@ -1311,5 +1361,5 @@ export function createTracker(K) {
       g: T.goals.filter((g) => !g.done).map((g) => ({ n: g.title, p: goalProg(g).pct })).sort((a, b) => b.p - a.p).slice(0, 2),
     };
   }
-  return { cfg, widgetData, push: K.push, render, homeCard, tickHome, plans, sessions, weekDays, hasHabits: () => { load(); return T.habits.some((h) => !h.archivedAt); } };
+  return { cfg, widgetData, push: K.push, garden, render, homeCard, tickHome, plans, sessions, weekDays, hasHabits: () => { load(); return T.habits.some((h) => !h.archivedAt); } };
 }

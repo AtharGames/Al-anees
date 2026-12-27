@@ -1,16 +1,16 @@
 // الأنِيس — تطبيق متابعة القراءة الجماعية
-import { ic, pic, medal } from "./art.js?v=36";
-import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=36";
-import * as S from "./schedule.js?v=36";
-import { createTracker } from "./track.js?v=36";
-import { createNotify } from "./notify.js?v=36";
-import { createIntro } from "./intro.js?v=36";
-import { createReading } from "./reading.js?v=36";
-import { createInsights } from "./insights.js?v=36";
-import { createGather, isGather } from "./gather.js?v=36";
-import { createWidget } from "./widget-page.js?v=36";
-import { createShowcase, SHOW } from "./showcase.js?v=36";
-import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind, watchRoom, unwatchRoom } from "./backend.js?v=36";
+import { ic, pic, medal } from "./art.js?v=37";
+import { VERSES, QUOTES, CHEERS, TOPICS, pickDaily, dailyPair } from "./content.js?v=37";
+import * as S from "./schedule.js?v=37";
+import { createTracker } from "./track.js?v=37";
+import { createNotify } from "./notify.js?v=37";
+import { createIntro } from "./intro.js?v=37";
+import { createReading } from "./reading.js?v=37";
+import { createInsights } from "./insights.js?v=37";
+import { createGather, isGather } from "./gather.js?v=37";
+import { createWidget } from "./widget-page.js?v=37";
+import { createShowcase, SHOW } from "./showcase.js?v=37";
+import { call as backend, roomSummary, googleSignIn, googleRedirectResult, cancelProfile, authKind, watchRoom, unwatchRoom } from "./backend.js?v=37";
 
 /* ================= أدوات عامة ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -552,7 +552,7 @@ function leaveShow() {
 // بعد التسجيل يعود إلى الصفحة نفسها، إلا الغرفة التوضيحية فيعود إلى غرفه
 const afterHash = () => (location.hash.startsWith("#/room/") && state.demo ? "#/rooms" : location.hash);
 const SHOW_ACT = new Set(["meetics", "tab", "gotoTab", "filter", "nfilter", "badges", "report", "msg", "fincard", "read", "intro", "signin", "signup"]);
-const SHOW_T = new Set(["habinfo", "qf", "qmore", "copyq", "shareq"]);
+const SHOW_T = new Set(["habinfo", "qf", "qmore", "copyq", "shareq", "gplant", "gview", "gmon", "gzoom", "gopen"]);
 const SHOW_WHY = [
   [/^(add|share|copycode|lock|duties|kick|member|csv|unban|ask|join)$/, "سجّل حسابك لتنشئ غرفتك وتدعو صحبتك برمزها"],
   [/^(postnote|like|answer|sharenote|delnote)$/, "سجّل حسابك لتكتب فوائدك ويراها رفقتك"],
@@ -561,6 +561,7 @@ const SHOW_WHY = [
   [/goal|^ginc$|^gdec$|^step$/, "سجّل حسابك لتكتب أهدافك وتراها تتقدم"],
   [/^ch(new|edit|reset)$/, "سجّل حسابك لتبدأ تحدي التسعين يوماً"],
   [/^(newhab|pickadd|pickopen|pack|tpl|edithab)$/, "سجّل حسابك لتختار عاداتك وتتابعها كل يوم"],
+  [/^(focus|gshare)$/, "سجّل حسابك ليبدأ بستانك وينمو مع إنجازك"],
   [/^widget$/, "سجّل حسابك ليصل وردك وعاداتك إلى شاشتك الرئيسية"],
   [/^(newq|editq|hideq|fav|delq)$/, "سجّل حسابك لتحفظ ما يعجبك من المختارات"],
 ];
@@ -659,6 +660,9 @@ const tracker = createTracker({
   },
   demoNote: (k) => demoNote(k), demoEnd: (k) => demoEnd(k),
   changed: () => widget.queue(),
+  share: (o) => insights.shareCard(o), rerender: () => insights.redrawHome(),
+  // اسم الشهر الميلادي وما يقابله بالهجري
+  monthName: (k) => { const [y, m] = k.split("-").map(Number), h = (d) => hijri(d).replace(/^\S+\s/, ""), a = h(`${k}-01`), b = h(`${k}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`); return [fMonth.format(D(`${k}-01`)), a === b ? a : `${a} – ${b}`]; },
 });
 const widget = createWidget({
   $, $$, esc, toast, confirmBox, topbar, navBar, footer, I, state, LS, sfx, app, tracker, api, copyText,
@@ -1214,7 +1218,7 @@ async function renderHome() {
       ${(rooms || []).filter((r) => r.wird?.day === t && r.wird.lateList).map((r) => { const v = planView(r.code, r.wird.lateList); return v ? planCard(r.code, rooms.length > 1 ? r.book?.title || r.name : "", v) : ""; }).join("")}
       ${gather.homeHTML()}
       ${catchupLine(rooms || [], t)}
-      ${reading.chip()}
+      ${reading.chip()}${tracker.garden.chip()}
       ${insights.homeLine()}
       ${weekendCard(rooms || [])}
       ${installBanner()}
@@ -3994,6 +3998,7 @@ async function renderBooks() {
         <button style="flex:1" class="${tab === "later" ? "on" : ""}" data-act="stab" data-t="later">أجّلته (${later.length})</button>` : ""}
       </div>
       ${list}
+      ${me ? tracker.garden.shelf() : ""}
     </main>${footer()}${navBar("books")}`;
   };
   actions = {

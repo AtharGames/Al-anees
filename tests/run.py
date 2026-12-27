@@ -40,7 +40,7 @@ def browser():
     keys = re.findall(r'key: "(\w+)"', (PUB / 'intro.js').read_text())
     # الصفحة، ونص لا بد أن يظهر فيها
     guest = [('', 'تصفّح المكتبة', 'home'), ('#/rooms', 'حلقة الأربعين', 'rooms'), ('#/room/MITHAL', 'حلقة الأربعين', 'room'), ('#/room/MAJLIS', 'مجلس السيرة', 'room-lead'),
-             ('#/track', '', 'track'), ('#/library', '', 'library'), ('#/widget', '', 'widget')]
+             ('#/track', '', 'track'), ('#/track/garden', 'حوض اليوم', 'garden'), ('#/library', '', 'library'), ('#/widget', '', 'widget')]
     def route(r):
         u = r.request.url
         if u.startswith(base): return r.continue_()

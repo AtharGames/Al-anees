@@ -28,13 +28,16 @@ export function createReading(K) {
     el.className = "ses"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "جلسة قراءة");
     const pace = tracker.sessions.pace(s.code), n = s.to - s.from + 1;
     el.innerHTML = `<div class="ses-in"><small>جلسة قراءة</small><h2>${esc(s.title)}</h2><p>ص ${s.from} – ${s.to}، ${pagesWord(n)}${pace ? `، تأخذ منك نحو ${mins(n * pace)}` : ""}</p>
+        <div class="ses-tree"></div>
         <div class="ses-t" role="timer" aria-live="off">${clock(secs(s))}</div>
         <button type="button" class="btn btn-gold btn-block" data-s="end">أنهيت القراءة</button>
         <div class="row" style="justify-content:center;gap:8px"><button type="button" class="ses-b" data-s="pause"></button><button type="button" class="ses-b" data-s="hide">العودة للتطبيق</button><button type="button" class="ses-b" data-s="drop">إلغاء</button></div></div>`;
     document.body.appendChild(el);
     document.documentElement.classList.add("intro-on");
+    // سدرة تنمو مع القراءة، وتكتمل حين يمضي ما يأخذه الوِرد عادةً
+    const tree = $(".ses-tree", el), goal = Math.max(300, n * (pace || 100));
     const t = $(".ses-t", el), pb = $('[data-s="pause"]', el);
-    const paint = () => { s = cur(); if (!s) return close(); t.textContent = clock(secs(s)); pb.textContent = s.run ? "إيقاف مؤقت" : "متابعة"; el.classList.toggle("paused", !s.run); };
+    const paint = () => { s = cur(); if (!s) return close(); t.textContent = clock(secs(s)); tracker.garden.paintTree(tree, "sidr", secs(s) / goal); pb.textContent = s.run ? "إيقاف مؤقت" : "متابعة"; el.classList.toggle("paused", !s.run); };
     const setRun = (on) => { s = cur() || s; LS.set("session", { ...s, acc: s.run ? secs(s) : s.acc, run: on ? Date.now() : 0 }); awake(on); paint(); };
     const onKey = (e) => e.key === "Escape" && close();
     const vis = () => !document.hidden && s?.run && awake(true);

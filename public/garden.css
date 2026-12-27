@@ -1,0 +1,55 @@
+/* البستان: الأحواض من لوح صور واحد، وكل المقاسات بمضاعفات المتر --u */
+.gplot { position: relative; width: 100%; aspect-ratio: var(--w) / var(--h); container-type: inline-size; }
+.gplot > * { --u: calc(100cqw / 5.8); }
+@supports not (width: 1cqw) { .gplot > * { --u: 58px; } }
+.gs { position: absolute; display: block; background-repeat: no-repeat; pointer-events: none; }
+.gp { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; display: block; transform: scale(var(--g, 1)); transform-origin: 0 0; transition: transform 0.8s var(--e-out); }
+/* الزر بمقاس حقيقي وبطول النبتة نفسها (--t)، فلا يغطي زرُّ بذرةٍ ما خلفها، ويقرؤه قارئ الشاشة */
+button.gp { cursor: pointer; -webkit-tap-highlight-color: transparent; width: calc(var(--u) * 1.1); height: calc(var(--u) * (var(--t) + 0.28)); margin: calc(var(--u) * var(--t) * -1) 0 0 calc(var(--u) * -0.55); border-radius: 14px; }
+button.gp .gs { margin: calc(var(--u) * var(--t)) 0 0 calc(var(--u) * 0.55); }
+button.gp:focus-visible { outline: 3px solid var(--gold); }
+button.gp.sel::after { content: ""; position: absolute; width: calc(var(--u) * 1); height: calc(var(--u) * 0.5); left: calc(var(--u) * 0.05); top: calc(var(--u) * (var(--t) - 0.25)); border: 2.5px solid #fff3cf; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(60, 38, 14, 0.45); }
+[data-theme="night"] .gplot, [data-theme="night"] #g-cv { filter: brightness(0.86) saturate(0.96); }
+.gs.grow { animation: gGrow 0.9s var(--e-land, cubic-bezier(0.2, 1.4, 0.4, 1)) both; }
+.gplot.pop .gp .gs { animation: gGrow 0.8s var(--e-land, cubic-bezier(0.2, 1.4, 0.4, 1)) both; }
+@keyframes gGrow { from { transform: scale(0.35, 0.2); opacity: 0.2; } 60% { opacity: 1; } to { transform: none; } }
+
+/* تبويب «اليوم»: بطاقة صغيرة */
+.g-peek { display: grid; grid-template-columns: minmax(130px, 42%) 1fr; gap: 4px 14px; align-items: center; padding-block: 10px; }
+.g-peek-p { display: block; border-radius: 16px; } .g-peek-t h3 { margin: 0 0 4px; } .g-peek-t p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.75; } .g-peek-t > a { text-decoration: none; color: inherit; display: inline-block; } .g-peek-t h3 { display: flex; align-items: center; gap: 6px; } .g-peek-t h3 svg { width: 16px; height: 16px; opacity: 0.6; }
+
+/* التبويب */
+.trk-panel > .trk-card { min-width: 0; } .g-n { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 460px) { .trk-tabs { gap: 1px; padding: 3px; } .trk-tabs a { padding-inline: 5px; font-size: 13px; } }
+.g-hero .gplot { max-width: 520px; margin: 2px auto 0; }
+.g-line { min-height: 44px; margin: 6px 0 12px; text-align: center; line-height: 1.8; } .g-line .btn { margin-inline-start: 6px; }
+.g-seg { width: 100%; margin-bottom: 6px; } .g-seg button { flex: 1; }
+.g-scroll { overflow: auto; max-height: 72vh; margin: 6px -8px 0; border-radius: 16px; overscroll-behavior: contain; display: grid; justify-items: center; }
+.g-scroll canvas { display: block; max-width: none; cursor: pointer; animation: inFade 0.35s both; }
+.g-zoom { display: flex; justify-content: center; gap: 8px; margin-top: 8px; } .g-zoom .btn { font-size: 22px; }
+.g-hint { text-align: center; margin: 8px 0 12px; } .g-kinds { text-align: center; margin: 12px 0; font-weight: 700; color: var(--strong-2, var(--text)); }
+.g-marks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; } .g-marks > div { display: grid; gap: 2px; justify-items: center; }
+.g-marks b { font-size: 14px; } .g-marks small { color: var(--muted); font-size: 12.5px; }
+.g-marks > div:not(.got) .mk { filter: grayscale(1) opacity(0.38); }
+.g-books { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 6px; scroll-snap-type: x proximity; } .g-books::-webkit-scrollbar { display: none; }
+.g-books a { flex: 0 0 124px; scroll-snap-align: start; text-align: center; text-decoration: none; color: inherit; display: grid; gap: 1px; align-content: start; border-radius: 14px; }
+.g-books b { font-size: 13.5px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .g-books small { color: var(--muted); font-size: 12.5px; }
+.g-shelf { margin-top: 24px; } .g-shelf h2 { font-size: 19px; margin: 0; } .g-shelf > .row { margin-bottom: 4px; } .g-shelf > .row a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 700; font-size: 14px; }
+.g-rules p { margin: 0 0 10px; line-height: 1.9; } .g-legend, .g-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; } .g-legend { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } .g-list { margin: 4px 0 14px; }
+.g-legend li, .g-list li { display: flex; align-items: center; gap: 10px; } .g-legend small, .g-list small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.5; } .g-list b { line-height: 1.5; }
+.g-ic { position: relative; flex: none; width: 44px; height: 44px; }
+.gplot.mini { flex: 0 0 82px; width: 82px; margin-block: -14px -8px; }
+@media (max-width: 460px) { .trk-home .th-top { gap: 10px; } .trk-home .th-go { display: none; } .trk-home .th-flame { padding: 6px 9px; } .gplot.mini { flex-basis: 74px; width: 74px; } }
+
+/* جلسة التركيز */
+.g-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; } .g-pick button { min-height: 44px; padding: 6px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: none; color: inherit; font: inherit; font-weight: 700; font-size: 14.5px; cursor: pointer; }
+.g-pick button.on { background: var(--strong); border-color: var(--strong); color: var(--gold-2); } [data-theme="night"] .g-pick button.on { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+#fo-w[hidden] { display: none; } .g-len { width: 100%; margin-top: 14px; } .g-len button { flex: 1; font-variant-numeric: tabular-nums; }
+.g-own { display: flex; align-items: center; gap: 10px; margin: 12px 0 16px; font-size: 14.5px; } .g-own .input { width: 92px; text-align: center; }
+.ses-tree { width: min(58vw, 230px, 30vh); margin: 0 auto; } .ses-tree + .ses-t { margin: 4px 0 8px; font-size: clamp(52px, 17vw, 84px); }
+.ses.paused .ses-tree { opacity: 0.6; } .foc-h { min-height: 54px; }
+.foc.full .ses-t { display: none; } .foc.full .foc-h { font-size: 18px; color: #fff7e2; }
+.g-done { text-align: center; } .g-done .gplot { width: min(56vw, 210px); margin: 0 auto; } .g-done h2 { margin: 0 0 4px; }
+@media (max-width: 359px) { .g-marks { grid-template-columns: 1fr 1fr; } .g-peek { grid-template-columns: 38% 1fr; } }
+@media (max-height: 560px) and (orientation: landscape) { .ses-tree { width: 20vh; } .ses-tree + .ses-t { font-size: 44px; margin: 0; } .foc-h { min-height: 0; } .foc:not(.full) .foc-h { display: none; } }
+@media (prefers-reduced-motion: reduce) { .gs.grow, .gplot.pop .gp .gs, .g-scroll canvas { animation: none; } .gp { transition: none; } }
