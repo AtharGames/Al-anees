@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <!-- صفحة تعريف لمن يصل من البحث. مستقلة عن التطبيق: لا ملفات مشتركة ولا رقم إصدار. صورها من الغرف التوضيحية، والأسماء فيها للمثال -->
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>الأنِيس: برنامج قراءة جماعية ومتابعة الورد اليومي</title>
+  <meta name="description" content="أنشئ غرفة قراءة وادعُ صحبتك برمز، والأنِيس يقسّم الكتاب على أيامكم ويتابع إنجاز كل قارئ. أكثر من ٨ آلاف كتاب من الشاملة، ومتابعة للعادات والأهداف. من المتصفح بلا تحميل." />
+  <meta name="robots" content="max-image-preview:large" />
+  <link rel="canonical" href="https://anees.athar-games.com/taarif/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="الأنِيس" />
+  <meta property="og:locale" content="ar_SA" />
+  <meta property="og:title" content="الأنِيس: برنامج قراءة جماعية ومتابعة الورد اليومي" />
+  <meta property="og:description" content="غرفة قراءة برمز، وكتاب مقسّم على أيامكم، ومتابعة لإنجاز كل قارئ." />
+  <meta property="og:image" content="https://anees.athar-games.com/og.jpg" />
+  <meta property="og:url" content="https://anees.athar-games.com/taarif/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0c2a29" />
+  <link rel="icon" href="../icons/icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { --ink: #0c2a29; --ink-2: #123b38; --gold: #d9ad52; --gold-2: #f0cf85; --paper: #f6f1e7; --card: #fffdf8; --text: #1d2a29; --muted: #5a6764; --line: rgba(12, 42, 41, .12); }
+    * { box-sizing: border-box; margin: 0; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { font: 400 1.125rem/1.8 Tajawal, system-ui, sans-serif; color: var(--text); background: var(--paper); }
+    img { max-width: 100%; height: auto; display: block; }
+    a { color: inherit; }
+    :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: .5rem; }
+    .w { width: min(100% - 2.5rem, 62rem); margin-inline: auto; }
+    h1, h2 { font-family: Amiri, serif; font-weight: 700; line-height: 1.45; text-wrap: balance; }
+    h2 { font-size: clamp(1.625rem, 5.4vw, 2.125rem); color: var(--ink); }
+    h3 { font-size: 1.1875rem; font-weight: 700; color: var(--ink); }
+    .hero { color: #f4efe2; background: url(../brand/pattern.svg) center / 7rem, linear-gradient(160deg, var(--ink-2), var(--ink)); background-blend-mode: soft-light; padding-block: 2.5rem 3rem; }
+    .hero .w { display: grid; gap: 1.5rem; justify-items: center; text-align: center; }
+    .hero img { width: 11.5rem; }
+    h1 { font-size: clamp(1.75rem, 6.6vw, 2.75rem); max-width: 22em; }
+    .hero p { max-width: 34em; color: #d5dfda; }
+    .cta { display: inline-block; padding: .75rem 1.875rem; border-radius: 1rem; font-weight: 700; text-decoration: none; color: var(--ink); background: linear-gradient(var(--gold-2), var(--gold)); }
+    .cta:hover { filter: brightness(1.05); }
+    .hero small { color: #b9c7c1; font-size: 1rem; }
+    section { padding-block: 3rem 0; }
+    .steps { list-style: none; padding: 0; margin-top: 1.25rem; display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); counter-reset: s; }
+    .steps li { counter-increment: s; border-top: 2px solid var(--gold); padding-top: .875rem; }
+    .steps h3::before { content: counter(s, arabic-indic) ". "; color: #97702a; }
+    .show { display: grid; gap: 1.5rem 3.5rem; align-items: center; }
+    .show figure { justify-self: center; width: min(100%, 22rem); }
+    .show img { border-radius: 1.25rem; border: 1px solid var(--line); background: var(--card); }
+    .show h2 + p { margin-top: .5rem; }
+    .show p + p { margin-top: .75rem; }
+    @media (min-width: 48rem) { .show { grid-template-columns: 1fr 22rem; } .show.flip { grid-template-columns: 22rem 1fr; } .show.flip figure { order: -1; } .hero { padding-block: 3.5rem 4rem; } section { padding-top: 4.5rem; } }
+    dl { margin-top: 1rem; border-top: 1px solid var(--line); }
+    dl div { padding-block: 1.125rem; border-bottom: 1px solid var(--line); }
+    dt { font-weight: 700; color: var(--ink); }
+    dd { margin: .25rem 0 0; color: var(--muted); max-width: 44em; }
+    .end { text-align: center; padding-block: 3.5rem; display: grid; gap: 1.25rem; justify-items: center; }
+    footer { border-top: 1px solid var(--line); padding-block: 1.5rem; text-align: center; font-size: 1rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header class="hero"><div class="w">
+    <a href="../"><img src="../brand/logo.svg" alt="الأنِيس" width="420" height="298" /></a>
+    <h1>اقرأ كتابًا مع صحبتك، وردًا كل يوم</h1>
+    <p>الأنِيس برنامج عربي للقراءة الجماعية والفردية. تختار الكتاب، فيقسّمه على أيامك، ويضع أمامك صفحات اليوم، ويتابع معك حتى الختم.</p>
+    <a class="cta" href="../">افتح الأنِيس</a>
+    <small>من المتصفح بلا تحميل، وتستطيع تصفّحه ضيفًا قبل التسجيل.</small>
+  </div></header>
+
+  <main class="w">
+    <section>
+      <h2>كيف تبدأ غرفة قراءة؟</h2>
+      <ol class="steps">
+        <li><h3>اختر الكتاب</h3><p>من مكتبة فيها أكثر من ٨ آلاف كتاب من الشاملة بفهارسها، أو أضف كتابك بنفسك.</p></li>
+        <li><h3>حدّد أيامكم</h3><p>تختار أيام القراءة والإجازات، فتتوزّع صفحات الكتاب عليها وردًا بعد ورد.</p></li>
+        <li><h3>أرسل الرمز</h3><p>يدخل أصحابك الغرفة برمزها، ويرى كل واحد ورد يومه ويسجّله بضغطة.</p></li>
+      </ol>
+    </section>
+
+    <section class="show">
+      <div><h2>ورد اليوم أول ما تراه</h2>
+        <p>من أي صفحة تبدأ، وإلى أي صفحة تنتهي، وفي أي باب أنت. تفتح الورد من الشاملة، ثم تعلّم أنك أتممته.</p>
+        <p>وإن فاتك يوم فلا بأس: يوزّع لك الأنِيس ما فاتك على أيام خفيفة، أو تؤجّل الكتاب وتعود إليه متى شئت.</p></div>
+      <figure><img src="wird.webp" alt="بطاقة ورد اليوم: من صفحة ٧٨ إلى صفحة ٨١ من الأربعين النووية" width="724" height="954" loading="lazy" /></figure>
+    </section>
+
+    <section class="show flip">
+      <div><h2>رفقة تحفّز ولا تُحرج</h2>
+        <p>يرى القارئ من أتمّ ورد اليوم من رفقته، ويكتب فائدة أو يجيب عن سؤال الورد، وتتفقون على لقاء الغرفة.</p>
+        <p>أما تفصيل تقدّم كل قارئ فيظهر للمشرفين وحدهم، ليذكّروا من يحتاج بكلمة طيبة.</p></div>
+      <figure><img src="rifqa.webp" alt="قائمة الرفقة في غرفة قراءة، وعلامة بجانب من أتمّ ورد اليوم" width="724" height="666" loading="lazy" /></figure>
+    </section>
+
+    <section class="show">
+      <div><h2>ومع القراءة عاداتك وأهدافك</h2>
+        <p>الصلاة في وقتها، والأذكار، والحفظ، وشرب الماء، وما تضيفه أنت. ويُحتسب ورد القراءة وحده حين تتمّه.</p>
+        <p>وللسلسلة يوما سماح كل شهر، فلا يضيع تعبك بيوم انشغلت فيه.</p></div>
+      <figure><img src="adat.webp" alt="صفحة المتابعة: إنجاز اليوم وأيام الأسبوع وقائمة العادات" width="726" height="1384" loading="lazy" /></figure>
+    </section>
+
+    <section>
+      <h2>أسئلة شائعة</h2>
+      <dl>
+        <div><dt>هل الأنِيس مجاني؟</dt><dd>نعم، إنشاء الحساب مجاني.</dd></div>
+        <div><dt>هل أحتاج إلى تحميل تطبيق؟</dt><dd>لا. يعمل من متصفح الجوال أو الحاسب، وتستطيع إضافته إلى شاشة جوالك الرئيسية ليفتح كأي تطبيق.</dd></div>
+        <div><dt>هل يصلح لمن يقرأ وحده؟</dt><dd>نعم. تضيف كتابك الفردي بورد يومي خاص بك دون غرفة، ومعه العادات والأهداف.</dd></div>
+        <div><dt>لمن تصلح غرف القراءة؟</dt><dd>لحلقة علمية تقرأ متنًا، ونادي كتاب، وطلاب في برنامج قراءة، وعائلة تختم كتابًا معًا.</dd></div>
+        <div><dt>من أين الكتب؟</dt><dd>من المكتبة الشاملة وتراث، بعناوين فصولها وأرقام صفحاتها. وكل كتاب ليس فيها تضيفه يدويًا بعدد صفحاته.</dd></div>
+      </dl>
+    </section>
+
+    <div class="end"><h2>ابدأ اليوم ولو بصفحات قليلة</h2><a class="cta" href="../">افتح الأنِيس</a></div>
+  </main>
+  <footer><div class="w">الأنِيس، من أعمال <a href="https://athar-games.com/">أثَر</a>. الصور من غرف توضيحية، والأسماء فيها للمثال.</div></footer>
+</body>
+</html>
