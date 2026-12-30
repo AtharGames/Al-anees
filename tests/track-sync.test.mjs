@@ -52,3 +52,10 @@ test("نهاية الأسبوع بلا ورد ولا عادة لا تقطع ال
   T.habits = []; for (let i = 0; i < 28; i++) { const x = S.addDays(start, i), wd = S.fromISO(x).getDay(); if (wd < 5) T.days[x] = { read: 1 }; } d.tr.cfg.save();
   assert.ok(d.tr.widgetData().st[1] >= 18, "أطول سلسلة " + d.tr.widgetData().st[1]);
 });
+test("جلستا تركيز من جهازين في يوم واحد تبقيان معاً", async () => {
+  const s = server(), a = device(s), b = device(s);
+  await a.open(); a.T().habits.push(habit("h1")); a.tr.cfg.save(); await a.saved(); await b.open();
+  const add = (d, id) => { ((d.T().days[t] ||= {}).foc ||= []).push({ id, m: 25, n: "مذاكرة" }); d.tr.cfg.save(); };
+  add(a, "f1"); await a.saved(); add(b, "f2"); await b.saved();
+  assert.deepEqual(s.doc.days[t].foc.map((x) => x.id).sort(), ["f1", "f2"]);
+});

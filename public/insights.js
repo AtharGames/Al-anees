@@ -1,5 +1,5 @@
 // حصيلتي: تقويم القراءة وأرقامها. ودفتر الفوائد: ما دوّنه القارئ في كتبه كلها، ومراجعته على فترات تتباعد كلما ثبت
-import { ic, pic } from "./art.js?v=36";
+import { ic, pic } from "./art.js?v=37";
 export function createInsights(K) {
   const { $, $$, esc, LS, S, I, app, state, api, toast, openModal, confirmBox, copyText, setBusy, topbar, footer, navBar, tracker, sfx, hijri, D, num, plural, pagesWord, daysWord, mins, WEEKDAYS, fWeekday, fFull, fDayMonth, fMonth } = K;
   const wd = (d) => S.fromISO(d).getDay(), today = () => S.todayISO(), T = () => tracker.cfg.get();
@@ -276,6 +276,23 @@ export function createInsights(K) {
       };
     });
   }
+  /** بطاقة مشاركة لصفحة أخرى: عنوان، ورسم في وسطها، وأرقام. draw(c, مساحة الرسم) */
+  function shareCard({ title, head, sub, cols, draw: paint, file }) {
+    let skin = { sepia: "sepia", night: "night" }[document.documentElement.dataset.theme] || "day";
+    canvasModal(title, async (cv) => {
+      const [, bg, ink, gold, rgb] = SKINS[skin], W = (cv.width = 1080), H = (cv.height = 1350), c = cv.getContext("2d");
+      await Promise.all(['700 60px "Amiri"', '500 34px "Tajawal"', '700 34px "Tajawal"'].map((f) => document.fonts.load(f, "بستان الأنيس 1448"))).catch(() => {});
+      frame(c, W, H, bg, gold, rgb);
+      await paint(c, { x: 110, y: 290, w: 860, h: 620 });
+      c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+      const line = (t, y, f, col) => { c.font = f; c.fillStyle = col; c.fillText(t, W / 2, y); };
+      line(head, 204, '700 76px "Amiri"', ink);
+      if (sub) line(wrap(c, sub, 820)[0], 262, '500 32px "Tajawal"', gold);
+      const gap = 860 / cols.length;
+      cols.forEach(([v, l], i) => { const x = W / 2 + ((cols.length - 1) / 2 - i) * gap; c.fillStyle = ink; c.font = '700 72px "Tajawal"'; c.fillText(num(v), x, 1010); c.fillStyle = gold; c.font = '500 32px "Tajawal"'; c.fillText(l, x, 1064); });
+      await stamp(c, W, H, skin);
+    }, () => file, null, skin, (s) => (skin = s));
+  }
   async function draw(cv, n, skin) {
     const [, bg, ink, gold, rgb] = SKINS[skin], W = (cv.width = 1080), H = (cv.height = 1350), c = cv.getContext("2d");
     await Promise.all(['700 60px "Amiri"', '500 34px "Tajawal"', '700 34px "Tajawal"'].map((f) => document.fonts.load(f, "فائدة من دفتري"))).catch(() => {});
@@ -333,5 +350,5 @@ export function createInsights(K) {
     const n = queue(flat(c?.rooms)).length;
     return n ? `<a class="to-rooms" href="#/notebook">${ic("rotate-ccw", 20)}<span>${n === 1 ? "فائدة من دفترك حان وقت مراجعتها" : n === 2 ? "فائدتان من دفترك حان وقت مراجعتهما" : `${n} فوائد من دفترك حان وقت مراجعتها`}</span><b>راجع ${I.next}</b></a>` : "";
   }
-  return { redrawHome: () => K.redrawHome(), renderStats, renderNotebook, homeLine, stale: () => LS.set("mynotes", null) };
+  return { shareCard, redrawHome: () => K.redrawHome(), renderStats, renderNotebook, homeLine, stale: () => LS.set("mynotes", null) };
 }

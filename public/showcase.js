@@ -95,6 +95,8 @@ export function createShowcase({ S, roomSummary }) {
       { id: "g4", created: day(-20), done: false, title: "مكتبة صغيرة في البيت", why: "ركن يجمع الأسرة على القراءة", term: "mid", due: "", link: null, steps: [{ id: "s1", t: "اختيار الركن", done: true }, { id: "s2", t: "رف وإضاءة هادئة", done: true }, { id: "s3", t: "عشرة كتب للبداية", done: false }] },
     ];
     const days = { [day(-19)]: { rest: true }, [day(0)]: { top: "مراجعة وجه الأمس قبل العشاء", tasks: [{ id: "k1", t: "ترتيب المكتب", done: true }, { id: "k2", t: "الاتصال بالجد", done: false }] } };
+    // جلسات تركيز متفرقة، ينبت منها اللوز في بستانه
+    for (const [n, m, t] of [[-26, 25, "مذاكرة"], [-20, 45, "تلخيص درس"], [-15, 25, "مذاكرة"], [-9, 15, "ترتيب المكتبة"], [-6, 45, "مذاكرة"], [-3, 25, "كتابة بحث"], [-1, 25, "مذاكرة"], [0, 25, "تلخيص درس"]]) (days[day(n)] ||= {}).foc = [{ id: `f${-n}`, m, n: t }];
     const sess = { [SHOW.solo]: [-6, -5, -4, -3, -2, -1].map((n) => ({ d: day(n), s: 540 + ((n * n) % 5) * 45, p: 5 })) };
     return { v: 1, rev: 1, created: day(D0), settings: { grace: 2, minRatio: 0.5, linkReading: true, readKeeps: true }, days, habits, goals, challenge: { title: "تحدي التسعين يوماً", start: day(-38), habitIds: ["h3"] }, quotes: [], fav: [], hideQ: [], seen: { msM: 999, lastCur: 0 }, sess };
   }
